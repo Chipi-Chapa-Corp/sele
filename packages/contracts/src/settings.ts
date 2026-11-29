@@ -413,7 +413,19 @@ export const VoiceTranscriptionDestination = Schema.Union([
 ]);
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
+const RightPanelGroupPreference = Schema.Literals([
+  "git",
+  "files",
+  "terminal",
+  "browser",
+  "device",
+  "chats",
+]);
+
 export const ClientSettingsSchema = Schema.Struct({
+  hiddenRightPanelGroups: Schema.Array(RightPanelGroupPreference).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),
   ),
@@ -2105,6 +2117,7 @@ export function requiredScopesForProjectMutation(
 }
 
 export const ClientSettingsPatch = Schema.Struct({
+  hiddenRightPanelGroups: Schema.optionalKey(Schema.Array(RightPanelGroupPreference)),
   notificationMode: Schema.optionalKey(NotificationMode),
   inAppNotificationsEnabled: Schema.optionalKey(Schema.Boolean),
   diffColorScheme: Schema.optionalKey(DiffColorScheme),

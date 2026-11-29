@@ -23,6 +23,8 @@ import { resolveProtocolRelativeMediaUrl } from "../media/mediaContent";
 
 export interface ExpandedImageItem {
   src: string | null;
+  imageId?: string;
+  annotationEditor?: { file: File; apply: (file: File) => boolean };
   name: string;
   mimeType?: string;
   type?: "video";
@@ -206,6 +208,7 @@ export function buildExpandedImagePreview(
   return {
     images: previewableImages.map((image) => ({
       src: image.src,
+      imageId: image.id,
       name: image.name,
       mimeType: image.mimeType,
       ...(image.source?.kind === "snap-shot"

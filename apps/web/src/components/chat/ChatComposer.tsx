@@ -779,6 +779,37 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const openPrLink = useOpenPrLink(routeThreadRef);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
   const previewFile = composerFiles.find((file) => file.id === previewFileId);
+  const expandComposerImage = (preview: ExpandedImagePreview) => {
+    onExpandImage({
+      ...preview,
+      images: preview.images.map((item) => {
+        const image = composerImages.find((entry) => entry.id === item.imageId);
+        if (!image || !canOperateThread || activePendingIsResponding) return item;
+        return {
+          ...item,
+          annotationEditor: {
+            file: image.file,
+            apply: (file: File) => {
+              const previewUrl = URL.createObjectURL(file);
+              const applied = useComposerDraftStore
+                .getState()
+                .replaceImage(attachmentDraftTarget, image.id, {
+                  id: randomUUID(),
+                  type: "image",
+                  name: file.name,
+                  mimeType: file.type,
+                  sizeBytes: file.size,
+                  file,
+                  previewUrl,
+                });
+              if (!applied) URL.revokeObjectURL(previewUrl);
+              return applied;
+            },
+          },
+        };
+      }),
+    });
+  };
   const composerContextActions = {
     environmentId,
     cwd: gitCwd ?? undefined,
@@ -792,7 +823,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           ),
           imageId,
         );
-      if (preview) onExpandImage(preview);
+      if (preview) expandComposerImage(preview);
     },
     openFile: (fileId: string) => {
       if (composerFiles.some((file) => file.id === fileId)) {
@@ -2674,7 +2705,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         images={standaloneComposerImages}
         allImages={composerImages}
         resolvedTheme={resolvedTheme}
-        onExpandImage={onExpandImage}
+        onExpandImage={expandComposerImage}
         onCopySnapshot={copyComposerSnapshotStable}
         onShowMore={expandMobileComposer}
       />
@@ -3612,7 +3643,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         attachmentDraftTarget={attachmentDraftTarget}
         canOperateThread={canOperateThread}
         onCopySnapshot={copyComposerSnapshotStable}
-        onExpandImage={onExpandImage}
+        onExpandImage={expandComposerImage}
         onFileOpen={onFileOpen}
         onRemoveImage={removeComposerImage}
         onRemoveFile={removeComposerFileFromDraft}

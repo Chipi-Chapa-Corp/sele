@@ -84,6 +84,7 @@ import {
 } from "./lib/composerContextReferences";
 import {
   fileContextReference,
+  imageContextReference,
   previewAnnotationContextId,
   previewAnnotationContextReference,
   reviewCommentContextId,
@@ -683,6 +684,11 @@ interface ComposerDraftStoreState {
       onCapacityExceeded?: (image: ComposerImageAttachment) => void;
     },
   ) => string[];
+  replaceImage: (
+    threadRef: ComposerThreadTarget,
+    imageId: string,
+    image: ComposerImageAttachment,
+  ) => boolean;
   removeImage: (threadRef: ComposerThreadTarget, imageId: string) => void;
   /** Returns the ids of files appended; a re-pick that replaces a marker is not listed. */
   addFiles: (
@@ -3668,6 +3674,34 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
           });
           capacityRejections.forEach((image) => options?.onCapacityExceeded?.(image));
           return acceptedIds;
+        },
+        replaceImage: (threadRef, imageId, image) => {
+          const threadKey = resolveComposerDraftKey(get(), threadRef);
+          const draft = threadKey ? get().draftsByThreadKey[threadKey] : undefined;
+          const previous = draft?.images.find((item) => item.id === imageId);
+          if (!threadKey || !draft || !previous) return false;
+          const original = imageContextReference(previous);
+          const prompt = replaceComposerContextReferences(draft.prompt, (occurrence) =>
+            occurrence.contextId === original.contextId
+              ? formatInlineContextReference(imageContextReference(image))
+              : occurrence.source,
+          );
+          set((state) => ({
+            draftsByThreadKey: {
+              ...state.draftsByThreadKey,
+              [threadKey]: {
+                ...draft,
+                prompt,
+                images: draft.images.map((item) => (item.id === imageId ? image : item)),
+                nonPersistedImageIds: draft.nonPersistedImageIds.filter((id) => id !== imageId),
+                persistedAttachments: draft.persistedAttachments.filter(
+                  (attachment) => attachment.id !== imageId,
+                ),
+              },
+            },
+          }));
+          revokeObjectPreviewUrl(previous.previewUrl);
+          return true;
         },
         removeImage: (threadRef, imageId) => {
           const threadKey = resolveComposerDraftKey(get(), threadRef) ?? "";

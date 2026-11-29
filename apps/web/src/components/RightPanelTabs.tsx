@@ -100,6 +100,7 @@ import {
   MenuSubTrigger,
   MenuTrigger,
 } from "~/components/ui/menu";
+import { useClientSettings } from "~/hooks/useSettings";
 import { useBrowserDefaults } from "~/browser/browserDefaults";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { PanelTabCloseButton } from "~/components/ui/panel-tab-close-button";
@@ -1340,10 +1341,12 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       onAdd: props.onAddSideChat,
     },
   };
+  const hiddenGroups = useClientSettings((settings) => settings.hiddenRightPanelGroups);
   const visibleGroups = RIGHT_PANEL_GROUPS.filter(
     (group) =>
-      groupButtons[group].available ||
-      props.surfaces.some((surface) => rightPanelGroupOf(surface) === group),
+      !hiddenGroups.includes(group) &&
+      (groupButtons[group].available ||
+        props.surfaces.some((surface) => rightPanelGroupOf(surface) === group)),
   );
   const openGroup = (group: RightPanelGroup) => {
     const surface = resolveGroupSurface(props.surfaces, group, lastSurfaceByGroup[group]);
