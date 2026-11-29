@@ -9097,6 +9097,32 @@
   "c25215fb0fe7b236": "Open-Source-Hinweise sind nicht verfügbar",
   "dfabc4c20ab78d41": "Keine Lizenzen entsprechen dieser Suche.",
   "a6f0345697704afa": "Open-Source-Hinweise werden geladen…",
+  "e28fe81d66bc260f": "Could not change the browser connection.",
+  "9f0cd54169b57887": "Pairing address copied.",
+  "49505da37f7fd45f": "Let agents use background tabs in your regular Chrome or Opera profile. Choose the browser when you ask an agent to use it.",
+  "abb591cb958a1858": "Waiting for the extension",
+  "c0a07a5632df9ce6": "Disconnected",
+  "9137b57c8f1b7e81": "Connection needs attention",
+  "fc3218b755579619": "Checking connection…",
+  "0a17a587d9532b19": [
+    "In ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", enable Developer mode and load the bundled extension folder. Open Sele Browser Connection and paste the pairing address."
+  ],
+  "32ccd108a256663d": "Copy pairing address",
+  "add06ac1ad25021b": "Open extension folder",
+  "89fc10a6c3047682": [
+    "Pair ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "9268a10862868fe5": "Vorschau der Panel-Animation erneut abspielen",
   "1c16849175c9fdd3": "{signal} senden",
   "3e2c2cacab23110c": [
@@ -11988,6 +12014,8 @@
   "907782e153a139a3": "geräte-hub simulator emulator ios android installieren starten version",
   "ad89031709b521b8": "simulator unterstützung xcode android studio sdk avd laufzeit",
   "98a0d9d96a4b98f1": "Browser-Profile",
+  "ed76e9259184d705": "Paired browsers",
+  "c364efb2093bb110": "Chrome Opera extension browser pairing computer use",
   "769f162aadf1c6b4": "Standard-Browserprofil",
   "9ad596e5c79fbd05": "vorschau größe breite höhe gerät desktop mobil drehen",
   "4d557352caddc4da": "vorschau seite skalierung tabs prozent",

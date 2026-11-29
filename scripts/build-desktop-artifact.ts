@@ -1095,6 +1095,10 @@ export const WSL_RUNTIME_EXTRA_RESOURCES = [
 ] as const;
 export const DESKTOP_EXTRA_RESOURCES = [
   {
+    from: "apps/desktop/resources/sele-browser-extension",
+    to: "sele-browser-extension",
+  },
+  {
     from: "apps/desktop/prod-resources/cursor-sdk",
     to: "node_modules/@cursor",
   },

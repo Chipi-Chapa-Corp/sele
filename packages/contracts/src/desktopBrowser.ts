@@ -1,11 +1,22 @@
 import * as Schema from "effect/Schema";
 
 import { TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { PairedBrowser, PairedBrowserAction, PairedBrowserResult } from "./pairedBrowser.ts";
 
 const TabKey = {
   threadId: TrimmedNonEmptyString,
   tabId: TrimmedNonEmptyString,
 };
+
+export const DesktopPairedBrowserEvent = Schema.Struct({
+  type: Schema.Literal("pairedBrowserResult"),
+  requestId: Schema.String,
+  outcome: Schema.Union([
+    Schema.Struct({ result: PairedBrowserResult }),
+    Schema.Struct({ error: Schema.String }),
+  ]),
+});
+export type DesktopPairedBrowserEvent = typeof DesktopPairedBrowserEvent.Type;
 
 export const DesktopBrowserEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("attached"), ...TabKey }),
@@ -29,6 +40,13 @@ export const DesktopBrowserEvent = Schema.Union([
 export type DesktopBrowserEvent = typeof DesktopBrowserEvent.Type;
 
 export const DesktopBrowserCommand = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("pairedBrowserRequest"),
+    requestId: Schema.String,
+    browser: PairedBrowser,
+    owner: TrimmedNonEmptyString,
+    action: PairedBrowserAction,
+  }),
   Schema.Struct({ type: Schema.Literal("cdp"), ...TabKey, message: Schema.String }),
   Schema.Struct({ type: Schema.Literal("release"), ...TabKey }),
   Schema.Struct({

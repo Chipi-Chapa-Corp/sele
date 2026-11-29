@@ -9055,6 +9055,32 @@
   "c25215fb0fe7b236": "오픈 소스 고지를 사용할 수 없습니다",
   "dfabc4c20ab78d41": "검색과 일치하는 라이선스가 없습니다.",
   "a6f0345697704afa": "오픈 소스 고지 불러오는 중…",
+  "e28fe81d66bc260f": "Could not change the browser connection.",
+  "9f0cd54169b57887": "Pairing address copied.",
+  "49505da37f7fd45f": "Let agents use background tabs in your regular Chrome or Opera profile. Choose the browser when you ask an agent to use it.",
+  "abb591cb958a1858": "Waiting for the extension",
+  "c0a07a5632df9ce6": "Disconnected",
+  "9137b57c8f1b7e81": "Connection needs attention",
+  "fc3218b755579619": "Checking connection…",
+  "0a17a587d9532b19": [
+    "In ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", enable Developer mode and load the bundled extension folder. Open Sele Browser Connection and paste the pairing address."
+  ],
+  "32ccd108a256663d": "Copy pairing address",
+  "add06ac1ad25021b": "Open extension folder",
+  "89fc10a6c3047682": [
+    "Pair ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "9268a10862868fe5": "패널 애니메이션 미리 보기 다시 재생",
   "1c16849175c9fdd3": "{signal} 보내기",
   "3e2c2cacab23110c": [
@@ -11932,6 +11958,8 @@
   "907782e153a139a3": "기기 허브 시뮬레이터 에뮬레이터 iOS Android 설치 시작 버전",
   "ad89031709b521b8": "시뮬레이터 지원 xcode android studio sdk avd 런타임",
   "98a0d9d96a4b98f1": "브라우저 프로필",
+  "ed76e9259184d705": "Paired browsers",
+  "c364efb2093bb110": "Chrome Opera extension browser pairing computer use",
   "769f162aadf1c6b4": "기본 브라우저 프로필",
   "9ad596e5c79fbd05": "미리 보기 크기 너비 높이 기기 데스크톱 모바일 회전",
   "4d557352caddc4da": "미리 보기 페이지 배율 탭 퍼센트",

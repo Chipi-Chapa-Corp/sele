@@ -7,8 +7,12 @@ import {
   DesktopBrowserEvent,
   type DesktopBrowserCommand as DesktopBrowserCommandType,
   type PreviewAutomationLoadError,
+  DesktopPairedBrowserEvent,
+  type DesktopPairedBrowserEvent as DesktopPairedBrowserEventType,
+  type PairedBrowserResult,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
+import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -26,8 +30,21 @@ import * as NodeNet from "node:net";
 import * as ServerConfig from "../config.ts";
 import { writeAllToFileDescriptor } from "../resourceTelemetry/DesktopTelemetryReceiver.ts";
 
-const decodeEvent = Schema.decodeUnknownEffect(DesktopBrowserEvent);
+const decodeEvent = Schema.decodeUnknownEffect(
+  Schema.Union([DesktopBrowserEvent, DesktopPairedBrowserEvent]),
+);
 const encodeCommand = Schema.encodeEffect(Schema.fromJsonString(DesktopBrowserCommand));
+
+type PairedBrowserRequest = Omit<
+  Extract<DesktopBrowserCommandType, { type: "pairedBrowserRequest" }>,
+  "type" | "requestId"
+>;
+type PairedBrowserOutcome = DesktopPairedBrowserEventType["outcome"];
+
+class PairedBrowserRequestError extends Schema.TaggedError<
+  PairedBrowserRequestError,
+  { readonly brand: unique symbol }
+>()("PairedBrowserRequestError", { message: Schema.String }) {}
 
 export interface DesktopTabKey {
   readonly threadId: string;
@@ -40,6 +57,9 @@ export class DesktopBrowserChannel extends Context.Service<
   DesktopBrowserChannel,
   {
     readonly available: boolean;
+    readonly pairedBrowser?: (
+      input: PairedBrowserRequest,
+    ) => Effect.Effect<PairedBrowserResult, PairedBrowserRequestError>;
     /** Subscribe before checking so concurrent attaches cannot be missed. */
     readonly awaitAttached: (key: DesktopTabKey, timeout: Duration.Input) => Effect.Effect<boolean>;
     readonly detached: Stream.Stream<DesktopTabKey>;
@@ -102,15 +122,44 @@ const make = Effect.gen(function* () {
     });
   }
 
-  const command = (message: DesktopBrowserCommandType) =>
+  const pending = new Map<string, Deferred.Deferred<PairedBrowserOutcome>>();
+  const sendCommand = (message: DesktopBrowserCommandType) =>
     writeLock.withPermits(1)(
       encodeCommand(message).pipe(
         Effect.flatMap((line) => writeAllToFileDescriptor(controlFd, Buffer.from(`${line}\n`))),
-        Effect.catchCause((cause) =>
-          Effect.logWarning("desktop browser command failed", { cause }),
-        ),
       ),
     );
+
+  const command = (message: DesktopBrowserCommandType) =>
+    sendCommand(message).pipe(
+      Effect.catchCause((cause) => Effect.logWarning("desktop browser command failed", { cause })),
+    );
+  const pairedBrowser = Effect.fn("DesktopBrowserChannel.pairedBrowser")(function* (
+    input: PairedBrowserRequest,
+  ) {
+    const requestId = NodeCrypto.randomUUID();
+    const reply = yield* Deferred.make<PairedBrowserOutcome>();
+    pending.set(requestId, reply);
+    const outcome = yield* sendCommand({ type: "pairedBrowserRequest", requestId, ...input }).pipe(
+      Effect.mapError(
+        () =>
+          new PairedBrowserRequestError({ message: "Unable to reach the local Sele desktop app." }),
+      ),
+      Effect.andThen(Deferred.await(reply)),
+      Effect.timeoutOrElse({
+        duration: "45 seconds",
+        orElse: () =>
+          Effect.fail(
+            new PairedBrowserRequestError({
+              message: "Sele desktop did not answer the browser request.",
+            }),
+          ),
+      }),
+      Effect.ensuring(Effect.sync(() => pending.delete(requestId))),
+    );
+    if ("error" in outcome) return yield* new PairedBrowserRequestError({ message: outcome.error });
+    return outcome.result;
+  });
 
   // Use cancellable socket reads; filesystem pipe reads keep Node alive after scope shutdown.
   const readable = yield* Effect.acquireRelease(
@@ -127,6 +176,10 @@ const make = Effect.gen(function* () {
     Stream.runForEach((decoded) => {
       if (Option.isNone(decoded)) return Effect.void;
       const event = decoded.value;
+      if (event.type === "pairedBrowserResult") {
+        const reply = pending.get(event.requestId);
+        return reply ? Deferred.succeed(reply, event.outcome) : Effect.void;
+      }
       const key = { threadId: event.threadId, tabId: event.tabId };
       const id = keyOf(key);
       switch (event.type) {
@@ -234,6 +287,7 @@ const make = Effect.gen(function* () {
 
   return DesktopBrowserChannel.of({
     available: true,
+    pairedBrowser,
     awaitAttached: Effect.fn("DesktopBrowserChannel.awaitAttached")(function (key, timeout) {
       return Effect.scoped(
         Effect.gen(function* () {

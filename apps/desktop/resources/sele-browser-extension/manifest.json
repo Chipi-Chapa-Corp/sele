@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Sele Browser Connection",
+  "version": "1.3.0",
+  "minimum_chrome_version": "125",
+  "description": "Open background tabs from Sele in your Chrome or Opera profile.",
+  "permissions": ["debugger", "tabs", "storage", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Connect browser to Sele"
+  }
+}
