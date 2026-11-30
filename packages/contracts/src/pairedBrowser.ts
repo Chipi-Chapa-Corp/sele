@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-export const PairedBrowser = Schema.Literals(["chrome", "opera"]);
+export const PairedBrowser = Schema.Literals(["chrome", "opera", "firefox"]);
 export type PairedBrowser = typeof PairedBrowser.Type;
 
 const Tab = { tabId: Schema.Int };

@@ -8700,6 +8700,8 @@
   "a6a6dc235b108747": "Agenten den gemeinsamen Browser nutzen lassen. Projekte können das überschreiben.",
   "ea5fed973bfc1aca": "Standard-Browserzugriff auf Standard zurücksetzen",
   "19e1f74805f4a1fb": "Browserzugriff für Agenten",
+  "232848ad9970bc83": "Paired browser access",
+  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
   "b395b88284e3bca2": "Die schwebende Vorschau anzeigen, wenn ein Agent einen Browser oder ein Gerät öffnet, sofern der Agent nichts anderes angibt.",
   "6aadfd59cf60b4b5": "Schwebende Vorschau automatisch anzeigen auf Standard zurücksetzen",
   "e4a7ec61190bc1f9": "Schwebende Vorschau automatisch anzeigen",
@@ -9110,11 +9112,26 @@
   "a6f0345697704afa": "Open-Source-Hinweise werden geladen…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "49505da37f7fd45f": "Let agents use background tabs in your regular Chrome or Opera profile. Choose the browser when you ask an agent to use it.",
+  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
   "fc3218b755579619": "Checking connection…",
+  "2f99329f5d5354b3": [
+    "In Firefox, open ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " and select Load Temporary Add-on. Choose ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+  ],
   "0a17a587d9532b19": [
     "In ",
     {
@@ -12031,7 +12048,7 @@
   "ad89031709b521b8": "simulator unterstützung xcode android studio sdk avd laufzeit",
   "98a0d9d96a4b98f1": "Browser-Profile",
   "ed76e9259184d705": "Paired browsers",
-  "c364efb2093bb110": "Chrome Opera extension browser pairing computer use",
+  "7ea6fae1dd7a3dbf": "Chrome Opera Firefox extension browser pairing computer use",
   "769f162aadf1c6b4": "Standard-Browserprofil",
   "9ad596e5c79fbd05": "vorschau größe breite höhe gerät desktop mobil drehen",
   "4d557352caddc4da": "vorschau seite skalierung tabs prozent",
@@ -12111,6 +12128,9 @@
   "d39dd343104c5458": "Tastenkürzel ändern",
   "9c73aa0c2e2b4e7d": "Tastenkürzel wählen",
   "9d2fc1003e82feb1": "Nutzung",
+  "ba58c3277daa0bbd": "Nicht verfügbar",
+  "6a166e27051b5e8a": "Codex-Konto",
+  "ff66a4ecdf6d9f76": "{account}, Codex-Konto",
   "20283eb1dd6119f9": "{count, plural, one {{count} Anhang} other {{count} Anhänge}}",
   "ffedb03b620f97a9": "Nicht gesendeter Entwurf",
   "90a349d827d1dcf5": "Entwurf verwerfen",

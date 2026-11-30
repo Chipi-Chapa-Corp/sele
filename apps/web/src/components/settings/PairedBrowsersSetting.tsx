@@ -20,7 +20,7 @@ function BrowserConnection({ browser }: { browser: PairedBrowser }) {
   const [error, setError] = useState("");
   const revision = useRef(0);
   const bridge = window.desktopBridge?.pairedBrowserSettings;
-  const name = browser === "chrome" ? "Chrome" : "Opera";
+  const name = { chrome: "Chrome", opera: "Opera", firefox: "Firefox" }[browser];
   const extensionsUrl = `${browser}://extensions`;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Extension handshakes happen outside React. Poll the local IPC connection only while this settings row is mounted.
@@ -93,10 +93,19 @@ function BrowserConnection({ browser }: { browser: PairedBrowser }) {
       </div>
       {status === "waiting" ? (
         <p className="text-xs text-muted-foreground">
-          <T>
-            In <Var>{extensionsUrl}</Var>, enable Developer mode and load the bundled extension
-            folder. Open Sele Browser Connection and paste the pairing address.
-          </T>
+          {browser === "firefox" ? (
+            <T>
+              In Firefox, open <Var>{"about:debugging#/runtime/this-firefox"}</Var> and select Load
+              Temporary Add-on. Choose <Var>{"manifest.json"}</Var> in the extension folder, then
+              open Sele Browser Connection and paste the pairing address. Reload the add-on after
+              restarting Firefox.
+            </T>
+          ) : (
+            <T>
+              In <Var>{extensionsUrl}</Var>, enable Developer mode and load the bundled extension
+              folder. Open Sele Browser Connection and paste the pairing address.
+            </T>
+          )}
         </p>
       ) : null}
       {error || state?.message ? (
@@ -162,12 +171,13 @@ export function PairedBrowsersSetting() {
     <SettingsRow
       {...searchableSetting("paired-browsers")}
       description={gt(
-        "Let agents use background tabs in your regular Chrome or Opera profile. Choose the browser when you ask an agent to use it.",
+        "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
       )}
     >
       <div className="divide-y overflow-hidden rounded-lg border">
         <BrowserConnection browser="chrome" />
         <BrowserConnection browser="opera" />
+        <BrowserConnection browser="firefox" />
       </div>
     </SettingsRow>
   );

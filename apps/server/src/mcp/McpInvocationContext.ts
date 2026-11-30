@@ -19,6 +19,7 @@ import { formatThreadLink, hostedThreadLink } from "@t3tools/shared/threadLinks"
 
 const ALL_MCP_CAPABILITIES = [
   "preview",
+  "paired-browser",
   "orchestration",
   "worktree",
   "device",

@@ -55,10 +55,10 @@ export class PairedBrowserConnection {
   private nextId = 0;
   private readonly documents = new Map<number, BrowserAccessibility>();
 
-  private readonly name: "Chrome" | "Opera";
+  private readonly name: "Chrome" | "Opera" | "Firefox";
   private readonly store: PairingStore;
 
-  constructor(name: "Chrome" | "Opera", store: PairingStore) {
+  constructor(name: "Chrome" | "Opera" | "Firefox", store: PairingStore) {
     this.name = name;
     this.store = store;
   }
@@ -123,6 +123,10 @@ export class PairedBrowserConnection {
     this.listener = listener;
     listener.on("close", () => ws.close());
     const expected = Buffer.from(token);
+    const extensionOrigin =
+      this.name === "Firefox"
+        ? /^moz-extension:\/\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+        : /^chrome-extension:\/\/[a-p]{32}$/;
     listener.on("upgrade", (request, socket, head) => {
       const url = URL.parse(request.url ?? "/", "http://127.0.0.1");
       const supplied = Buffer.from(url?.searchParams.get("token") ?? "");
@@ -130,7 +134,7 @@ export class PairedBrowserConnection {
         this.listener !== listener ||
         this.socket ||
         url?.pathname !== "/extension" ||
-        !/^chrome-extension:\/\/[a-p]{32}$/.test(request.headers.origin ?? "") ||
+        !extensionOrigin.test(request.headers.origin ?? "") ||
         supplied.length !== expected.length ||
         !NodeCrypto.timingSafeEqual(supplied, expected)
       ) {
@@ -259,11 +263,16 @@ export class PairedBrowserConnection {
 
     const cdp: BrowserCdpCommand = (method, params) =>
       request("executeCdp", { owner, tabId, method, params });
+    const firefox = this.name === "Firefox";
     if (url !== undefined) {
       try {
         this.documents.get(tabId)?.clear();
-        const navigation = await cdp<{ errorText?: string }>("Page.navigate", { url });
-        if (navigation.errorText) throw new Error(navigation.errorText);
+        if (firefox) {
+          await request("navigateFirefox", { owner, tabId, url });
+        } else {
+          const navigation = await cdp<{ errorText?: string }>("Page.navigate", { url });
+          if (navigation.errorText) throw new Error(navigation.errorText);
+        }
         return { tabId, description: `Navigated ${this.name} tab ${tabId}.` };
       } catch (error) {
         // A failed open must not strand a new tab whose ID was never returned.
@@ -279,6 +288,33 @@ export class PairedBrowserConnection {
         }
         throw error;
       }
+    }
+    if (firefox && action.type !== "close") {
+      if (action.type === "press") {
+        await pressBrowserKeys((method, params) => {
+          const { type: eventType, ...key } = params ?? {};
+          return request("operateFirefox", {
+            owner,
+            tabId,
+            action: { ...key, type: method, eventType },
+          });
+        }, action.key);
+      } else {
+        const result = await request<{ snapshot?: string }>("operateFirefox", {
+          owner,
+          tabId,
+          action,
+        });
+        if (action.type === "snapshot" && typeof result?.snapshot !== "string") {
+          throw new Error("Firefox did not return a snapshot.");
+        }
+        return {
+          tabId,
+          description: `${action.type} completed in Firefox tab ${tabId}.`,
+          ...(action.type === "snapshot" ? { snapshot: result.snapshot! } : {}),
+        };
+      }
+      return { tabId, description: `Pressed keys in Firefox tab ${tabId}.` };
     }
     switch (action.type) {
       case "snapshot": {

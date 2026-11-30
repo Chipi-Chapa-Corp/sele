@@ -1,4 +1,5 @@
-const chrome = globalThis.chrome;
+const firefox = globalThis.browser?.runtime?.getURL("")?.startsWith("moz-extension:") === true;
+const chrome = firefox ? globalThis.browser : globalThis.chrome;
 let socket = null;
 let generation = 0;
 let heartbeat = null;
@@ -57,8 +58,10 @@ async function ensureAlarm() {
     await chrome.alarms.create(RECONNECT_ALARM, { periodInMinutes: 1 });
 }
 async function bootstrap() {
-  await chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
-  await chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+  if (!firefox) {
+    await chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+    await chrome.storage.session.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+  }
   const local = await chrome.storage.local.get(PAIRING_KEY);
   const session = (await chrome.storage.session.get(SESSION_KEY))[SESSION_KEY];
   if (session !== undefined) {
@@ -271,8 +274,10 @@ async function connect(endpoint, reconnect = false) {
 }
 let operations = Promise.resolve();
 function handle(method, params) {
+  const revision = generation;
   const operation = operations.then(async () => {
     await checkReady();
+    if (generation !== revision) throw new Error("Browser connection was revoked.");
     return perform(method, params);
   });
   operations = operation.catch(() => {});
@@ -323,6 +328,35 @@ async function perform(method, params) {
     await persistSession();
     return null;
   }
+  if (firefox) {
+    const tab = await safeTab(id);
+    if (generation !== revision || tabOwners.get(id) !== owner)
+      throw new Error("Tab access was revoked.");
+    if (method === "navigateFirefox") {
+      if (!isPageUrl(params.url)) throw new Error("Unsupported navigation URL.");
+      await chrome.tabs.update(id, { url: params.url });
+      return {};
+    }
+    if (
+      method !== "operateFirefox" ||
+      !["snapshot", "click", "fill", "Input.dispatchKeyEvent"].includes(params.action?.type)
+    )
+      throw new Error("Unsupported Firefox operation.");
+    if (!tab.url.startsWith("http:") && !tab.url.startsWith("https:"))
+      throw new Error("Navigate to an HTTP or HTTPS page first.");
+    const [result] = await chrome.scripting.executeScript({
+      target: { tabId: id, frameIds: [0] },
+      func: globalThis.seleFirefoxPageOperation,
+      args: [params.action, tab.url],
+    });
+    if (!result || result.error)
+      throw new Error(result?.error || "Firefox did not allow access to this page.");
+    if (generation !== revision || tabOwners.get(id) !== owner)
+      throw new Error("Tab access was revoked.");
+    if (result.result?.error) throw new Error(result.result.error);
+    if (!result.result) throw new Error("Firefox did not return a page result.");
+    return result.result;
+  }
   if (method !== "executeCdp" || !cdpMethods.has(params.method))
     throw new Error("Unsupported browser operation.");
   const command = params.params ?? {};
@@ -347,20 +381,22 @@ const cdpMethods = new Set([
   "Runtime.releaseObject",
 ]);
 
-chrome.debugger.onEvent.addListener((source, method) => {
-  if (method === "Page.frameNavigated" && attached.has(source.tabId))
-    send({ event: { type: "message", tabId: source.tabId, method } });
-});
-chrome.debugger.onDetach.addListener((source, reason) => {
-  if (!attached.delete(source.tabId)) return;
-  if (reason === "canceled_by_user") {
-    blocked.add(source.tabId);
-    shared.delete(source.tabId);
-    tabOwners.delete(source.tabId);
-    void persistSession().catch(() => {});
-  }
-  send({ event: { type: "detach", tabId: source.tabId } });
-});
+if (!firefox) {
+  chrome.debugger.onEvent.addListener((source, method) => {
+    if (method === "Page.frameNavigated" && attached.has(source.tabId))
+      send({ event: { type: "message", tabId: source.tabId, method } });
+  });
+  chrome.debugger.onDetach.addListener((source, reason) => {
+    if (!attached.delete(source.tabId)) return;
+    if (reason === "canceled_by_user") {
+      blocked.add(source.tabId);
+      shared.delete(source.tabId);
+      tabOwners.delete(source.tabId);
+      void persistSession().catch(() => {});
+    }
+    send({ event: { type: "detach", tabId: source.tabId } });
+  });
+}
 chrome.tabs.onRemoved.addListener((id) => {
   if (shared.delete(id)) send({ event: { type: "detach", tabId: id } });
   tabOwners.delete(id);
@@ -368,7 +404,8 @@ chrome.tabs.onRemoved.addListener((id) => {
   attached.delete(id);
   void ready.then(() => persistSession()).catch(() => {});
 });
-chrome.runtime.onMessage.addListener((message, _sender, respond) => {
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (firefox && sender.url !== chrome.runtime.getURL("popup.html")) return false;
   (async () => {
     await ready.catch((error) => {
       if (!["connect", "disconnect"].includes(message.action)) throw error;

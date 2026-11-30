@@ -8698,6 +8698,8 @@
   "a6a6dc235b108747": "Permite que os agentes usem o navegador compartilhado. Os projetos podem substituir isso.",
   "ea5fed973bfc1aca": "Redefinir o acesso padrão ao navegador para o padrão",
   "19e1f74805f4a1fb": "Acesso dos agentes ao navegador",
+  "232848ad9970bc83": "Paired browser access",
+  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
   "b395b88284e3bca2": "Mostra a pré-visualização flutuante quando um agente abre um navegador ou dispositivo, a menos que o agente diga o contrário.",
   "6aadfd59cf60b4b5": "Redefinir \"Mostrar pré-visualização flutuante automaticamente\" para o padrão",
   "e4a7ec61190bc1f9": "Mostrar pré-visualização flutuante automaticamente",
@@ -9109,11 +9111,26 @@
   "a6f0345697704afa": "Carregando avisos de código aberto…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "49505da37f7fd45f": "Let agents use background tabs in your regular Chrome or Opera profile. Choose the browser when you ask an agent to use it.",
+  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
   "fc3218b755579619": "Checking connection…",
+  "2f99329f5d5354b3": [
+    "In Firefox, open ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " and select Load Temporary Add-on. Choose ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+  ],
   "0a17a587d9532b19": [
     "In ",
     {
@@ -12029,7 +12046,7 @@
   "ad89031709b521b8": "simulador suporte xcode android studio sdk avd runtime",
   "98a0d9d96a4b98f1": "Perfis do navegador",
   "ed76e9259184d705": "Paired browsers",
-  "c364efb2093bb110": "Chrome Opera extension browser pairing computer use",
+  "7ea6fae1dd7a3dbf": "Chrome Opera Firefox extension browser pairing computer use",
   "769f162aadf1c6b4": "Perfil padrão do navegador",
   "9ad596e5c79fbd05": "pré-visualização tamanho largura altura dispositivo desktop celular girar",
   "4d557352caddc4da": "pré-visualização página escala abas porcentagem",
@@ -12109,6 +12126,9 @@
   "d39dd343104c5458": "Alterar atalho",
   "9c73aa0c2e2b4e7d": "Escolher atalho",
   "9d2fc1003e82feb1": "Uso",
+  "ba58c3277daa0bbd": "Indisponível",
+  "6a166e27051b5e8a": "Conta do Codex",
+  "ff66a4ecdf6d9f76": "{account}, conta do Codex",
   "20283eb1dd6119f9": "{count, plural, one {{count} anexo} other {{count} anexos}}",
   "ffedb03b620f97a9": "Rascunho não enviado",
   "90a349d827d1dcf5": "Descartar rascunho",

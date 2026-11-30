@@ -1176,7 +1176,7 @@ export const SETTINGS_SEARCH_ITEMS = [
     id: "paired-browsers",
     title: msg("Paired browsers"),
     to: "/settings/browser",
-    searchTerms: [msg("Chrome Opera extension browser pairing computer use")],
+    searchTerms: [msg("Chrome Opera Firefox extension browser pairing computer use")],
   },
   {
     id: "browser-default-profile",

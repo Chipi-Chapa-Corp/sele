@@ -8655,6 +8655,8 @@
   "a6a6dc235b108747": "エージェントに共有ブラウザーの使用を許可します。プロジェクトごとに上書きできます。",
   "ea5fed973bfc1aca": "デフォルトのブラウザーアクセスをデフォルトにリセット",
   "19e1f74805f4a1fb": "エージェントのブラウザーアクセス",
+  "232848ad9970bc83": "Paired browser access",
+  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
   "b395b88284e3bca2": "エージェントがブラウザーやデバイスを開いたときに、エージェントが別途指定しない限りフローティングプレビューを表示します。",
   "6aadfd59cf60b4b5": "「フローティングプレビューを自動表示」をデフォルトにリセット",
   "e4a7ec61190bc1f9": "フローティングプレビューを自動表示",
@@ -9065,11 +9067,26 @@
   "a6f0345697704afa": "オープンソースの通知を読み込んでいます…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "49505da37f7fd45f": "Let agents use background tabs in your regular Chrome or Opera profile. Choose the browser when you ask an agent to use it.",
+  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
   "fc3218b755579619": "Checking connection…",
+  "2f99329f5d5354b3": [
+    "In Firefox, open ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " and select Load Temporary Add-on. Choose ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+  ],
   "0a17a587d9532b19": [
     "In ",
     {
@@ -11979,7 +11996,7 @@
   "ad89031709b521b8": "シミュレーター サポート Xcode Android Studio SDK AVD ランタイム simulator",
   "98a0d9d96a4b98f1": "ブラウザープロファイル",
   "ed76e9259184d705": "Paired browsers",
-  "c364efb2093bb110": "Chrome Opera extension browser pairing computer use",
+  "7ea6fae1dd7a3dbf": "Chrome Opera Firefox extension browser pairing computer use",
   "769f162aadf1c6b4": "デフォルトのブラウザープロファイル",
   "9ad596e5c79fbd05": "プレビュー サイズ 幅 高さ デバイス デスクトップ モバイル 回転 viewport",
   "4d557352caddc4da": "プレビュー ページ 拡大率 タブ パーセント zoom",
@@ -12059,6 +12076,9 @@
   "d39dd343104c5458": "ショートカットを変更",
   "9c73aa0c2e2b4e7d": "ショートカットを選択",
   "9d2fc1003e82feb1": "使用量",
+  "ba58c3277daa0bbd": "利用不可",
+  "6a166e27051b5e8a": "Codex アカウント",
+  "ff66a4ecdf6d9f76": "{account}、Codex アカウント",
   "20283eb1dd6119f9": "{count, plural, other {{count} 個の添付ファイル}}",
   "ffedb03b620f97a9": "未送信の下書き",
   "90a349d827d1dcf5": "下書きを破棄",

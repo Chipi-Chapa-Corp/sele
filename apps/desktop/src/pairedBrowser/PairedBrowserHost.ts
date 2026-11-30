@@ -72,7 +72,7 @@ const make = Effect.gen(function* () {
     }
   });
 
-  const createConnection = (browser: Browser, name: "Chrome" | "Opera") => {
+  const createConnection = (browser: Browser, name: "Chrome" | "Opera" | "Firefox") => {
     const file = environment.path.join(folder, `${browser}.json`);
     return new PairedBrowserConnection(name, {
       async load() {
@@ -114,6 +114,7 @@ const make = Effect.gen(function* () {
   const browsers = {
     chrome: createConnection("chrome", "Chrome"),
     opera: createConnection("opera", "Opera"),
+    firefox: createConnection("firefox", "Firefox"),
   };
   yield* Effect.addFinalizer(() =>
     Effect.promise(() =>
@@ -147,7 +148,23 @@ const make = Effect.gen(function* () {
               break;
             }
             case "showExtension": {
-              const error = await shell.openPath(extension);
+              let directory = extension;
+              if (browser === "firefox") {
+                directory = environment.path.join(folder, "firefox-extension");
+                await NodeFSP.mkdir(directory, { recursive: true, mode: 0o700 });
+                await Promise.all([
+                  NodeFSP.cp(environment.path.join(extension, "firefox"), directory, {
+                    recursive: true,
+                  }),
+                  ...["background.js", "popup.js", "popup.html", "popup.css"].map((file) =>
+                    NodeFSP.copyFile(
+                      environment.path.join(extension, file),
+                      environment.path.join(directory, file),
+                    ),
+                  ),
+                ]);
+              }
+              const error = await shell.openPath(directory);
               if (error) throw new Error("Unable to open the bundled browser extension folder.");
               break;
             }

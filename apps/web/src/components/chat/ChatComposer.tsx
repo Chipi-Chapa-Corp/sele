@@ -74,6 +74,7 @@ import {
 } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { flushSync } from "react-dom";
+import { SidebarCodexAccounts } from "../sidebar/SidebarCodexAccounts";
 import {
   clampCollapsedComposerCursor,
   type ComposerTrigger,
@@ -3670,7 +3671,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerAttachButton = showComposerAttachAction ? (
     <ComposerAttachButton onOpenPicker={() => composerAttachInputRef.current?.click()} />
   ) : null;
-  return (
+  const composer = (
     <form
       ref={composerFormRef}
       onSubmit={submitComposerStable}
@@ -4252,5 +4253,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         </ComposerSurface.Main>
       </div>
     </form>
+  );
+  return (
+    <>
+      {composer}
+      <SidebarCodexAccounts
+        key={environmentId}
+        environmentId={environmentId}
+        entries={providerInstanceEntries}
+        activeInstanceId={selectedInstanceId}
+        model={selectedModel}
+        modelOptionsByInstance={modelOptionsByInstance}
+        disabled={providerCatalogPending || isSendBusy || multipleModelSelections !== null}
+        lockedProvider={lockedProvider}
+        lockedContinuationGroupKey={lockedContinuationGroupKey}
+        getModelDisabledReason={getModelDisabledReason}
+        onSelect={onProviderModelSelect}
+      />
+    </>
   );
 });

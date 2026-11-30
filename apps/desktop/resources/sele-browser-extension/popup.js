@@ -1,4 +1,4 @@
-const chrome = globalThis.chrome;
+const chrome = globalThis.browser ?? globalThis.chrome;
 const status = document.getElementById("status");
 const error = document.getElementById("error");
 const settings = document.getElementById("settings");

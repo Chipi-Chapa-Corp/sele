@@ -20,7 +20,7 @@ const dependencies = [McpInvocationContext, ThreadManagementService, DesktopBrow
 const localAgentBrowserEnabled = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
-  return scope?.thread !== undefined && scope.capabilities.has("preview");
+  return scope?.thread !== undefined && scope.capabilities.has("paired-browser");
 };
 
 const chrome = Tool.make("chrome_tab", {
@@ -29,7 +29,7 @@ const chrome = Tool.make("chrome_tab", {
   dependencies,
   success: PairedBrowserResult,
   description:
-    "Use only when the user chooses their paired Chrome profile. Status lists this chat's tabs. Open creates a background tab. Navigate, snapshot, click, fill, press and close require its tabId. Snapshot gives the refs for click and fill. Close the tabs you open when finished.",
+    "Use for work in the user’s paired Chrome profile. If both chrome_tab and a legacy sele_chrome connector are available, use chrome_tab when it is connected. Status lists this chat's tabs. Open creates a background tab. Navigate, snapshot, click, fill, press and close require its tabId. Snapshot gives the refs for click and fill. Close the tabs you open when finished.",
 })
   .annotate(Tool.OpenWorld, true)
   .annotate(Tool.Destructive, true)
@@ -47,4 +47,16 @@ const opera = Tool.make("opera_tab", {
   .annotate(Tool.Destructive, true)
   .annotate(McpSchema.EnabledWhen, localAgentBrowserEnabled);
 
-export const PairedBrowserToolkit = Toolkit.make(chrome, opera);
+const firefox = Tool.make("firefox_tab", {
+  parameters,
+  failure,
+  dependencies,
+  success: PairedBrowserResult,
+  description:
+    "Use only when the user chooses their paired Firefox profile. Status lists this chat's tabs. Open creates a background tab. Navigate, snapshot, click, fill, press and close require its tabId. Snapshot gives the refs for click and fill. Close the tabs you open when finished.",
+})
+  .annotate(Tool.OpenWorld, true)
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, localAgentBrowserEnabled);
+
+export const PairedBrowserToolkit = Toolkit.make(chrome, opera, firefox);

@@ -4,6 +4,7 @@ import { WebSocket } from "ws";
 import { PairedBrowserConnection, type Pairing } from "./PairedBrowserConnection.ts";
 
 const extensionOrigin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
+const firefoxOrigin = "moz-extension://4dfc482a-832c-41fd-96f2-79c2bbcf4d64";
 
 function pairingStore() {
   let saved: Pairing | null = null;
@@ -18,8 +19,8 @@ function pairingStore() {
   };
 }
 
-async function extension(address: string) {
-  const socket = new WebSocket(address, { origin: extensionOrigin });
+async function extension(address: string, origin = extensionOrigin) {
+  const socket = new WebSocket(address, { origin });
   const tabs = new Map<number, { id: number; url: string; title: string; owner: string }>();
   let nextId = 0;
   const operated: string[] = [];
@@ -41,6 +42,17 @@ async function extension(address: string) {
           { id: 100, url: "https://example.com/personal", title: "Personal" },
           ...tabs.values(),
         ];
+        break;
+      case "navigateFirefox":
+        expect(tab?.owner).toBe(params.owner);
+        tab!.url = params.url;
+        operated.push(method);
+        result = {};
+        break;
+      case "operateFirefox":
+        expect(tab?.owner).toBe(params.owner);
+        operated.push(params.action.eventType ?? params.action.type);
+        result = params.action.type === "snapshot" ? { snapshot: '[field] textbox "Name"' } : {};
         break;
       case "executeCdp":
         expect(tab?.owner).toBe(params.owner);
@@ -81,7 +93,7 @@ async function extension(address: string) {
 
 describe("paired browser tabs", () => {
   const connections: PairedBrowserConnection[] = [];
-  function browser(name: "Chrome" | "Opera", store = pairingStore()) {
+  function browser(name: "Chrome" | "Opera" | "Firefox", store = pairingStore()) {
     const connection = new PairedBrowserConnection(name, store);
     connections.push(connection);
     return connection;
@@ -141,6 +153,30 @@ describe("paired browser tabs", () => {
     await chrome.invoke("chat-a", { type: "close", tabId: tabId! });
     expect(chromeExtension.tabs.size).toBe(0);
     expect(operaExtension.tabs.size).toBe(0);
+  });
+
+  it("uses Firefox extension commands and rejects Chrome origins and foreign tabs", async () => {
+    const firefox = browser("Firefox");
+    await firefox.pair();
+    const rejected = new WebSocket(firefox.pairingAddress!, { origin: extensionOrigin });
+    const [error] = await NodeEvents.EventEmitter.once(rejected, "error");
+    expect(String(error)).toContain("403");
+
+    const { operated, tabs } = await extension(firefox.pairingAddress!, firefoxOrigin);
+    const { tabId } = await firefox.invoke("chat-a", { type: "open", url: "https://example.com/" });
+    expect(tabId).toBeDefined();
+    await expect(firefox.invoke("chat-b", { type: "status" })).resolves.toMatchObject({ tabs: [] });
+    await expect(
+      firefox.invoke("chat-b", { type: "click", tabId: tabId!, ref: "field" }),
+    ).rejects.toThrow("does not belong");
+    await expect(
+      firefox.invoke("chat-a", { type: "snapshot", tabId: tabId! }),
+    ).resolves.toMatchObject({ snapshot: '[field] textbox "Name"' });
+    await firefox.invoke("chat-a", { type: "fill", tabId: tabId!, ref: "field", value: "test" });
+    await firefox.invoke("chat-a", { type: "press", tabId: tabId!, key: "Enter" });
+    await firefox.invoke("chat-a", { type: "close", tabId: tabId! });
+    expect(operated).toEqual(["navigateFirefox", "snapshot", "fill", "keyDown", "keyUp"]);
+    expect(tabs.size).toBe(0);
   });
 
   it("requires an extension origin and valid token, and restores the saved local listener", async () => {

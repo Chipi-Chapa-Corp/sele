@@ -1149,6 +1149,31 @@ function AgentBrowserAccessSetting() {
   );
 }
 
+function AgentPairedBrowserAccessSetting() {
+  const gt = useGT();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+
+  return (
+    <SettingsRow
+      serverScoped
+      settingKeys={["enableAgentPairedBrowserAccess"]}
+      title={gt("Paired browser access")}
+      description={gt(
+        "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
+      )}
+      control={
+        <ScopedSwitch
+          settingKeys={["enableAgentPairedBrowserAccess"]}
+          aria-label={gt("Paired browser access")}
+          checked={settings.enableAgentPairedBrowserAccess}
+          onCheckedChange={(enabled) => updateSettings({ enableAgentPairedBrowserAccess: enabled })}
+        />
+      }
+    />
+  );
+}
+
 function BrowserAutoShowFloatingPreviewSetting({ disabled }: { readonly disabled: boolean }) {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -1703,6 +1728,7 @@ export function BrowserSettingsPanel() {
     <SettingsPageContainer>
       <SettingsSection id="browser-agent-access" title={gt("Agent access")}>
         <AgentBrowserAccessSetting />
+        {!desktopOnly ? <AgentPairedBrowserAccessSetting /> : null}
       </SettingsSection>
       <SettingsSection id="browser" title={gt("Browsing")}>
         <SettingsUnavailableGroup message={desktopOnlyMessage}>
