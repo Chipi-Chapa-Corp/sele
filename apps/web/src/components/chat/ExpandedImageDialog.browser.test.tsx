@@ -38,7 +38,7 @@ function ImagePreviewOpener() {
 }
 
 describe("ExpandedImageDialog", () => {
-  it("exports the numbered annotation as a full-resolution PNG for the draft", async () => {
+  it("shows drawing controls immediately and saves the full-resolution PNG when the preview closes", async () => {
     const canvas = document.createElement("canvas");
     canvas.width = 200;
     canvas.height = 100;
@@ -58,10 +58,21 @@ describe("ExpandedImageDialog", () => {
       />,
       { router: false },
     );
-    await userEvent.click(screen.getByRole("button", { name: "Annotate image" }));
+    for (const name of ["Draw with brush", "Draw arrows", "Draw numbered arrows", "Draw numbers"]) {
+      await expect.element(screen.getByRole("button", { name })).toBeVisible();
+    }
+    const undo = screen.getByRole("button", { name: "Undo annotation" });
+    await expect.element(undo).toBeDisabled();
+    for (const name of ["Annotate image", "Cancel", "Apply annotations"]) {
+      await expect.element(screen.getByRole("button", { name })).not.toBeInTheDocument();
+    }
+    await expect.element(screen.getByRole("slider", { name: "Thickness" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Draw numbers" }));
     const image = screen.getByRole("img", { name: file.name });
     await vi.waitFor(() => {
+      expect(image.element().parentElement?.querySelector("svg")).toBeTruthy();
+    });
+    const draw = () => {
       const svg = image.element().parentElement?.querySelector("svg");
       expect(svg).toBeDefined();
       const bounds = svg!.getBoundingClientRect();
@@ -72,8 +83,13 @@ describe("ExpandedImageDialog", () => {
           clientY: bounds.top + bounds.height / 2,
         }),
       );
-    });
-    await userEvent.click(screen.getByRole("button", { name: "Apply annotations" }));
+    };
+    draw();
+    await userEvent.click(undo);
+    await expect.element(undo).toBeDisabled();
+    draw();
+    expect(apply).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     const edited = apply.mock.calls[0]![0];
     expect(edited.type).toBe("image/png");

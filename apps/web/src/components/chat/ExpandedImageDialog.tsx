@@ -1,14 +1,7 @@
 import { memo, useRef, useState, type ReactNode, type KeyboardEvent } from "react";
 import { flushSync } from "react-dom";
 import { useGT } from "gt-react";
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ImageIcon,
-  PencilIcon,
-  TextIcon,
-  XIcon,
-} from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, ImageIcon, TextIcon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogTitle } from "../ui/dialog";
 import type { ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -25,7 +18,10 @@ import {
   snapShotAccessibilityDetails,
 } from "./SnapShotAttachmentDetails";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { ComposerImageAnnotationEditor } from "./ComposerImageAnnotationEditor";
+import {
+  ComposerImageAnnotationEditor,
+  type ComposerImageAnnotationEditorHandle,
+} from "./ComposerImageAnnotationEditor";
 import { ZoomableImage, type ZoomableImageHandle } from "./ZoomableImage";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import { useAtomValue } from "@effect/atom-react";
@@ -92,7 +88,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   onClose,
 }: ExpandedImageDialogProps) {
   const gt = useGT();
-  const [editing, setEditing] = useState(false);
+  const annotationEditorRef = useRef<ComposerImageAnnotationEditorHandle>(null);
+  const [editedFiles, setEditedFiles] = useState<ReadonlyMap<number, File>>(() => new Map());
   const [imageOffset, setImageOffset] = useState(0);
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const [accessibilityDetailsSrc, setAccessibilityDetailsSrc] = useState<string | null>(null);
@@ -130,12 +127,23 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       }
     : source;
 
+  const afterSavingAnnotations = (action: () => void) => {
+    const editor = annotationEditorRef.current;
+    if (!editor) {
+      action();
+      return;
+    }
+    void editor.save().then((saved) => {
+      if (saved && annotationEditorRef.current) action();
+    });
+  };
+
+  const closePreview = () => afterSavingAnnotations(close);
   const navigateImage = (direction: -1 | 1) => {
-    setImageOffset((current) => current + direction);
+    afterSavingAnnotations(() => setImageOffset((current) => current + direction));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (editing) return;
     if (event.defaultPrevented || isContextMenuOpen() || event.target instanceof HTMLVideoElement)
       return;
     if (zoomableImageRef.current?.pan(event.key)) {
@@ -181,7 +189,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           eventDetails.cancel();
           return;
         }
-        close();
+        if (annotationEditorRef.current) eventDetails.cancel();
+        closePreview();
       }}
     >
       <DialogPopup
@@ -195,7 +204,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus.target}
         onClick={(event) => {
-          if (event.target === event.currentTarget) close();
+          if (event.target === event.currentTarget) closePreview();
         }}
       >
         <DialogTitle className="sr-only">
@@ -207,12 +216,12 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           size="icon"
           variant="media-close"
           className="absolute end-0 top-0 z-20 max-[8rem]:end-auto max-[8rem]:left-1/2 max-[8rem]:-translate-x-1/2"
-          onClick={close}
+          onClick={closePreview}
           aria-label={isVideo ? gt("Close video preview") : gt("Close image preview")}
         >
           <XIcon aria-hidden="true" />
         </Button>
-        {!editing && preview.images.length > 1 && (
+        {preview.images.length > 1 && (
           <Button
             type="button"
             size="icon"
@@ -224,13 +233,14 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             <ChevronLeftIcon className="size-5" />
           </Button>
         )}
-        {editing && item.annotationEditor ? (
+        {item.annotationEditor ? (
           <ComposerImageAnnotationEditor
-            file={item.annotationEditor.file}
-            onCancel={() => setEditing(false)}
+            key={index}
+            ref={annotationEditorRef}
+            file={editedFiles.get(index) ?? item.annotationEditor.file}
             onApply={(file) => {
               if (!item.annotationEditor?.apply(file)) return false;
-              close();
+              setEditedFiles((current) => new Map(current).set(index, file));
               return true;
             }}
           />
@@ -298,17 +308,6 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 ) : item.source ? (
                   <SnapShotContentsButton source={item.source} side="top" />
                 ) : null}
-                {item.annotationEditor ? (
-                  <Button
-                    size="icon-sm"
-                    variant="overlay"
-                    aria-label={gt("Annotate image")}
-                    title={gt("Annotate image")}
-                    onClick={() => setEditing(true)}
-                  >
-                    <PencilIcon aria-hidden />
-                  </Button>
-                ) : null}
                 {item.onCopySnapshot && (
                   <div className="-my-1.5">
                     <SnapShotCopyButton onCopy={item.onCopySnapshot} />
@@ -318,7 +317,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             </div>
           </MediaActions>
         )}
-        {!editing && preview.images.length > 1 && (
+        {preview.images.length > 1 && (
           <Button
             type="button"
             size="icon"

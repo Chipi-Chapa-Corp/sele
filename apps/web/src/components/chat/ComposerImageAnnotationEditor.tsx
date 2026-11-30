@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type PointerEvent,
+  type Ref,
+} from "react";
 import { useGT } from "gt-react";
 import { ArrowUp10, Brush, ListOrdered, MoveUp, Undo } from "lucide-react";
 import { PROVIDER_SEND_TURN_MAX_IMAGE_BYTES } from "@t3tools/contracts";
@@ -38,21 +45,25 @@ async function exportImage(image: HTMLImageElement, annotations: readonly ImageA
   }
 }
 
+export interface ComposerImageAnnotationEditorHandle {
+  save: () => Promise<boolean>;
+}
+
 export function ComposerImageAnnotationEditor({
   file,
   onApply,
-  onCancel,
+  ref,
 }: {
   file: File;
   onApply: (file: File) => boolean;
-  onCancel: () => void;
+  ref: Ref<ComposerImageAnnotationEditorHandle>;
 }) {
   const gt = useGT();
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [tool, setTool] = useState<AnnotationTool>("brush");
   const [annotations, setAnnotations] = useState<ImageAnnotation[]>([]);
   const [preview, setPreview] = useState<ImageAnnotation | null>(null);
-  const [size, setSize] = useState(3);
+  const saving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const image = useRef<HTMLImageElement>(null);
@@ -117,12 +128,16 @@ export function ComposerImageAnnotationEditor({
     }
   };
 
-  const apply = async () => {
+  const save = async () => {
     const element = image.current;
-    if (!element || busy || annotations.length === 0) return;
+    if (saving.current || gesture.current) return false;
+    if (annotations.length === 0) return true;
+    if (!element) return false;
+    saving.current = true;
     setBusy(true);
     setError("");
     const png = await exportImage(element, annotations).catch(() => null);
+    saving.current = false;
     setBusy(false);
     if (!png) {
       setError(gt("Could not save the edited image."));
@@ -132,11 +147,16 @@ export function ComposerImageAnnotationEditor({
       !onApply(new File([png], file.name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" }))
     ) {
       setError(gt("This attachment is no longer in the draft."));
+    } else {
+      return true;
     }
+    return false;
   };
 
+  useImperativeHandle(ref, () => ({ save }));
+
   return (
-    <div className="flex max-w-full flex-col items-center gap-2">
+    <div className="flex max-w-full flex-col items-center gap-2" aria-busy={busy}>
       <div className="flex flex-wrap items-center justify-center gap-1 rounded-lg bg-background p-1 text-foreground">
         {tools.map(([value, label, Icon]) => (
           <Button
@@ -152,18 +172,6 @@ export function ComposerImageAnnotationEditor({
             <Icon aria-hidden />
           </Button>
         ))}
-        <label className="mx-2 flex items-center gap-1 text-xs">
-          {gt("Thickness")}
-          <input
-            type="range"
-            min={1}
-            max={10}
-            value={size}
-            disabled={busy}
-            onChange={(event) => setSize(Number(event.currentTarget.value))}
-            className="w-16"
-          />
-        </label>
         <Button
           size="icon-sm"
           variant="ghost"
@@ -173,12 +181,6 @@ export function ComposerImageAnnotationEditor({
           onClick={undo}
         >
           <Undo aria-hidden />
-        </Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-          {gt("Cancel")}
-        </Button>
-        <Button size="sm" disabled={busy || annotations.length === 0} onClick={() => void apply()}>
-          {busy ? gt("Saving image…") : gt("Apply annotations")}
         </Button>
       </div>
       {error ? (
@@ -216,9 +218,9 @@ export function ComposerImageAnnotationEditor({
                 start,
                 end: start,
                 points: [start],
-                width: size * scale,
-                fontSize: (18 + 2 * size) * scale,
-                fontWeight: Math.min(900, 400 + 50 * size),
+                width: 3 * scale,
+                fontSize: 24 * scale,
+                fontWeight: 550,
                 ...(tool === "number" || tool === "numbered-arrow"
                   ? { number: nextAnnotationNumber(annotations) }
                   : {}),

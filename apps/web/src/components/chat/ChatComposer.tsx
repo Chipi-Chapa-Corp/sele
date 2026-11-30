@@ -785,16 +785,18 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       images: preview.images.map((item) => {
         const image = composerImages.find((entry) => entry.id === item.imageId);
         if (!image || !canOperateThread || activePendingIsResponding) return item;
+        let attachmentId = image.id;
         return {
           ...item,
           annotationEditor: {
             file: image.file,
             apply: (file: File) => {
               const previewUrl = URL.createObjectURL(file);
+              const nextId = randomUUID();
               const applied = useComposerDraftStore
                 .getState()
-                .replaceImage(attachmentDraftTarget, image.id, {
-                  id: randomUUID(),
+                .replaceImage(attachmentDraftTarget, attachmentId, {
+                  id: nextId,
                   type: "image",
                   name: file.name,
                   mimeType: file.type,
@@ -802,7 +804,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                   file,
                   previewUrl,
                 });
-              if (!applied) URL.revokeObjectURL(previewUrl);
+              if (applied) attachmentId = nextId;
+              else URL.revokeObjectURL(previewUrl);
               return applied;
             },
           },
