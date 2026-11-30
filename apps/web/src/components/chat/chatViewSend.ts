@@ -167,6 +167,7 @@ export async function startFanoutThread(input: {
  */
 export async function rewindToMessage(input: {
   readonly message: ChatMessage;
+  readonly editedPrompt?: string;
   readonly environmentId: EnvironmentId;
   readonly routeThreadRef: ScopedThreadRef;
   readonly threadId: ThreadId;
@@ -250,7 +251,9 @@ export async function rewindToMessage(input: {
       });
     }
     const currentPrompt = store.getComposerDraft(draftTarget)?.prompt ?? "";
-    const { prompt: restoredPrompt, mentions } = recallComposerMessage(message);
+    const { prompt: restoredPrompt, mentions } = recallComposerMessage(
+      input.editedPrompt === undefined ? message : { ...message, text: input.editedPrompt },
+    );
     const nextPrompt =
       restoredPrompt.length === 0
         ? currentPrompt

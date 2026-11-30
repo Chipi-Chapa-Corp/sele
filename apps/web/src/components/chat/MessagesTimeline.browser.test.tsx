@@ -1552,8 +1552,9 @@ describe("MessagesTimeline automation prompts", () => {
     );
   });
 
-  it("shows edit-from-here once an automation prompt is expanded", async () => {
+  it("opens a message editor without rewinding until the user applies the edit", async () => {
     setup();
+    const onRevertToTurnCount = vi.fn();
     const runId = RunId.make("run-1");
     await using screen = await renderTimeline(
       [
@@ -1565,6 +1566,7 @@ describe("MessagesTimeline automation prompts", () => {
         message("Done", { role: "assistant", runId }, "assistant-1"),
       ],
       {
+        onRevertToTurnCount,
         supportsConversationRollback: true,
         threadStartCheckpointAvailable: true,
         turnDiffSummaries: [
@@ -1580,9 +1582,27 @@ describe("MessagesTimeline automation prompts", () => {
         ],
       },
     );
-    expect(screen.buttons("Edit from here")).toHaveLength(0);
+    expect(screen.buttons("Edit message")).toHaveLength(0);
     await click(screen.button(/^Automation/));
-    expect(screen.buttons("Edit from here")).toHaveLength(1);
+    expect(screen.buttons("Edit message")).toHaveLength(1);
+
+    await click(screen.button("Edit message"));
+    const textbox = page.getByRole("textbox", { name: "Message text" });
+    await expect.element(textbox).toHaveValue(AUTOMATION_PROMPT);
+    await textbox.fill("Unsaved change");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    expect(onRevertToTurnCount).not.toHaveBeenCalled();
+
+    await click(screen.button("Edit message"));
+    await expect.element(textbox).toHaveValue(AUTOMATION_PROMPT);
+    await textbox.fill("New prompt");
+    expect(onRevertToTurnCount).not.toHaveBeenCalled();
+    await page.getByRole("button", { name: "Apply edit" }).click();
+    expect(onRevertToTurnCount).toHaveBeenCalledExactlyOnceWith(
+      0,
+      MessageId.make("user-1"),
+      "New prompt",
+    );
   });
 });
 

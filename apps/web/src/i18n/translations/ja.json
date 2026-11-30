@@ -4403,7 +4403,8 @@
   "1ccc41732907ca74": "エージェントがこれを読み取るのを待っています。軌道修正のメッセージは、実行中のコマンドが終わった後、ステップの合間に読み取られます。",
   "ae3f487ebde9db74": "最初はキューに追加され、その後アクティブなターンの軌道修正に昇格しました",
   "4f2ec8c81b4efb22": "アクティブなターンを軌道修正しました",
-  "d201a2c11fc08817": "ここから編集",
+  "6aa69394ec8e9be1": "Edit message",
+  "b00a2490fc2c2f31": "Message text",
   "5b30ae788fdc4fd0": "送信しています…",
   "b8e1cd0265566143": [
     {
@@ -4413,7 +4414,9 @@
     },
     " をダウンロード"
   ],
-  "31c5a7eb89641aba": "ここから編集",
+  "4a0cac9dfd8ce44e": "Edit message",
+  "d91179dd2d863dc3": "Applying the edit rewinds the conversation to this message and puts your text in the composer.",
+  "74e6384ffce1b255": "Apply edit",
   "918cd5477d0c0e9b": "メッセージ全体を表示",
   "513b0929ca7dde1b": "ツールの入力\n{input}",
   "c6e000ea79ae6a2b": "{status, select, inProgress {スレッド「{title}」を読み取っています} completed {スレッド「{title}」を読み取りました} failed {スレッド「{title}」を読み取れませんでした} declined {スレッド「{title}」の読み取りは拒否されました} stopped {スレッド「{title}」の読み取りを中止しました} other {スレッド「{title}」を読み取っています}}",

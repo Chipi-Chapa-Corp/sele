@@ -92,7 +92,11 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     reportFailure: false,
   });
 
-  const onRevertToTurnCount = async (turnCount: number, messageId: MessageId) => {
+  const onRevertToTurnCount = async (
+    turnCount: number,
+    messageId: MessageId,
+    editedPrompt: string,
+  ) => {
     const localApi = readLocalApi();
     if (
       !localApi ||
@@ -140,6 +144,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     setThreadError(activeThread.id, null);
     const rewind = await rewindToMessage({
       message,
+      editedPrompt,
       environmentId,
       routeThreadRef,
       threadId: activeThread.id,
@@ -216,8 +221,12 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     });
   };
   const onForkFromRunStable = useStableCallback(onForkFromRun);
-  const onRevertTimelineTurn = (targetTurnCount: number, messageId: MessageId) => {
-    void onRevertToTurnCountStable(targetTurnCount, messageId);
+  const onRevertTimelineTurn = (
+    targetTurnCount: number,
+    messageId: MessageId,
+    editedPrompt: string,
+  ) => {
+    void onRevertToTurnCountStable(targetTurnCount, messageId, editedPrompt);
   };
   const onRevertTimelineTurnStable = useStableCallback(onRevertTimelineTurn);
   return {

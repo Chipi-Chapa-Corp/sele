@@ -6,7 +6,6 @@ import { T, useGT, useMessages, Var } from "gt-react";
 import { findRevealRef } from "./markdownFindContext";
 import {
   type EnvironmentId,
-  type MessageId,
   type ScheduledTaskId,
   type ServerProviderSkill,
   ThreadId,
@@ -19,7 +18,7 @@ import { useEnvironment } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
-import { memo, use, useState, type ReactNode } from "react";
+import { memo, use, useRef, useState, type ReactNode } from "react";
 import {
   createMessageAttachmentPreviewProjector,
   selectMessageImageResources,
@@ -43,6 +42,17 @@ import {
   LinkIcon,
 } from "lucide-react";
 import { Button, InlineButton } from "../ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogDescription,
+  DialogFooter,
+  DialogPopup,
+  DialogTitle,
+  DialogTrigger,
+} from "../ui/dialog";
+import { Textarea } from "../ui/textarea";
+import { recallComposerMessage } from "./composerPromptHistory";
 import { FreshSessionRow, ModelSwitchRow } from "./V2LifecycleRow";
 import { useAssetUrlRefresh, useAssetUrls, useAssetUrlState } from "../../assets/assetUrls";
 import { AttachmentImage } from "../media/AttachmentImage";
@@ -371,7 +381,7 @@ function AutomationMessageRow({ row }: { row: Extract<TimelineRow, { kind: "mess
             />
             <div className="flex items-center gap-0.5">
               {typeof revertTurnCount === "number" && (
-                <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
+                <EditUserMessageButton turnCount={revertTurnCount} message={row.message} />
               )}
               <MessageCopyButton text={text} variant="ghost" />
               {promptLink !== null && (
@@ -874,7 +884,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
       </Tooltip>
       <div className={cn("flex items-center gap-0.5", floatActions && "flex-wrap justify-end")}>
         {typeof revertTurnCount === "number" && (
-          <RevertUserMessageButton turnCount={revertTurnCount} messageId={row.message.id} />
+          <EditUserMessageButton turnCount={revertTurnCount} message={row.message} />
         )}
         {copyText && (
           <MessageCopyButton
@@ -1174,37 +1184,85 @@ function UserMessageIntentMarker({
   );
 }
 
-function RevertUserMessageButton({
+function EditUserMessageButton({
   turnCount,
-  messageId,
+  message,
 }: {
   turnCount: number;
-  messageId: MessageId;
+  message: Extract<TimelineRow, { kind: "message" }>["message"];
 }) {
   const ctx = use(TimelineRowCtx);
   const activity = use(TimelineRowActivityCtx);
   const gt = useGT();
+  const [open, setOpen] = useState(false);
+  const [prompt, setPrompt] = useState("");
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const disabled = activity.isRevertingCheckpoint || activity.isWorking;
+  const canApply =
+    !disabled && (prompt.trim().length > 0 || (message.attachments?.length ?? 0) > 0);
 
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            size="xs"
-            variant="ghost"
-            disabled={activity.isRevertingCheckpoint || activity.isWorking}
-            onClick={() => ctx.onRevertToTurnCount(turnCount, messageId)}
-            aria-label={gt("Edit from here")}
-          />
-        }
-      >
-        <PencilIcon className="size-3" />
-      </TooltipTrigger>
-      <TooltipPopup side="top">
-        <T>Edit from here</T>
-      </TooltipPopup>
-    </Tooltip>
+    <Dialog
+      open={open}
+      onOpenChange={(editing) => {
+        if (editing) setPrompt(recallComposerMessage(message).prompt);
+        setOpen(editing);
+      }}
+    >
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <DialogTrigger
+              render={<Button type="button" size="xs" variant="ghost" disabled={disabled} />}
+              aria-label={gt("Edit message")}
+            />
+          }
+        >
+          <PencilIcon aria-hidden="true" className="size-3" />
+        </TooltipTrigger>
+        <TooltipPopup side="top">
+          <T>Edit message</T>
+        </TooltipPopup>
+      </Tooltip>
+      {open ? (
+        <DialogPopup initialFocus={inputRef}>
+          <DialogTitle>
+            <T>Edit message</T>
+          </DialogTitle>
+          <DialogDescription>
+            <T>
+              Applying the edit rewinds the conversation to this message and puts your text in the
+              composer.
+            </T>
+          </DialogDescription>
+          <form
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!canApply) return;
+              setOpen(false);
+              ctx.onRevertToTurnCount(turnCount, message.id, prompt);
+            }}
+          >
+            <Textarea
+              ref={inputRef}
+              aria-label={gt("Message text")}
+              className="min-h-30"
+              value={prompt}
+              onChange={(event) => setPrompt(event.currentTarget.value)}
+            />
+            <DialogFooter>
+              <DialogClose render={<Button type="button" variant="outline" />}>
+                <T>Cancel</T>
+              </DialogClose>
+              <Button type="submit" disabled={!canApply}>
+                <T>Apply edit</T>
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogPopup>
+      ) : null}
+    </Dialog>
   );
 }
 
