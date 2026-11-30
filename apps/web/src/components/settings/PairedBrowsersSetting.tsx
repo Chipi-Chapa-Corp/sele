@@ -1,0 +1,184 @@
+import type {
+  PairedBrowser,
+  PairedBrowserSettingsRequest,
+  PairedBrowserSettingsState,
+} from "@t3tools/contracts";
+import { T, useGT, Var } from "gt-react";
+import { useEffect, useRef, useState } from "react";
+
+import { Button } from "../ui/button";
+import { SettingsRow } from "./settingsLayout";
+import { useSearchableSetting } from "./settingsSearch";
+
+type ConnectionAction = PairedBrowserSettingsRequest["action"];
+
+function BrowserConnection({ browser }: { browser: PairedBrowser }) {
+  const gt = useGT();
+  const [state, setState] = useState<PairedBrowserSettingsState>();
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const revision = useRef(0);
+  const bridge = window.desktopBridge?.pairedBrowserSettings;
+  const name = { chrome: "Chrome", opera: "Opera", firefox: "Firefox" }[browser];
+  const extensionsUrl = `${browser}://extensions`;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Extension handshakes happen outside React. Poll the local IPC connection only while this settings row is mounted.
+  useEffect(() => {
+    if (!bridge) return;
+    let mounted = true;
+    let reading = false;
+    const refresh = async () => {
+      if (reading || revision.current % 2 !== 0) return;
+      reading = true;
+      const startedAt = revision.current;
+      const next = await bridge({ browser, action: "status" }).catch(
+        (): PairedBrowserSettingsState => ({ status: "error" }),
+      );
+      reading = false;
+      if (mounted && startedAt === revision.current) {
+        setState((previous) =>
+          previous?.status === next.status && previous.message === next.message ? previous : next,
+        );
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 2000);
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+    };
+  }, [bridge, browser]);
+
+  const run = async (action: ConnectionAction) => {
+    if (!bridge || revision.current % 2 !== 0) return;
+    revision.current += 1;
+    setBusy(true);
+    setNotice("");
+    setError("");
+    const failed = gt("Could not change the browser connection.");
+    const next = await bridge({ browser, action }).catch((): PairedBrowserSettingsState => ({
+      status: "error",
+      message: failed,
+    }));
+    revision.current += 1;
+    setBusy(false);
+    if (next.status === "error") {
+      setError(next.message ?? failed);
+      return;
+    }
+    setState(next);
+    if (action === "copyAddress") setNotice(gt("Pairing address copied."));
+  };
+
+  const status = state?.status;
+  const hasAddress = status === "waiting" || status === "connected";
+  return (
+    <div role="group" aria-label={name} className="space-y-2 px-3 py-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-medium">{name}</span>
+        <span role="status" className="text-xs text-muted-foreground">
+          {status === "connected" ? (
+            <T>Connected</T>
+          ) : status === "waiting" ? (
+            <T>Waiting for the extension</T>
+          ) : status === "disabled" ? (
+            <T>Disconnected</T>
+          ) : status === "error" ? (
+            <T>Connection needs attention</T>
+          ) : (
+            <T>Checking connection…</T>
+          )}
+        </span>
+      </div>
+      {status === "waiting" ? (
+        <p className="text-xs text-muted-foreground">
+          {browser === "firefox" ? (
+            <T>
+              In Firefox, open <Var>{"about:debugging#/runtime/this-firefox"}</Var> and select Load
+              Temporary Add-on. Choose <Var>{"manifest.json"}</Var> in the extension folder, then
+              open Sele Browser Connection and paste the pairing address. Reload the add-on after
+              restarting Firefox.
+            </T>
+          ) : (
+            <T>
+              In <Var>{extensionsUrl}</Var>, enable Developer mode and load the bundled extension
+              folder. Open Sele Browser Connection and paste the pairing address.
+            </T>
+          )}
+        </p>
+      ) : null}
+      {error || state?.message ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error || state?.message}
+        </p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="text-xs text-muted-foreground">
+          {notice}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {hasAddress ? (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void run("copyAddress")}
+            >
+              <T>Copy pairing address</T>
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void run("showExtension")}
+            >
+              <T>Open extension folder</T>
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => void run("disconnect")}
+            >
+              <T>Disconnect</T>
+            </Button>
+          </>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || state === undefined}
+            onClick={() => void run("pair")}
+          >
+            <T>
+              Pair <Var>{name}</Var>
+            </T>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function PairedBrowsersSetting() {
+  const searchableSetting = useSearchableSetting();
+  const gt = useGT();
+  if (!window.desktopBridge?.pairedBrowserSettings) return null;
+  return (
+    <SettingsRow
+      {...searchableSetting("paired-browsers")}
+      description={gt(
+        "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+      )}
+    >
+      <div className="divide-y overflow-hidden rounded-lg border">
+        <BrowserConnection browser="chrome" />
+        <BrowserConnection browser="opera" />
+        <BrowserConnection browser="firefox" />
+      </div>
+    </SettingsRow>
+  );
+}

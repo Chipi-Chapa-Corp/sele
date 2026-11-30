@@ -3,12 +3,18 @@ import "~/index.css";
 import { EnvironmentId } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import {
+  ensureClientSettingsHydrated,
+  getClientSettings,
+  persistClientSettingsUpdate,
+} from "~/hooks/useSettings";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import { act, render, stubGlobal } from "../../test/render";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
+import { ChatRightPanel } from "./chat/ChatRightPanel";
 import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 
@@ -151,7 +157,7 @@ const BROWSER_SURFACE: RightPanelSurface = {
 };
 const DIFF_SURFACE: RightPanelSurface = { id: "diff", kind: "diff" };
 
-function panel(activeSurface: RightPanelSurface) {
+function panel(activeSurface: RightPanelSurface, chat = false) {
   const noop = () => {};
   const props: RightPanelTabsProps = {
     mode: "inline",
@@ -203,8 +209,69 @@ function panel(activeSurface: RightPanelSurface) {
       </div>
     ),
   };
+  if (chat) {
+    return (
+      <ChatRightPanel
+        {...props}
+        sheet={false}
+        maximized={false}
+        workspaceLayoutElement={null}
+        sheetAnimationDurationMs={0}
+        onCloseSheet={noop}
+      />
+    );
+  }
   return <RightPanelTabs {...props} />;
 }
+
+it("uses the saved right panel width after switching chats", async () => {
+  await page.viewport(1100, 800);
+  const key = "t3code:preview-panel-width";
+  const saved = localStorage.getItem(key);
+  localStorage.setItem(key, JSON.stringify(410));
+  try {
+    // Chat switches can remount the pane and select a different surface.
+    for (const surface of [BROWSER_SURFACE, DIFF_SURFACE]) {
+      await using screen = await render(<div style={{ width: 1000 }}>{panel(surface, true)}</div>);
+      const host = screen
+        .getByTestId("surface-content")
+        .element()
+        .closest<HTMLElement>('[data-preview-panel-mode="inline"]');
+      expect(host?.style.getPropertyValue("--resizable-width")).toBe("410px");
+    }
+  } finally {
+    if (saved === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, saved);
+  }
+});
+
+it("hides a workspace shortcut without closing its active surface", async () => {
+  await ensureClientSettingsHydrated();
+  const saved = getClientSettings();
+  const persistInMemory = async () => {};
+  await using screen = await render(panel(BROWSER_SURFACE));
+  try {
+    const group = () =>
+      screen
+        .getByTestId("surface-content")
+        .element()
+        .closest('[data-preview-panel-mode="inline"]')
+        ?.querySelector('[data-right-panel-group="browser"]');
+    expect(group()).not.toBeNull();
+    await act(async () => {
+      await persistClientSettingsUpdate(
+        (current) => ({ ...current, hiddenRightPanelGroups: ["browser"] }),
+        persistInMemory,
+      );
+    });
+    await vi.waitFor(() => expect(group()).toBeNull());
+    await expect.element(screen.getByTestId("surface-content")).toBeVisible();
+  } finally {
+    await act(async () => {
+      await persistClientSettingsUpdate(() => saved, persistInMemory);
+    });
+  }
+});
 
 // Chromium focuses on an uncancelled mousedown and runs history back/forward on an
 // uncancelled button 3/4 mouseup.

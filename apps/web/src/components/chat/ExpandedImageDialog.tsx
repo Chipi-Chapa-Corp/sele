@@ -18,6 +18,10 @@ import {
   snapShotAccessibilityDetails,
 } from "./SnapShotAttachmentDetails";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import {
+  ComposerImageAnnotationEditor,
+  type ComposerImageAnnotationEditorHandle,
+} from "./ComposerImageAnnotationEditor";
 import { ZoomableImage, type ZoomableImageHandle } from "./ZoomableImage";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import { useAtomValue } from "@effect/atom-react";
@@ -84,6 +88,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   onClose,
 }: ExpandedImageDialogProps) {
   const gt = useGT();
+  const annotationEditorRef = useRef<ComposerImageAnnotationEditorHandle>(null);
+  const [editedFiles, setEditedFiles] = useState<ReadonlyMap<number, File>>(() => new Map());
   const [imageOffset, setImageOffset] = useState(0);
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const [accessibilityDetailsSrc, setAccessibilityDetailsSrc] = useState<string | null>(null);
@@ -121,8 +127,20 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
       }
     : source;
 
+  const afterSavingAnnotations = (action: () => void) => {
+    const editor = annotationEditorRef.current;
+    if (!editor) {
+      action();
+      return;
+    }
+    void editor.save().then((saved) => {
+      if (saved && annotationEditorRef.current) action();
+    });
+  };
+
+  const closePreview = () => afterSavingAnnotations(close);
   const navigateImage = (direction: -1 | 1) => {
-    setImageOffset((current) => current + direction);
+    afterSavingAnnotations(() => setImageOffset((current) => current + direction));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -171,7 +189,8 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           eventDetails.cancel();
           return;
         }
-        close();
+        if (annotationEditorRef.current) eventDetails.cancel();
+        closePreview();
       }}
     >
       <DialogPopup
@@ -185,7 +204,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         initialFocus={closeButtonRef}
         finalFocus={() => returnFocus.target}
         onClick={(event) => {
-          if (event.target === event.currentTarget) close();
+          if (event.target === event.currentTarget) closePreview();
         }}
       >
         <DialogTitle className="sr-only">
@@ -197,7 +216,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
           size="icon"
           variant="media-close"
           className="absolute end-0 top-0 z-20 max-[8rem]:end-auto max-[8rem]:left-1/2 max-[8rem]:-translate-x-1/2"
-          onClick={close}
+          onClick={closePreview}
           aria-label={isVideo ? gt("Close video preview") : gt("Close image preview")}
         >
           <XIcon aria-hidden="true" />
@@ -214,75 +233,90 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
             <ChevronLeftIcon className="size-5" />
           </Button>
         )}
-        <MediaActions source={actionsSource} showTooltip={false}>
-          <div className="relative isolate z-10 flex max-h-full max-w-[var(--media-width)] flex-col items-center">
-            {item.type === "video" ? (
-              <ExpandedVideo key={index} item={item} />
-            ) : showingAccessibilityDetails ? (
-              accessibilityDetails ? (
-                <SnapShotAccessibilityData
-                  details={accessibilityDetails}
-                  className="h-[min(var(--media-height),40rem)] w-[min(var(--media-width),42rem)] transition-opacity duration-140 ease-out starting:opacity-0 rounded-lg border border-border/70 bg-background p-4 text-xs leading-5 shadow-2xl motion-reduce:transition-none"
+        {item.annotationEditor ? (
+          <ComposerImageAnnotationEditor
+            key={index}
+            ref={annotationEditorRef}
+            file={editedFiles.get(index) ?? item.annotationEditor.file}
+            onApply={(file) => {
+              if (!item.annotationEditor?.apply(file)) return false;
+              setEditedFiles((current) => new Map(current).set(index, file));
+              return true;
+            }}
+          />
+        ) : (
+          <MediaActions source={actionsSource} showTooltip={false}>
+            <div className="relative isolate z-10 flex max-h-full max-w-[var(--media-width)] flex-col items-center">
+              {item.type === "video" ? (
+                <ExpandedVideo key={index} item={item} />
+              ) : showingAccessibilityDetails ? (
+                accessibilityDetails ? (
+                  <SnapShotAccessibilityData
+                    details={accessibilityDetails}
+                    className="h-[min(var(--media-height),40rem)] w-[min(var(--media-width),42rem)] transition-opacity duration-140 ease-out starting:opacity-0 rounded-lg border border-border/70 bg-background p-4 text-xs leading-5 shadow-2xl motion-reduce:transition-none"
+                  />
+                ) : null
+              ) : item.src === null || failedImageSrc === item.src ? (
+                <ExpandedMediaFailure>
+                  <p>
+                    {openOriginalLink
+                      ? gt("This image could not be loaded.")
+                      : gt("Image unavailable. The file may have been moved or deleted.")}
+                  </p>
+                  {openOriginalLink}
+                </ExpandedMediaFailure>
+              ) : (
+                <ZoomableImage
+                  ref={zoomableImageRef}
+                  key={`${index}:${item.src}`}
+                  src={item.src}
+                  name={item.name}
+                  mimeType={itemMimeType(item)}
+                  onError={() => setFailedImageSrc(item.src)}
                 />
-              ) : null
-            ) : item.src === null || failedImageSrc === item.src ? (
-              <ExpandedMediaFailure>
-                <p>
-                  {openOriginalLink
-                    ? gt("This image could not be loaded.")
-                    : gt("Image unavailable. The file may have been moved or deleted.")}
-                </p>
-                {openOriginalLink}
-              </ExpandedMediaFailure>
-            ) : (
-              <ZoomableImage
-                ref={zoomableImageRef}
-                key={`${index}:${item.src}`}
-                src={item.src}
-                name={item.name}
-                mimeType={itemMimeType(item)}
-                onError={() => setFailedImageSrc(item.src)}
-              />
-            )}
-            <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 text-xs text-white/80 max-sm:px-10">
-              <span className="truncate" aria-live="polite" aria-atomic="true">
-                {item.name}
-                {preview.images.length > 1 ? ` (${index + 1}/${preview.images.length})` : ""}
-              </span>
-              {accessibilityDetails && item.source ? (
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <Button
-                        aria-label={contentsLabel}
-                        aria-pressed={showingAccessibilityDetails}
-                        onClick={() =>
-                          setAccessibilityDetailsSrc(showingAccessibilityDetails ? null : item.src)
-                        }
-                        size="icon-micro"
-                        variant="overlay"
-                      />
-                    }
-                  >
-                    {showingAccessibilityDetails ? (
-                      <ImageIcon className="size-3" aria-hidden="true" />
-                    ) : (
-                      <TextIcon className="size-3" aria-hidden="true" />
-                    )}
-                  </TooltipTrigger>
-                  <TooltipPopup side="top">{contentsLabel}</TooltipPopup>
-                </Tooltip>
-              ) : item.source ? (
-                <SnapShotContentsButton source={item.source} side="top" />
-              ) : null}
-              {item.onCopySnapshot && (
-                <div className="-my-1.5">
-                  <SnapShotCopyButton onCopy={item.onCopySnapshot} />
-                </div>
               )}
+              <div className="mt-2 flex max-w-[var(--media-width)] items-center justify-center gap-1.5 text-xs text-white/80 max-sm:px-10">
+                <span className="truncate" aria-live="polite" aria-atomic="true">
+                  {item.name}
+                  {preview.images.length > 1 ? ` (${index + 1}/${preview.images.length})` : ""}
+                </span>
+                {accessibilityDetails && item.source ? (
+                  <Tooltip>
+                    <TooltipTrigger
+                      render={
+                        <Button
+                          aria-label={contentsLabel}
+                          aria-pressed={showingAccessibilityDetails}
+                          onClick={() =>
+                            setAccessibilityDetailsSrc(
+                              showingAccessibilityDetails ? null : item.src,
+                            )
+                          }
+                          size="icon-micro"
+                          variant="overlay"
+                        />
+                      }
+                    >
+                      {showingAccessibilityDetails ? (
+                        <ImageIcon className="size-3" aria-hidden="true" />
+                      ) : (
+                        <TextIcon className="size-3" aria-hidden="true" />
+                      )}
+                    </TooltipTrigger>
+                    <TooltipPopup side="top">{contentsLabel}</TooltipPopup>
+                  </Tooltip>
+                ) : item.source ? (
+                  <SnapShotContentsButton source={item.source} side="top" />
+                ) : null}
+                {item.onCopySnapshot && (
+                  <div className="-my-1.5">
+                    <SnapShotCopyButton onCopy={item.onCopySnapshot} />
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        </MediaActions>
+          </MediaActions>
+        )}
         {preview.images.length > 1 && (
           <Button
             type="button"

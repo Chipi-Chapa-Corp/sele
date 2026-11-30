@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "Sele Browser Connection",
+  "version": "1.0.0",
+  "description": "Open background tabs from Sele in your Firefox profile.",
+  "permissions": ["tabs", "scripting", "storage", "alarms"],
+  "host_permissions": ["http://*/*", "https://*/*"],
+  "background": {
+    "scripts": ["firefox-page.js", "background.js"]
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; object-src 'none'; connect-src ws://127.0.0.1:*"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Connect Firefox to Sele"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "browser-connection@sele.app",
+      "strict_min_version": "128.0"
+    }
+  }
+}

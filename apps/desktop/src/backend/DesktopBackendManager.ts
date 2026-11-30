@@ -8,6 +8,7 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as PlatformError from "effect/PlatformError";
+import * as Queue from "effect/Queue";
 import * as Ref from "effect/Ref";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as Schema from "effect/Schema";
@@ -213,7 +214,10 @@ type TrackBackendProcess = (pid: number) => Effect.Effect<Effect.Effect<void>>;
 interface RunBackendProcessOptions extends DesktopBackendStartConfig {
   readonly desktopTelemetryStream: Stream.Stream<Uint8Array>;
   readonly desktopBrowserStream?: Stream.Stream<Uint8Array>;
-  readonly onDesktopBrowserCommand?: (line: string) => Effect.Effect<void>;
+  readonly onDesktopBrowserCommand?: (
+    line: string,
+    reply: (data: Uint8Array) => void,
+  ) => Effect.Effect<void>;
   readonly onDesktopTelemetryControl?: (
     message: DesktopTelemetryControlMessageValue,
   ) => Effect.Effect<void>;
@@ -475,6 +479,11 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
   );
   const onOutput = options.onOutput ?? (() => Effect.void);
   const bootstrapStream = Stream.encodeText(Stream.make(`${bootstrapJson}\n`));
+  // Only the backend that submitted a paired-profile request receives its result.
+  const pairedBrowserReplies = yield* Effect.acquireRelease(
+    Queue.unbounded<Uint8Array>(),
+    Queue.shutdown,
+  );
   const additionalFds: Record<`fd${number}`, ChildProcess.AdditionalFdConfig> = {};
   if (options.bootstrapDelivery === "fd3") {
     additionalFds.fd3 = {
@@ -498,7 +507,7 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
     ) {
       additionalFds[`fd${options.bootstrap.desktopBrowserFd}`] = {
         type: "input",
-        stream: options.desktopBrowserStream,
+        stream: Stream.merge(options.desktopBrowserStream, Stream.fromQueue(pairedBrowserReplies)),
       };
     }
     if (options.bootstrap.desktopBrowserControlFd !== undefined) {
@@ -586,7 +595,11 @@ export const runBackendProcess = Effect.fn("runBackendProcess")(function* (
       Stream.decodeText(),
       Stream.splitLines,
       Stream.filter((line) => line.length > 0),
-      Stream.runForEach(handleCommand),
+      Stream.runForEach((line) =>
+        handleCommand(line, (data) => {
+          Queue.offerUnsafe(pairedBrowserReplies, data);
+        }),
+      ),
       Effect.catchCause((cause) =>
         logBackendProcessWarning("desktop browser command stream stopped", {
           fd: browserFd,

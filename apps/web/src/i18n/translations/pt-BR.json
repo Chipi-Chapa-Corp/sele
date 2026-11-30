@@ -3455,6 +3455,15 @@
   "2bb448d605877a22": "Edite ou pressione Esc para cancelar",
   "1a1f128d70c62304": "{count, plural, one {Enviando assim que a imagem estiver pronta} other {Enviando assim que {count} imagens estiverem prontas}}",
   "5af3ab719a9725fb": "Enviando mensagem",
+  "1da9aea3a8f777b2": "Draw with brush",
+  "762952cf7f3e3d86": "Draw arrows",
+  "b2438ccb1f6f8d28": "Draw numbered arrows",
+  "0c60f73512382a06": "Draw numbers",
+  "b6d9b97cce8aeda0": "Could not save the edited image.",
+  "7a53a213ca46072e": "The edited image exceeds the attachment size limit.",
+  "d7cef4c8a50644a6": "This attachment is no longer in the draft.",
+  "93a7a0e51c121ef2": "Undo annotation",
+  "fb9434aad2b5c0bb": "Não foi possível carregar esta imagem.",
   "461c9f865f2e9b92": "{option} ativado",
   "f2aa17b5c620f2a4": "{option} desativado",
   "f59314a884aae1ff": "Padrão",
@@ -3576,7 +3585,6 @@
   "fb633d54edaeb4b1": "Fechar a pré-visualização do vídeo",
   "62d0c453f5803180": "Fechar a pré-visualização da imagem",
   "47bae54b5f532ff3": "Mídia anterior",
-  "fb9434aad2b5c0bb": "Não foi possível carregar esta imagem.",
   "26aee5d4e97bfb28": "Imagem indisponível. O arquivo pode ter sido movido ou excluído.",
   "c53bc5a4b0314342": "Próxima mídia",
   "2950b1424a3cddf5": "Reconecte-se a este ambiente e abra a mídia novamente.",
@@ -4401,7 +4409,8 @@
   "1ccc41732907ca74": "Aguardando o agente ler isto. Ele lê os direcionamentos entre as etapas, depois que um comando em execução termina.",
   "ae3f487ebde9db74": "Estava na fila e depois foi promovido para direcionar o turno ativo",
   "4f2ec8c81b4efb22": "Direcionou o turno ativo",
-  "d201a2c11fc08817": "Editar a partir daqui",
+  "6aa69394ec8e9be1": "Edit message",
+  "b00a2490fc2c2f31": "Message text",
   "5b30ae788fdc4fd0": "Enviando…",
   "b8e1cd0265566143": [
     "Baixar ",
@@ -4411,7 +4420,9 @@
       "v": "v"
     }
   ],
-  "31c5a7eb89641aba": "Editar a partir daqui",
+  "4a0cac9dfd8ce44e": "Edit message",
+  "d91179dd2d863dc3": "Applying the edit rewinds the conversation to this message and puts your text in the composer.",
+  "74e6384ffce1b255": "Apply edit",
   "918cd5477d0c0e9b": "Mostrar mensagem completa",
   "513b0929ca7dde1b": "Entrada da ferramenta\n{input}",
   "c6e000ea79ae6a2b": "{status, select, inProgress {Lendo a thread “{title}”} completed {Leu a thread “{title}”} failed {Falha ao ler a thread “{title}”} declined {Recusou-se a ler a thread “{title}”} stopped {Parou de ler a thread “{title}”} other {Lendo a thread “{title}”}}",
@@ -8687,6 +8698,8 @@
   "a6a6dc235b108747": "Permite que os agentes usem o navegador compartilhado. Os projetos podem substituir isso.",
   "ea5fed973bfc1aca": "Redefinir o acesso padrão ao navegador para o padrão",
   "19e1f74805f4a1fb": "Acesso dos agentes ao navegador",
+  "232848ad9970bc83": "Paired browser access",
+  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
   "b395b88284e3bca2": "Mostra a pré-visualização flutuante quando um agente abre um navegador ou dispositivo, a menos que o agente diga o contrário.",
   "6aadfd59cf60b4b5": "Redefinir \"Mostrar pré-visualização flutuante automaticamente\" para o padrão",
   "e4a7ec61190bc1f9": "Mostrar pré-visualização flutuante automaticamente",
@@ -9096,6 +9109,47 @@
   "c25215fb0fe7b236": "Os avisos de código aberto não estão disponíveis",
   "dfabc4c20ab78d41": "Nenhuma licença corresponde a essa pesquisa.",
   "a6f0345697704afa": "Carregando avisos de código aberto…",
+  "e28fe81d66bc260f": "Could not change the browser connection.",
+  "9f0cd54169b57887": "Pairing address copied.",
+  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+  "abb591cb958a1858": "Waiting for the extension",
+  "c0a07a5632df9ce6": "Disconnected",
+  "9137b57c8f1b7e81": "Connection needs attention",
+  "fc3218b755579619": "Checking connection…",
+  "2f99329f5d5354b3": [
+    "In Firefox, open ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " and select Load Temporary Add-on. Choose ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    },
+    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+  ],
+  "0a17a587d9532b19": [
+    "In ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ", enable Developer mode and load the bundled extension folder. Open Sele Browser Connection and paste the pairing address."
+  ],
+  "32ccd108a256663d": "Copy pairing address",
+  "add06ac1ad25021b": "Open extension folder",
+  "89fc10a6c3047682": [
+    "Pair ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
   "9268a10862868fe5": "Repetir a pré-visualização da animação do painel",
   "1c16849175c9fdd3": "Enviar {signal}",
   "3e2c2cacab23110c": [
@@ -10190,8 +10244,13 @@
   "9f294af5bddaafa9": "Redefinir o idioma para o padrão",
   "093effae2951a4e7": "Redefinir o formato de horário para o padrão",
   "c7b0bcb64f48db85": "Formato de horário",
+  "a4380762611c94e4": "Controle de versão",
+  "79aab9477cb5abe1": "Right panel shortcuts",
+  "fd5be0b5532043db": "Choose which shortcuts appear in the right panel. Open tabs stay available.",
+  "5eff44224676b3f8": "Could not save right panel shortcuts.",
   "21846d2fd70b4f80": "{modifierLabel} + Enter para prompts de várias linhas",
   "761ac81a418bd87d": "{modifierLabel} + Enter sempre",
+  "dd1c05ac59f4e42e": "Right panel",
   "3a6fb236cd3f521b": "Mostra o Markdown formatado enquanto você digita.",
   "f9251f92691626cd": "Redefinir o editor de mensagens com rich text para o padrão",
   "b59ca5c465dbe742": "Escolha quando Enter envia um prompt ou insere uma nova linha",
@@ -11986,6 +12045,8 @@
   "907782e153a139a3": "dispositivo hub simulador emulador ios android instalar iniciar versão",
   "ad89031709b521b8": "simulador suporte xcode android studio sdk avd runtime",
   "98a0d9d96a4b98f1": "Perfis do navegador",
+  "ed76e9259184d705": "Paired browsers",
+  "7ea6fae1dd7a3dbf": "Chrome Opera Firefox extension browser pairing computer use",
   "769f162aadf1c6b4": "Perfil padrão do navegador",
   "9ad596e5c79fbd05": "pré-visualização tamanho largura altura dispositivo desktop celular girar",
   "4d557352caddc4da": "pré-visualização página escala abas porcentagem",
@@ -11999,7 +12060,6 @@
   "a22700a2aa679898": "Método de merge padrão",
   "c4548ce84893201b": "pull request merge mesclar squash rebase último selecionado",
   "f6c5ffe0b40ce8e2": "linear jira issues rastreador equipe chave api conectar vincular projeto",
-  "a4380762611c94e4": "Controle de versão",
   "2f251b69a6c324f3": "Intervalo do git fetch",
   "deed4a583dfa2c44": "automático remoto branch atualização em segundo plano credenciais chaves de segurança segundos desativado",
   "23bbd4c6a9bb0a25": "estático semântico prefixo prompt personalizado instruções feat fix refactor chore",
@@ -12066,6 +12126,9 @@
   "d39dd343104c5458": "Alterar atalho",
   "9c73aa0c2e2b4e7d": "Escolher atalho",
   "9d2fc1003e82feb1": "Uso",
+  "ba58c3277daa0bbd": "Indisponível",
+  "6a166e27051b5e8a": "Conta do Codex",
+  "ff66a4ecdf6d9f76": "{account}, conta do Codex",
   "20283eb1dd6119f9": "{count, plural, one {{count} anexo} other {{count} anexos}}",
   "ffedb03b620f97a9": "Rascunho não enviado",
   "90a349d827d1dcf5": "Descartar rascunho",

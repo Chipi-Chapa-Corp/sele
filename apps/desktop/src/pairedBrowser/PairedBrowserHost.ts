@@ -1,0 +1,181 @@
+// @effect-diagnostics nodeBuiltinImport:off - Persist the encrypted pairing with an atomic rename.
+import * as NodeFSP from "node:fs/promises";
+import * as NodeCrypto from "node:crypto";
+import { clipboard, shell } from "electron";
+import type {
+  PairedBrowserAction,
+  PairedBrowserResult,
+  PairedBrowserSettingsRequest,
+  PairedBrowserSettingsState,
+  PairedBrowser as Browser,
+} from "@t3tools/contracts";
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
+import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
+import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
+import { PairedBrowserConnection } from "./PairedBrowserConnection.ts";
+
+class PairingSecretStoreUnavailable extends Schema.TaggedError<
+  PairingSecretStoreUnavailable,
+  { readonly brand: unique symbol }
+>()("PairingSecretStoreUnavailable", { message: Schema.String }) {}
+
+const decodePairing = Schema.decodeSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      port: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 65535 })),
+      token: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{43}$/)),
+    }),
+  ),
+);
+
+export class PairedBrowserHost extends Context.Service<
+  PairedBrowserHost,
+  {
+    readonly restore: Effect.Effect<void>;
+    readonly settings: (
+      input: PairedBrowserSettingsRequest,
+    ) => Effect.Effect<PairedBrowserSettingsState>;
+    readonly invoke: (
+      browser: Browser,
+      owner: string,
+      action: PairedBrowserAction,
+    ) => Promise<PairedBrowserResult>;
+  }
+>()("@t3tools/desktop/pairedBrowser/PairedBrowserHost") {}
+
+const make = Effect.gen(function* () {
+  const environment = yield* DesktopEnvironment.DesktopEnvironment;
+  const safeStorage = yield* ElectronSafeStorage.ElectronSafeStorage;
+  const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
+  const folder = environment.path.join(environment.stateDir, "paired-browsers");
+  const extension = environment.isPackaged
+    ? environment.path.join(environment.resourcesPath, "sele-browser-extension")
+    : environment.path.join(
+        environment.rootDir,
+        "apps",
+        "desktop",
+        "resources",
+        "sele-browser-extension",
+      );
+
+  const assertEncryption = Effect.gen(function* () {
+    const backend = yield* safeStorage.selectedStorageBackend;
+    if (!(yield* safeStorage.isEncryptionAvailable) || Option.contains(backend, "basic_text")) {
+      return yield* new PairingSecretStoreUnavailable({
+        message: "Browser pairing requires an OS secret store.",
+      });
+    }
+  });
+
+  const createConnection = (browser: Browser, name: "Chrome" | "Opera" | "Firefox") => {
+    const file = environment.path.join(folder, `${browser}.json`);
+    return new PairedBrowserConnection(name, {
+      async load() {
+        let encrypted: Buffer;
+        try {
+          encrypted = await NodeFSP.readFile(file);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+          throw new Error(`Unable to read the saved ${name} connection.`, { cause: error });
+        }
+        await runPromise(assertEncryption);
+        try {
+          const json = await runPromise(safeStorage.decryptString(encrypted));
+          return decodePairing(json);
+        } catch {
+          throw new Error(
+            `Unable to decrypt the saved ${name} connection. Pair it again in Settings.`,
+          );
+        }
+      },
+      async save(pairing) {
+        await runPromise(assertEncryption);
+        const encrypted = await runPromise(safeStorage.encryptString(JSON.stringify(pairing)));
+        await NodeFSP.mkdir(folder, { recursive: true, mode: 0o700 });
+        const temporary = `${file}.${NodeCrypto.randomUUID()}.tmp`;
+        try {
+          await NodeFSP.writeFile(temporary, encrypted, { mode: 0o600, flag: "wx" });
+          await NodeFSP.rename(temporary, file);
+        } finally {
+          await NodeFSP.rm(temporary, { force: true });
+        }
+      },
+      async clear() {
+        await NodeFSP.rm(file, { force: true });
+      },
+    });
+  };
+
+  const browsers = {
+    chrome: createConnection("chrome", "Chrome"),
+    opera: createConnection("opera", "Opera"),
+    firefox: createConnection("firefox", "Firefox"),
+  };
+  yield* Effect.addFinalizer(() =>
+    Effect.promise(() =>
+      Promise.allSettled(Object.values(browsers).map((browser) => browser.close())),
+    ),
+  );
+  return PairedBrowserHost.of({
+    restore: Effect.promise(() =>
+      Promise.all(Object.values(browsers).map((browser) => browser.restore())),
+    ),
+    settings: Effect.fn("PairedBrowserHost.settings")(function ({
+      browser,
+      action,
+    }: PairedBrowserSettingsRequest) {
+      const connection = browsers[browser];
+      return Effect.tryPromise({
+        try: async () => {
+          switch (action) {
+            case "status":
+              break;
+            case "pair":
+              await connection.pair();
+              break;
+            case "disconnect":
+              await connection.disconnect();
+              break;
+            case "copyAddress": {
+              const address = connection.pairingAddress;
+              if (!address) throw new Error("Generate a pairing address first.");
+              await clipboard.writeText(address);
+              break;
+            }
+            case "showExtension": {
+              let directory = extension;
+              if (browser === "firefox") {
+                directory = environment.path.join(folder, "firefox-extension");
+                await NodeFSP.mkdir(directory, { recursive: true, mode: 0o700 });
+                await Promise.all([
+                  NodeFSP.cp(environment.path.join(extension, "firefox"), directory, {
+                    recursive: true,
+                  }),
+                  ...["background.js", "popup.js", "popup.html", "popup.css"].map((file) =>
+                    NodeFSP.copyFile(
+                      environment.path.join(extension, file),
+                      environment.path.join(directory, file),
+                    ),
+                  ),
+                ]);
+              }
+              const error = await shell.openPath(directory);
+              if (error) throw new Error("Unable to open the bundled browser extension folder.");
+              break;
+            }
+          }
+          return connection.status;
+        },
+        catch: (error) => (error instanceof Error ? error.message : "Browser pairing failed."),
+      }).pipe(Effect.catch((message) => Effect.succeed({ status: "error" as const, message })));
+    }),
+    invoke: (browser, owner, action) => browsers[browser].invoke(owner, action),
+  });
+});
+
+export const layer = Layer.effect(PairedBrowserHost, make);

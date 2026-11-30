@@ -38,6 +38,82 @@ function ImagePreviewOpener() {
 }
 
 describe("ExpandedImageDialog", () => {
+  it("shows drawing controls immediately and saves the full-resolution PNG when the preview closes", async () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 200;
+    canvas.height = 100;
+    const source = await new Promise<Blob>((resolve) =>
+      canvas.toBlob((png) => resolve(png!), "image/png"),
+    );
+    const file = new File([source], "draft.png", { type: "image/png" });
+    const apply = vi.fn((_edited: File) => true);
+    const onClose = vi.fn();
+    await using screen = await render(
+      <ExpandedImageDialog
+        preview={{
+          images: [{ src: canvas.toDataURL(), name: file.name, annotationEditor: { file, apply } }],
+          index: 0,
+        }}
+        onClose={onClose}
+      />,
+      { router: false },
+    );
+    for (const name of ["Draw with brush", "Draw arrows", "Draw numbered arrows", "Draw numbers"]) {
+      await expect.element(screen.getByRole("button", { name })).toBeVisible();
+    }
+    const undo = screen.getByRole("button", { name: "Undo annotation" });
+    await expect.element(undo).toBeDisabled();
+    for (const name of ["Annotate image", "Cancel", "Apply annotations"]) {
+      await expect.element(screen.getByRole("button", { name })).not.toBeInTheDocument();
+    }
+    await expect.element(screen.getByRole("slider", { name: "Thickness" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Draw numbers" }));
+    const image = screen.getByRole("img", { name: file.name });
+    await vi.waitFor(() => {
+      expect(image.element().parentElement?.querySelector("svg")).toBeTruthy();
+    });
+    const draw = () => {
+      const svg = image.element().parentElement?.querySelector("svg");
+      expect(svg).toBeDefined();
+      const bounds = svg!.getBoundingClientRect();
+      svg!.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          clientX: bounds.left + bounds.width / 2,
+          clientY: bounds.top + bounds.height / 2,
+        }),
+      );
+    };
+    draw();
+    await userEvent.click(undo);
+    await expect.element(undo).toBeDisabled();
+    draw();
+    expect(apply).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    const edited = apply.mock.calls[0]![0];
+    expect(edited.type).toBe("image/png");
+    const bitmap = await createImageBitmap(edited);
+    try {
+      expect([bitmap.width, bitmap.height]).toEqual([200, 100]);
+      const context = canvas.getContext("2d")!;
+      context.drawImage(bitmap, 0, 0);
+      const pixels = context.getImageData(0, 0, 200, 100).data;
+      expect(
+        pixels.some(
+          (red, index) =>
+            index % 4 === 0 &&
+            red > 200 &&
+            pixels[index + 1]! < 40 &&
+            pixels[index + 2]! < 40 &&
+            pixels[index + 3]! > 200,
+        ),
+      ).toBe(true);
+    } finally {
+      bitmap.close();
+    }
+  });
+
   it.each([
     { opener: "mouse", focusVisible: false },
     { opener: "keyboard", focusVisible: true },

@@ -3,6 +3,8 @@
 import {
   DesktopBrowserCommand,
   DesktopBrowserEvent,
+  DesktopPairedBrowserEvent,
+  type DesktopPairedBrowserEvent as DesktopPairedBrowserEventType,
   type DesktopBrowserEvent as DesktopBrowserEventType,
   type PreviewAutomationLoadError,
 } from "@t3tools/contracts";
@@ -24,7 +26,10 @@ import {
   sendPageCommand,
 } from "./GuestInput.ts";
 
+import { PairedBrowserHost } from "../pairedBrowser/PairedBrowserHost.ts";
+
 const encodeEvent = Schema.encodeSync(Schema.fromJsonString(DesktopBrowserEvent));
+const encodePairedEvent = Schema.encodeSync(Schema.fromJsonString(DesktopPairedBrowserEvent));
 const decodeCommand = Schema.decodeUnknownOption(Schema.fromJsonString(DesktopBrowserCommand));
 const lineEncoder = new TextEncoder();
 const AGENT_INPUT_COMMAND =
@@ -171,7 +176,10 @@ export class DesktopBrowserHost extends Context.Service<
   DesktopBrowserHost,
   {
     readonly events: Stream.Stream<Uint8Array>;
-    readonly handleCommandLine: (line: string) => Effect.Effect<void>;
+    readonly handleCommandLine: (
+      line: string,
+      reply?: (data: Uint8Array) => void,
+    ) => Effect.Effect<void>;
     readonly attach: (key: DesktopBrowserTabKey, debuggee: DesktopBrowserTabDebugger) => void;
     readonly detach: (key: DesktopBrowserTabKey) => void;
     readonly loadFailed: (key: DesktopBrowserTabKey, failure: PreviewAutomationLoadError) => void;
@@ -197,6 +205,7 @@ export class DesktopBrowserHost extends Context.Service<
 >()("@t3tools/desktop/preview/DesktopBrowserHost") {}
 
 export const make = Effect.gen(function* () {
+  const paired = yield* Effect.serviceOption(PairedBrowserHost);
   const outbox = yield* PubSub.unbounded<DesktopBrowserEventType>();
   const pointers = yield* PubSub.sliding<{
     readonly key: DesktopBrowserTabKey;
@@ -808,10 +817,30 @@ export const make = Effect.gen(function* () {
     if (tabs.has(keyOf(key))) emit({ type: "loadFailed", ...key, ...failure });
   };
 
-  const handleCommandLine = (line: string) =>
+  const handleCommandLine = (line: string, reply?: (data: Uint8Array) => void) =>
     Effect.sync(() => {
       const command = decodeCommand(line);
       if (Option.isNone(command)) return;
+      if (command.value.type === "pairedBrowserRequest") {
+        if (!reply) return;
+        const { requestId, browser, owner, action } = command.value;
+        const respond = (outcome: DesktopPairedBrowserEventType["outcome"]) =>
+          reply(
+            lineEncoder.encode(
+              `${encodePairedEvent({ type: "pairedBrowserResult", requestId, outcome })}\n`,
+            ),
+          );
+        const work = Option.match(paired, {
+          onNone: () => Promise.reject(new Error("Paired browsers are unavailable.")),
+          onSome: (host) => host.invoke(browser, owner, action),
+        });
+        void work.then(
+          (result) => respond({ result }),
+          (error: unknown) =>
+            respond({ error: error instanceof Error ? error.message : "Browser request failed." }),
+        );
+        return;
+      }
       if (command.value.type === "turn") {
         if (command.value.active) agentTurns.add(command.value.threadId);
         else endAgentTurn(command.value.threadId);

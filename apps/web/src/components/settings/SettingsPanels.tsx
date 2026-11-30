@@ -1,3 +1,4 @@
+import { persistClientSettingsUpdate, useClientSettings } from "~/hooks/useSettings";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
@@ -1299,6 +1300,52 @@ export function GeneralSettingsPanel() {
   );
 }
 
+function RightPanelShortcutsSetting() {
+  const gt = useGT();
+  const hidden = useClientSettings((settings) => settings.hiddenRightPanelGroups);
+  const groups = [
+    ["git", gt("Source control")],
+    ["files", gt("Files")],
+    ["terminal", gt("Terminal")],
+    ["browser", gt("Browser")],
+    ["device", gt("Device")],
+    ["chats", gt("Side chats")],
+  ] as const;
+  return (
+    <SettingsRow
+      title={gt("Right panel shortcuts")}
+      description={gt(
+        "Choose which shortcuts appear in the right panel. Open tabs stay available.",
+      )}
+    >
+      <div className="grid grid-cols-2 gap-3">
+        {groups.map(([group, label]) => (
+          <label key={group} className="flex items-center gap-2 text-sm">
+            <Switch
+              checked={!hidden.includes(group)}
+              aria-label={label}
+              onCheckedChange={(visible) => {
+                void persistClientSettingsUpdate((current) => ({
+                  ...current,
+                  hiddenRightPanelGroups: visible
+                    ? current.hiddenRightPanelGroups.filter((item) => item !== group)
+                    : [...new Set([...current.hiddenRightPanelGroups, group])],
+                })).catch(() => {
+                  toastManager.add({
+                    type: "error",
+                    title: gt("Could not save right panel shortcuts."),
+                  });
+                });
+              }}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+    </SettingsRow>
+  );
+}
+
 export function ChatSettingsPanel() {
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -1316,6 +1363,9 @@ export function ChatSettingsPanel() {
 
   return (
     <SettingsPageContainer>
+      <SettingsSection id="right-panel" title={gt("Right panel")}>
+        <RightPanelShortcutsSetting />
+      </SettingsSection>
       <SettingsSection id="composer" title={gt("Composer")}>
         <SettingsRow
           {...setting("composer-rich-text")}

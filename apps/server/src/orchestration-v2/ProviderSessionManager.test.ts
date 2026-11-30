@@ -856,6 +856,7 @@ function makeBrowserAccessProject(projectId: ProjectId): Project {
 function runBrowserAccessScenario(input: {
   readonly enableAgentBrowserAccess: boolean;
   readonly projectOverride: boolean;
+  readonly pairedBrowserOverride?: boolean;
   readonly deviceOverride?: boolean;
   readonly enableAgentDeviceAccess?: boolean;
   readonly enableDeviceSupport?: boolean;
@@ -922,6 +923,9 @@ function runBrowserAccessScenario(input: {
             projectSettingsOverrides: {
               [projectId]: {
                 enableAgentBrowserAccess: input.projectOverride,
+                ...(input.pairedBrowserOverride === undefined
+                  ? {}
+                  : { enableAgentPairedBrowserAccess: input.pairedBrowserOverride }),
                 ...(input.deviceOverride === undefined
                   ? {}
                   : { enableAgentDeviceAccess: input.deviceOverride }),
@@ -2874,6 +2878,22 @@ it.effect("ProviderSessionManagerV2 honors a project browser-access opt-out", ()
     });
     assert.isDefined(captured);
     assert.equal(captured?.browserToolsAvailable, false);
+  }),
+);
+
+it.effect("ProviderSessionManagerV2 grants paired browsers independently of Preview", () =>
+  Effect.gen(function* () {
+    for (const projectExists of [true, false]) {
+      const captured = yield* runBrowserAccessScenario({
+        enableAgentBrowserAccess: false,
+        projectOverride: false,
+        pairedBrowserOverride: true,
+        projectExists,
+      });
+      assert.isDefined(captured);
+      assert.isFalse(captured?.browserToolsAvailable);
+      assert.equal(captured?.capabilities?.has("paired-browser"), projectExists);
+    }
   }),
 );
 

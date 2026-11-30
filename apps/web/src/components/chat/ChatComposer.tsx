@@ -74,6 +74,7 @@ import {
 } from "react";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { flushSync } from "react-dom";
+import { SidebarCodexAccounts } from "../sidebar/SidebarCodexAccounts";
 import {
   clampCollapsedComposerCursor,
   type ComposerTrigger,
@@ -779,6 +780,40 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const openPrLink = useOpenPrLink(routeThreadRef);
   const [previewFileId, setPreviewFileId] = useState<string | null>(null);
   const previewFile = composerFiles.find((file) => file.id === previewFileId);
+  const expandComposerImage = (preview: ExpandedImagePreview) => {
+    onExpandImage({
+      ...preview,
+      images: preview.images.map((item) => {
+        const image = composerImages.find((entry) => entry.id === item.imageId);
+        if (!image || !canOperateThread || activePendingIsResponding) return item;
+        let attachmentId = image.id;
+        return {
+          ...item,
+          annotationEditor: {
+            file: image.file,
+            apply: (file: File) => {
+              const previewUrl = URL.createObjectURL(file);
+              const nextId = randomUUID();
+              const applied = useComposerDraftStore
+                .getState()
+                .replaceImage(attachmentDraftTarget, attachmentId, {
+                  id: nextId,
+                  type: "image",
+                  name: file.name,
+                  mimeType: file.type,
+                  sizeBytes: file.size,
+                  file,
+                  previewUrl,
+                });
+              if (applied) attachmentId = nextId;
+              else URL.revokeObjectURL(previewUrl);
+              return applied;
+            },
+          },
+        };
+      }),
+    });
+  };
   const composerContextActions = {
     environmentId,
     cwd: gitCwd ?? undefined,
@@ -792,7 +827,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           ),
           imageId,
         );
-      if (preview) onExpandImage(preview);
+      if (preview) expandComposerImage(preview);
     },
     openFile: (fileId: string) => {
       if (composerFiles.some((file) => file.id === fileId)) {
@@ -2674,7 +2709,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         images={standaloneComposerImages}
         allImages={composerImages}
         resolvedTheme={resolvedTheme}
-        onExpandImage={onExpandImage}
+        onExpandImage={expandComposerImage}
         onCopySnapshot={copyComposerSnapshotStable}
         onShowMore={expandMobileComposer}
       />
@@ -3612,7 +3647,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         attachmentDraftTarget={attachmentDraftTarget}
         canOperateThread={canOperateThread}
         onCopySnapshot={copyComposerSnapshotStable}
-        onExpandImage={onExpandImage}
+        onExpandImage={expandComposerImage}
         onFileOpen={onFileOpen}
         onRemoveImage={removeComposerImage}
         onRemoveFile={removeComposerFileFromDraft}
@@ -3636,7 +3671,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const composerAttachButton = showComposerAttachAction ? (
     <ComposerAttachButton onOpenPicker={() => composerAttachInputRef.current?.click()} />
   ) : null;
-  return (
+  const composer = (
     <form
       ref={composerFormRef}
       onSubmit={submitComposerStable}
@@ -4218,5 +4253,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         </ComposerSurface.Main>
       </div>
     </form>
+  );
+  return (
+    <>
+      {composer}
+      <SidebarCodexAccounts
+        key={environmentId}
+        environmentId={environmentId}
+        entries={providerInstanceEntries}
+        activeInstanceId={selectedInstanceId}
+        model={selectedModel}
+        modelOptionsByInstance={modelOptionsByInstance}
+        disabled={providerCatalogPending || isSendBusy || multipleModelSelections !== null}
+        lockedProvider={lockedProvider}
+        lockedContinuationGroupKey={lockedContinuationGroupKey}
+        getModelDisabledReason={getModelDisabledReason}
+        onSelect={onProviderModelSelect}
+      />
+    </>
   );
 });
