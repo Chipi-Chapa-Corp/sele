@@ -28,6 +28,7 @@ const FINISH_ARGS = [
   "--device=dri",
   "--share=network",
   "--filesystem=host",
+  "--filesystem=/tmp",
   "--socket=ssh-auth",
   "--talk-name=org.freedesktop.secrets",
   "--talk-name=org.kde.kwalletd5",
