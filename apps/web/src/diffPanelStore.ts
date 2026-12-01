@@ -13,10 +13,13 @@ export interface ToolCallDiffTarget {
   readonly revision: string;
 }
 
+type ReusableDiffScope = "branch" | "unstaged" | "latest";
+
 export type DiffPanelSelection =
   | ({ kind: "tool-call" } & ToolCallDiffTarget)
   | { kind: "branch"; baseRef: string | null }
   | { kind: "unstaged" }
+  | { kind: "latest" }
   | { kind: "commit"; sha: string; baseRef: string | null }
   | {
       kind: "turn";
@@ -28,13 +31,19 @@ export type DiffPanelSelection =
       repository?: string;
     };
 
-const DEFAULT_SELECTION: DiffPanelSelection = { kind: "branch", baseRef: null };
-
 interface DiffPanelStoreState {
   byThreadKey: Record<string, DiffPanelSelection>;
   branchBaseRefByThreadKey: Record<string, string | null>;
+  branchBaseRefByRepository: Record<string, string>;
+  lastScope: ReusableDiffScope;
+  rememberScope: (scope: ReusableDiffScope) => void;
+  selectLatestTurn: (ref: ScopedThreadRef) => void;
   selectGitScope: (ref: ScopedThreadRef, scope: "branch" | "unstaged") => void;
-  selectBranchBaseRef: (ref: ScopedThreadRef, baseRef: string | null) => void;
+  selectBranchBaseRef: (
+    ref: ScopedThreadRef,
+    baseRef: string | null,
+    repositoryKey?: string,
+  ) => void;
   selectToolCall: (ref: ScopedThreadRef, target: ToolCallDiffTarget) => void;
   selectTurn: (ref: ScopedThreadRef, turnId: RunId, filePath?: string) => void;
   selectTurnRepository: (ref: ScopedThreadRef, turnId: RunId, repository: string | null) => void;
@@ -63,6 +72,14 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
     (set) => ({
       byThreadKey: {},
       branchBaseRefByThreadKey: {},
+      branchBaseRefByRepository: {},
+      lastScope: "unstaged",
+      rememberScope: (scope) => set({ lastScope: scope }),
+      selectLatestTurn: (ref) =>
+        set((state) => ({
+          byThreadKey: { ...state.byThreadKey, [scopedThreadKey(ref)]: { kind: "latest" } },
+          lastScope: "latest",
+        })),
       selectGitScope: (ref, scope) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
@@ -82,7 +99,7 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
                 : state.branchBaseRefByThreadKey,
           };
         }),
-      selectBranchBaseRef: (ref, baseRef) =>
+      selectBranchBaseRef: (ref, baseRef, repositoryKey) =>
         set((state) => {
           const threadKey = scopedThreadKey(ref);
           const normalizedBaseRef = normalizeBaseRef(baseRef);
@@ -95,6 +112,10 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
               ...state.branchBaseRefByThreadKey,
               [threadKey]: normalizedBaseRef,
             },
+            branchBaseRefByRepository:
+              repositoryKey !== undefined && normalizedBaseRef !== null
+                ? { ...state.branchBaseRefByRepository, [repositoryKey]: normalizedBaseRef }
+                : state.branchBaseRefByRepository,
           };
         }),
       selectToolCall: (ref, target) =>
@@ -197,6 +218,8 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
       partialize: (state) => ({
         byThreadKey: state.byThreadKey,
         branchBaseRefByThreadKey: state.branchBaseRefByThreadKey,
+        branchBaseRefByRepository: state.branchBaseRefByRepository,
+        lastScope: state.lastScope,
       }),
     },
   ),
@@ -234,9 +257,8 @@ export const useDiffPanelSessionStore = create<DiffPanelSessionStoreState>()((se
 export function selectThreadDiffPanelSelection(
   byThreadKey: Record<string, DiffPanelSelection>,
   ref: ScopedThreadRef | null | undefined,
-): DiffPanelSelection {
-  if (!ref) return DEFAULT_SELECTION;
-  return byThreadKey[scopedThreadKey(ref)] ?? DEFAULT_SELECTION;
+): DiffPanelSelection | undefined {
+  return ref ? byThreadKey[scopedThreadKey(ref)] : undefined;
 }
 
 export function selectThreadBranchBaseRef(

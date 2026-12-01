@@ -5445,6 +5445,43 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
+    it.effect("Changes compares against the tracked branch when Upstream is selected", () =>
+      Effect.gen(function* () {
+        const cwd = yield* makeTmpDir();
+        const remote = yield* makeTmpDir();
+        yield* initRepoWithCommit(cwd);
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        yield* git(cwd, ["checkout", "-b", "feature"]);
+        yield* git(remote, ["init", "--bare"]);
+        yield* git(cwd, ["remote", "add", "origin", remote]);
+        const getPreview = () =>
+          driver.getReviewDiffPreview({ cwd, baseRef: "@{upstream}", sourceKind: "branch-range" });
+        const missing = yield* getPreview().pipe(Effect.flip);
+        assert.include(missing.detail, "No upstream is available");
+
+        yield* writeTextFile(cwd, "pushed.txt", "already on the remote\n");
+        yield* git(cwd, ["add", "pushed.txt"]);
+        yield* git(cwd, ["commit", "-m", "Published work"]);
+        yield* git(cwd, ["push", "-u", "origin", "HEAD:refs/heads/published"]);
+        yield* writeTextFile(cwd, "unpushed.txt", "still local\n");
+        yield* git(cwd, ["add", "unpushed.txt"]);
+        yield* git(cwd, ["commit", "-m", "Local work"]);
+
+        const preview = yield* getPreview();
+        const comparison = preview.sources.find((source) => source.kind === "branch-range");
+        assert.strictEqual(comparison?.baseRef, "origin/published");
+        assert.deepStrictEqual(
+          comparison?.files?.map((file) => file.path),
+          ["unpushed.txt"],
+        );
+        const log = yield* driver.getReviewBranchCommits({ cwd, baseRef: "@{upstream}" });
+        assert.deepStrictEqual(
+          log.commits.map((commit) => commit.subject),
+          ["Local work"],
+        );
+      }),
+    );
+
     it.effect("Changes accepts an explicit base on a detached HEAD and rejects a bad one", () =>
       Effect.gen(function* () {
         const cwd = yield* makeTmpDir();
