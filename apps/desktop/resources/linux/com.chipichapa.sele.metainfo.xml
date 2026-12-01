@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.2.1" date="2026-12-01">
+      <description>
+        <p>Mounted host /tmp in Flatpak builds so images, previews, and other temporary files written by host coding agents render in Sele.</p>
+      </description>
+    </release>
     <release version="4.2.0" date="2026-12-01">
       <description>
         <p>Files now open in a popup or the right sidebar, whichever you used last. Sent messages can be edited in one click, project actions are a split button that reruns the last action, and new threads prefer your remembered model. Paired browsers gain Firefox, Chrome and Opera computer use plus Linux desktop sharing, image annotations are back, and Flatpak terminals get a real host PTY.</p>
