@@ -156,13 +156,25 @@ const summary = (tab) => ({
 const attach = async (id) => {
   const revision = generation;
   await safeTab(id);
-  if (!attached.has(id)) {
-    await chrome.debugger.attach({ tabId: id }, "1.3");
-    if (generation !== revision || !shared.has(id)) {
-      await chrome.debugger.detach({ tabId: id }).catch(() => {});
+  if (attached.has(id)) return;
+  const target = { tabId: id };
+  await chrome.debugger.attach(target, "1.3");
+  if (generation !== revision || !shared.has(id)) {
+    await chrome.debugger.detach(target).catch(() => {});
+    throw new Error("Tab sharing was revoked.");
+  }
+  attached.add(id);
+  try {
+    // Hidden Chromium pages can acknowledge input without delivering it to the page.
+    await chrome.debugger.sendCommand(target, "Emulation.setFocusEmulationEnabled", {
+      enabled: true,
+    });
+    if (generation !== revision || !shared.has(id) || !attached.has(id)) {
       throw new Error("Tab sharing was revoked.");
     }
-    attached.add(id);
+  } catch (error) {
+    await detach(id);
+    throw error;
   }
 };
 const detach = async (id) => {
