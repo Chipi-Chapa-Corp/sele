@@ -114,3 +114,36 @@ it("renders a split button in toolbar mode that runs the first action on left cl
   await page.getByRole("menuitem", { name: /^Test\b/ }).click();
   expect(ran).toEqual(["dev", "test"]);
 });
+
+it("runs t3.json actions from the split button before any are imported", async () => {
+  const onAddScript = vi.fn(async () => AsyncResult.success<void>(undefined));
+  const onRunScript = vi.fn();
+  await using screen = await render(
+    <ProjectScriptsControl
+      environmentId={EnvironmentId.make("test")}
+      scripts={[]}
+      fileScripts={[
+        { name: "Setup Worktree", command: "vp i", runOnWorktreeCreate: true },
+        { name: "Dev", command: "vp run dev", icon: "play" },
+      ]}
+      onRunScript={onRunScript}
+      onAddScript={onAddScript}
+      onUpdateScript={async () => AsyncResult.success(undefined)}
+      onDeleteScript={async () => AsyncResult.success(undefined)}
+    />,
+  );
+
+  await screen.getByRole("button", { name: "Run Dev" }).click();
+  await vi.waitFor(() =>
+    expect(onRunScript).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "dev", name: "Dev", command: "vp run dev" }),
+    ),
+  );
+  expect(onAddScript).toHaveBeenCalledWith(expect.objectContaining({ name: "Dev" }));
+
+  await screen.getByRole("button", { name: "Script actions" }).click();
+  await page.getByRole("menuitem", { name: /Setup Worktree/ }).click();
+  await vi.waitFor(() =>
+    expect(onRunScript).toHaveBeenLastCalledWith(expect.objectContaining({ id: "setup-worktree" })),
+  );
+});

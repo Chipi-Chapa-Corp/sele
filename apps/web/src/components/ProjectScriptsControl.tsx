@@ -19,7 +19,12 @@ import { ChevronDownIcon, DownloadIcon, PlusIcon, SettingsIcon, WrenchIcon } fro
 import React, { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 
-import { commandForProjectScript, primaryProjectScript } from "~/projectScripts";
+import {
+  buildProjectScript,
+  commandForProjectScript,
+  nextProjectScriptId,
+  primaryProjectScript,
+} from "~/projectScripts";
 import { shortcutLabelForCommand } from "~/keybindings";
 import { serverEnvironment } from "~/state/server";
 import { readEnvironmentScope } from "~/state/session";
@@ -127,6 +132,16 @@ export default function ProjectScriptsControl({
       ),
   );
 
+  // Before any action is imported, the first one from t3.json is what the split button runs.
+  const primaryFileScript =
+    primaryScript === null
+      ? (importableScripts.find(
+          (fileScript) => !fileScript.runOnWorktreeCreate && !fileScript.runOnSettle,
+        ) ??
+        importableScripts.find((fileScript) => !fileScript.runOnSettle) ??
+        null)
+      : null;
+
   const handleMenuFinalFocus = () => {
     if (!skipMenuFinalFocusRef.current) return true;
     skipMenuFinalFocusRef.current = false;
@@ -169,7 +184,20 @@ export default function ProjectScriptsControl({
       autoOpenPreview: fileScript.previewUrl ? (fileScript.autoOpenPreview ?? false) : false,
     };
     const result = await onAddScript(payload);
-    if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
+    if (result._tag === "Success") {
+      // The saved action gets the id the editor assigns, so running it records it as last used.
+      onRunScript?.(
+        buildProjectScript(
+          nextProjectScriptId(
+            payload.name,
+            scripts.map((script) => script.id),
+          ),
+          payload,
+        ),
+      );
+      return;
+    }
+    if (isAtomCommandInterrupted(result)) return;
 
     const message = thrownErrorMessage(squashAtomCommandFailure(result), m);
     if (requestId !== editorRequestIdRef.current) {
@@ -187,6 +215,16 @@ export default function ProjectScriptsControl({
       initial: payload,
       error: message ?? gt("Failed to import action."),
     });
+  };
+
+  const primaryAction = primaryScript
+    ? { name: primaryScript.name, icon: primaryScript.icon }
+    : primaryFileScript
+      ? { name: primaryFileScript.name, icon: primaryFileScript.icon ?? "play" }
+      : null;
+  const runPrimaryAction = () => {
+    if (primaryScript) onRunScript?.(primaryScript);
+    else if (primaryFileScript) void importFileScript(primaryFileScript);
   };
 
   const importMenuItems = importableScripts.length > 0 && (
@@ -275,21 +313,23 @@ export default function ProjectScriptsControl({
     <>
       {presentation === "menu" ? (
         <>
-          {primaryScript && (
+          {primaryAction && (
             <MenuItem
               density={presentation === "menu" ? "touch" : "default"}
               disabled={!onRunScript}
-              onClick={() => onRunScript?.(primaryScript)}
+              onClick={runPrimaryAction}
             >
-              <ScriptIcon icon={primaryScript.icon} className="size-4" />
+              <ScriptIcon icon={primaryAction.icon} className="size-4" />
               <MenuItemLabel>
                 <T>
-                  Run <Var>{primaryScript.name}</Var>
+                  Run <Var>{primaryAction.name}</Var>
                 </T>
               </MenuItemLabel>
-              <MenuShortcut>
-                {shortcutLabelForCommand(keybindings, commandForProjectScript(primaryScript.id))}
-              </MenuShortcut>
+              {primaryScript ? (
+                <MenuShortcut>
+                  {shortcutLabelForCommand(keybindings, commandForProjectScript(primaryScript.id))}
+                </MenuShortcut>
+              ) : null}
             </MenuItem>
           )}
           {scripts.length > 0 || importableScripts.length > 0 ? (
@@ -317,7 +357,7 @@ export default function ProjectScriptsControl({
             </MenuItem>
           )}
         </>
-      ) : primaryScript ? (
+      ) : primaryAction ? (
         isPanel ? (
           <div
             role="group"
@@ -333,22 +373,22 @@ export default function ProjectScriptsControl({
                     variant="ghost"
                     part="primary"
                     panel
-                    aria-label={gt("Run {name}", { name: primaryScript.name })}
+                    aria-label={gt("Run {name}", { name: primaryAction.name })}
                     // Tooltip replaces the button data-slot, so toolbar theming needs a separate hook.
                     data-toolbar-control=""
                     aria-disabled={!onRunScript || undefined}
-                    onClick={() => onRunScript?.(primaryScript)}
+                    onClick={runPrimaryAction}
                   />
                 }
               >
-                <ScriptIcon icon={primaryScript.icon} className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+                <ScriptIcon icon={primaryAction.icon} className={THREAD_DETAILS_PANEL_ICON_CLASS} />
                 <span className={cn("min-w-0 truncate", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                  {primaryScript.name}
+                  {primaryAction.name}
                 </span>
               </TooltipTrigger>
               <TooltipPopup side="top">
                 {onRunScript
-                  ? gt("Run {name}", { name: primaryScript.name })
+                  ? gt("Run {name}", { name: primaryAction.name })
                   : gt("Pair this client again with permission to run terminal commands.")}
               </TooltipPopup>
             </Tooltip>
@@ -403,18 +443,18 @@ export default function ProjectScriptsControl({
                   <ComposerControl
                     size="sm"
                     className="h-full w-8 rounded-none border-0 px-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-100 sm:w-7"
-                    aria-label={gt("Run {name}", { name: primaryScript.name })}
+                    aria-label={gt("Run {name}", { name: primaryAction.name })}
                     data-toolbar-control=""
                     aria-disabled={!onRunScript || undefined}
-                    onClick={() => onRunScript?.(primaryScript)}
+                    onClick={runPrimaryAction}
                   />
                 }
               >
-                <ScriptIcon icon={primaryScript.icon} className="size-4 sm:size-3.5" />
+                <ScriptIcon icon={primaryAction.icon} className="size-4 sm:size-3.5" />
               </TooltipTrigger>
               <TooltipPopup side="top">
                 {onRunScript
-                  ? gt("Run {name}", { name: primaryScript.name })
+                  ? gt("Run {name}", { name: primaryAction.name })
                   : gt("Pair this client again with permission to run terminal commands.")}
               </TooltipPopup>
             </Tooltip>
