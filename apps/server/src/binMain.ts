@@ -39,6 +39,8 @@ export async function runCliCommand() {
     ]);
     await runCursorSdkWorker(FlatpakHostSpawner.layer.pipe(Layer.provideMerge(NodeServices.layer)));
   } else {
+    const { normalizeFlatpakHostEnv } = await import("@t3tools/shared/flatpak");
+    normalizeFlatpakHostEnv();
     enableCliCompileCache();
     // Windows desktop launches without stdin; attach before reading, except on fast paths using pipes.
     const { attachConsoleStdin } = await import("./cli/consoleStdin.ts");

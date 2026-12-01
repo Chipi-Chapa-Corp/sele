@@ -136,8 +136,8 @@ export function readFlatpakHostLoginShell(options?: {
 
 /**
  * Flatpak points XDG_*_HOME into ~/.var/app/<id> and sets SHELL=/bin/sh. Restore the host's
- * XDG directories and login shell so in-sandbox config readers and login-shell discovery see
- * the user's real host setup.
+ * XDG directories and login shell for config discovery, and use a shared temp directory
+ * so host subprocesses can open temporary files created in the sandbox.
  */
 export function normalizeFlatpakHostEnv(
   env: NodeJS.ProcessEnv = process.env,
@@ -155,6 +155,15 @@ export function normalizeFlatpakHostEnv(
 
   const homeDirectory = options?.homeDirectory ?? env.HOME?.trim() ?? NodeOS.homedir();
   const flatpakId = env.FLATPAK_ID?.trim();
+  const runtimeDirectory = env.XDG_RUNTIME_DIR?.trim();
+  const tempDirectory = env.TMPDIR?.trim();
+  if (
+    flatpakId &&
+    runtimeDirectory &&
+    (!tempDirectory || tempDirectory === "/tmp" || tempDirectory.startsWith("/tmp/"))
+  ) {
+    env.TMPDIR = NodePath.posix.join(runtimeDirectory, "app", flatpakId);
+  }
   for (const [xdgKey, hostKey, fallbackSubdir] of XDG_HOST_FALLBACKS) {
     const current = env[xdgKey]?.trim();
     if (!current || isSandboxAppXdgPath(current, flatpakId)) {

@@ -56,12 +56,13 @@ describe("flatpak host helpers", () => {
     expect(readFlatpakHostLoginShell({ passwdPath, uid: 9999 })).toBeUndefined();
   });
 
-  it("normalizes sandbox XDG directories and /bin/sh SHELL to the host values", () => {
+  it("normalizes the Flatpak environment for paths shared with the host", () => {
     const env: NodeJS.ProcessEnv = {
       FLATPAK_ID: "com.chipichapa.sele",
       HOME: "/home/alice",
       PATH: "/app/bin:/usr/bin",
       SHELL: "/bin/sh",
+      XDG_RUNTIME_DIR: "/run/user/1000",
       XDG_CONFIG_HOME: "/home/alice/.var/app/com.chipichapa.sele/config",
       XDG_DATA_HOME: "/home/alice/.var/app/com.chipichapa.sele/data",
       XDG_STATE_HOME: "/home/alice/.var/app/com.chipichapa.sele/state",
@@ -83,6 +84,15 @@ describe("flatpak host helpers", () => {
     expect(env.XDG_STATE_HOME).toBe("/home/alice/.local/state");
     expect(env.XDG_CACHE_HOME).toBe("/home/alice/.cache");
     expect(env.SHELL).toBe("/usr/bin/fish");
+    expect(env.TMPDIR).toBe("/run/user/1000/app/com.chipichapa.sele");
+
+    env.TMPDIR = "/tmp/custom";
+    normalizeFlatpakHostEnv(env, { platform: "linux" });
+    expect(env.TMPDIR).toBe("/run/user/1000/app/com.chipichapa.sele");
+
+    env.TMPDIR = "/home/alice/custom-tmp";
+    normalizeFlatpakHostEnv(env, { platform: "linux" });
+    expect(env.TMPDIR).toBe("/home/alice/custom-tmp");
   });
 
   it("maps runtime-shadowed root prefixes to /run/host and resolves absolute symlinks", () => {
