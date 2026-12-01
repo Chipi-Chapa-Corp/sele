@@ -14,6 +14,7 @@ import * as HostProcess from "./HostProcess.ts";
 import {
   buildFlatpakHostSpawn,
   checkFlatpakHostExecutable,
+  findFlatpakHostCommand,
   FLATPAK_HOST_DEFAULT_PATH,
   hasFlatpakHostRootMount,
   isRunningInFlatpak,
@@ -92,42 +93,36 @@ const cwdFailure = (cwd: string, cause: NodeJS.ErrnoException) =>
     cause,
   });
 
-const checkHostExecutable = (
+/** Returns the command to hand flatpak-spawn: the host path a bare name resolved to, when known. */
+const resolveHostExecutable = (
   command: ChildProcess.StandardCommand,
   cwd: string | undefined,
   env: Record<string, string | undefined> | undefined,
   extendEnv: boolean | undefined,
   hostEnv: NodeJS.ProcessEnv,
-): Effect.Effect<void, PlatformError.PlatformError> =>
+): Effect.Effect<string, PlatformError.PlatformError> =>
   Effect.suspend(() => {
-    if (!hasFlatpakHostRootMount()) return Effect.void;
-    const fromCwd = (entry: string) =>
-      cwd === undefined || entry.startsWith("/") ? entry : `${cwd}/${entry}`;
+    if (!hasFlatpakHostRootMount()) return Effect.succeed(command.command);
 
     if (command.command.includes("/")) {
-      const target = fromCwd(command.command);
-      if (isUninspectableFlatpakHostPath(target)) return Effect.void;
+      const target =
+        cwd === undefined || command.command.startsWith("/")
+          ? command.command
+          : `${cwd}/${command.command}`;
+      if (isUninspectableFlatpakHostPath(target)) return Effect.succeed(command.command);
       const status = checkFlatpakHostExecutable(target);
-      if (status === "ok") return Effect.void;
+      if (status === "ok") return Effect.succeed(command.command);
       return Effect.fail(spawnFailure(command, status === "eacces" ? "EACCES" : "ENOENT"));
     }
 
-    const searchEntries = childSearchPath(env, extendEnv, hostEnv).split(":");
-    let denied = false;
-    let sawUninspectable = false;
-    for (const rawEntry of searchEntries) {
-      const dir = fromCwd(rawEntry || ".");
-      if (isUninspectableFlatpakHostPath(dir)) {
-        sawUninspectable = true;
-        continue;
-      }
-      const candidate = `${dir}/${command.command}`;
-      const status = checkFlatpakHostExecutable(candidate);
-      if (status === "ok") return Effect.void;
-      if (status === "eacces") denied = true;
-    }
-    if (sawUninspectable) return Effect.void;
-    return Effect.fail(spawnFailure(command, denied ? "EACCES" : "ENOENT"));
+    const found = findFlatpakHostCommand(
+      command.command,
+      childSearchPath(env, extendEnv, hostEnv),
+      cwd,
+    );
+    if (found === "uninspectable") return Effect.succeed(command.command);
+    if (typeof found === "object") return Effect.succeed(found.path);
+    return Effect.fail(spawnFailure(command, found === "eacces" ? "EACCES" : "ENOENT"));
   });
 
 const checkHostCwd = (
@@ -171,7 +166,13 @@ const make = Effect.gen(function* () {
     if (givenCwd !== undefined && resolvedCwd !== undefined) {
       yield* checkHostCwd(givenCwd, resolvedCwd);
     }
-    yield* checkHostExecutable(command, resolvedCwd, unwrappedEnv, extendEnv, hostEnv);
+    const hostCommand = yield* resolveHostExecutable(
+      command,
+      resolvedCwd,
+      unwrappedEnv,
+      extendEnv,
+      hostEnv,
+    );
 
     const unwrappedArgs = command.args.map((arg) =>
       Redacted.isRedacted(arg) ? Redacted.value(arg) : arg,
@@ -183,7 +184,7 @@ const make = Effect.gen(function* () {
       : undefined;
 
     const wrapped = buildFlatpakHostSpawn({
-      command: command.command,
+      command: hostCommand,
       args: unwrappedArgs,
       cwd: resolvedCwd,
       env: unwrappedEnv,

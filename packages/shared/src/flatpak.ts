@@ -263,6 +263,34 @@ export function checkFlatpakHostExecutable(
   }
 }
 
+/**
+ * Finds a bare command on `searchPath` the way the host would. flatpak-spawn resolves bare names
+ * with its host helper's PATH, not the one passed via --env, so callers run the returned path.
+ */
+export function findFlatpakHostCommand(
+  command: string,
+  searchPath: string,
+  cwd?: string,
+  hostRoot: string = FLATPAK_HOST_ROOT,
+): { readonly path: string } | "eacces" | "enoent" | "uninspectable" {
+  let denied = false;
+  let sawUninspectable = false;
+  for (const rawEntry of searchPath.split(":")) {
+    const entry = rawEntry || ".";
+    const dir = cwd === undefined || entry.startsWith("/") ? entry : `${cwd}/${entry}`;
+    if (isUninspectableFlatpakHostPath(dir)) {
+      sawUninspectable = true;
+      continue;
+    }
+    const candidate = `${dir}/${command}`;
+    const status = checkFlatpakHostExecutable(candidate, hostRoot);
+    // An earlier entry the sandbox cannot see may hold the binary the host would pick.
+    if (status === "ok") return sawUninspectable ? "uninspectable" : { path: candidate };
+    if (status === "eacces") denied = true;
+  }
+  return sawUninspectable ? "uninspectable" : denied ? "eacces" : "enoent";
+}
+
 export function shouldRunInsideFlatpakSandbox(
   command: string,
   selfExecutablePath: string = process.execPath,

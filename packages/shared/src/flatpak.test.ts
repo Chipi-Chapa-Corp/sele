@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   buildFlatpakHostSpawn,
   checkFlatpakHostExecutable,
+  findFlatpakHostCommand,
   FLATPAK_SANDBOX_PATH_ENV,
   isRunningInFlatpak,
   isUninspectableFlatpakHostPath,
@@ -115,6 +116,25 @@ describe("flatpak host helpers", () => {
     expect(checkFlatpakHostExecutable("/usr/bin/missing-cli", hostRoot)).toBe("enoent");
     expect(isUninspectableFlatpakHostPath("/run/current-system/sw/bin")).toBe(true);
     expect(isUninspectableFlatpakHostPath("/run/host/usr/bin")).toBe(false);
+  });
+
+  it("finds a bare command on the PATH and returns the host path flatpak-spawn should run", () => {
+    const hostRoot = makeTempDir();
+    NodeFS.mkdirSync(NodePath.join(hostRoot, "usr/local/bin"), { recursive: true });
+    NodeFS.mkdirSync(NodePath.join(hostRoot, "usr/bin"), { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(hostRoot, "usr/bin/gh"), "#!/bin/sh\n", { mode: 0o755 });
+    NodeFS.writeFileSync(NodePath.join(hostRoot, "usr/bin/locked"), "", { mode: 0o644 });
+
+    expect(findFlatpakHostCommand("gh", "/usr/local/bin:/usr/bin", undefined, hostRoot)).toEqual({
+      path: "/usr/bin/gh",
+    });
+    expect(findFlatpakHostCommand("missing", "/usr/local/bin:/usr/bin", undefined, hostRoot)).toBe(
+      "enoent",
+    );
+    expect(findFlatpakHostCommand("locked", "/usr/bin", undefined, hostRoot)).toBe("eacces");
+    expect(
+      findFlatpakHostCommand("gh", "/run/current-system/sw/bin:/usr/bin", undefined, hostRoot),
+    ).toBe("uninspectable");
   });
 
   it("keeps internal sandbox binaries inside the sandbox and routes host tools out", () => {

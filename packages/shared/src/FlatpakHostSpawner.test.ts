@@ -103,7 +103,11 @@ it.layer(NodeServices.layer)("FlatpakHostSpawner", (it) => {
         expect(recorded[1]!.args).toContain("--watch-bus");
         expect(recorded[1]!.args).toContain("--directory=/tmp");
         expect(recorded[1]!.args).toContain("--env=GIT_TERMINAL_PROMPT=0");
-        expect(recorded[1]!.args.slice(-4)).toEqual(["--", "git", "rev-parse", "HEAD"]);
+        // Where /run/host is mounted, the bare name is resolved to the host path it found.
+        const [separator, hostGit, ...gitArgs] = recorded[1]!.args.slice(-4);
+        expect(separator).toBe("--");
+        expect(hostGit).toMatch(/^(git|\/.*\/git)$/);
+        expect(gitArgs).toEqual(["rev-parse", "HEAD"]);
         expect(recorded[1]!.options.cwd).toBeUndefined();
 
         expect(recorded[2]!.command).toBe("flatpak-spawn");
