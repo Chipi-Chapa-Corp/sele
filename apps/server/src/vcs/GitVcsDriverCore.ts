@@ -4482,20 +4482,34 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
     branch: string | null,
     explicitBaseRef?: string,
   ) {
+    const upstreamRef =
+      explicitBaseRef === "@{upstream}" ? yield* readCurrentUpstreamRef(cwd) : null;
+    if (explicitBaseRef === "@{upstream}" && upstreamRef === null) {
+      return yield* new GitCommandError({
+        ...gitCommandContext({
+          operation: "GitVcsDriver.resolveReviewMergeBase",
+          cwd,
+          args: ["rev-parse", "--symbolic-full-name", "@{upstream}"],
+        }),
+        detail: "No upstream is available for this branch. Choose a comparison branch.",
+      });
+    }
     const base =
-      explicitBaseRef !== undefined
-        ? ((yield* resolveComparisonBaseRef(cwd, explicitBaseRef)) ?? {
-            baseRef: explicitBaseRef,
-            comparisonRef:
-              !explicitBaseRef.startsWith("refs/") && (yield* branchExists(cwd, explicitBaseRef))
-                ? `refs/heads/${explicitBaseRef}`
-                : explicitBaseRef,
-          })
-        : branch
-          ? yield* resolveBaseBranchForNoUpstream(cwd, branch, {
-              allowRemoteOfCurrent: true,
-            }).pipe(Effect.orElseSucceed(() => null))
-          : null;
+      upstreamRef !== null
+        ? { baseRef: upstreamRef, comparisonRef: "@{upstream}" }
+        : explicitBaseRef !== undefined
+          ? ((yield* resolveComparisonBaseRef(cwd, explicitBaseRef)) ?? {
+              baseRef: explicitBaseRef,
+              comparisonRef:
+                !explicitBaseRef.startsWith("refs/") && (yield* branchExists(cwd, explicitBaseRef))
+                  ? `refs/heads/${explicitBaseRef}`
+                  : explicitBaseRef,
+            })
+          : branch
+            ? yield* resolveBaseBranchForNoUpstream(cwd, branch, {
+                allowRemoteOfCurrent: true,
+              }).pipe(Effect.orElseSucceed(() => null))
+            : null;
     if (base === null) return { baseRef: null, mergeBase: "HEAD" };
     const { baseRef, comparisonRef } = base;
     const args = ["merge-base", "--end-of-options", comparisonRef, "HEAD"];

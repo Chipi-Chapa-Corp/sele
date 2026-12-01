@@ -36,6 +36,8 @@ const state = vi.hoisted(() => ({
   patchesByKey: new Map<string, ResultAtom<ReviewDiffPreviewSource>>(),
   patch: null as unknown as ResultAtom<ReviewDiffPreviewSource>,
   diffFilesCollapsed: false,
+  diffPreviewSourceKind: null as string | null,
+  diffPreviewBaseRef: null as string | null,
   project: {
     workspaceRoot: "/project",
     repositoryIdentity: null as { rootPath: string } | null,
@@ -55,10 +57,19 @@ vi.mock("~/state/server", () => ({
 }));
 vi.mock("~/state/review", () => ({
   reviewEnvironment: {
-    diffPreview: ({ input }: { input: { baseRef?: string; ignoreWhitespace?: boolean } }) =>
-      state.previews.get(
-        input.ignoreWhitespace ? `${input.baseRef ?? ""}:ws` : (input.baseRef ?? null),
-      ) ?? state.previews.get(input.baseRef ?? null)!,
+    diffPreview: ({
+      input,
+    }: {
+      input: { baseRef?: string; ignoreWhitespace?: boolean; sourceKind?: string };
+    }) => {
+      state.diffPreviewSourceKind = input.sourceKind ?? null;
+      state.diffPreviewBaseRef = input.baseRef ?? null;
+      return (
+        state.previews.get(
+          input.ignoreWhitespace ? `${input.baseRef ?? ""}:ws` : (input.baseRef ?? null),
+        ) ?? state.previews.get(input.baseRef ?? null)!
+      );
+    },
     branchCommits: () => state.commits,
     diffFilePatch: ({
       input,
@@ -92,7 +103,10 @@ vi.mock("~/state/filesystem", () => ({
 vi.mock("~/hooks/useThreadRouteTarget", () => ({ useThreadRouteRef: () => state.threadRef }));
 vi.mock("~/hooks/useSettings", () => ({
   useClientSettings: (select: (settings: ClientSettings) => unknown) =>
-    select({ ...DEFAULT_CLIENT_SETTINGS, diffFilesCollapsed: state.diffFilesCollapsed }),
+    select({
+      ...DEFAULT_CLIENT_SETTINGS,
+      diffFilesCollapsed: state.diffFilesCollapsed,
+    }),
   updateClientSettings: async () => {},
 }));
 vi.mock("~/hooks/useTheme", () => ({
@@ -150,7 +164,7 @@ import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelSto
 const cwd = "/project-worktree";
 const errorMessage = "Could not find a common commit between 'origin/orphan' and HEAD.";
 
-function preview(): ReviewDiffPreviewResult {
+function preview(baseRef = "main"): ReviewDiffPreviewResult {
   return {
     cwd,
     generatedAt: DateTime.makeUnsafe("2026-10-30T00:00:00Z"),
@@ -159,7 +173,7 @@ function preview(): ReviewDiffPreviewResult {
         id: "branch",
         kind: "branch-range",
         title: "Changes",
-        baseRef: "main",
+        baseRef,
         headRef: "dev",
         diff: "",
         diffHash: "empty",
@@ -173,10 +187,7 @@ function preview(): ReviewDiffPreviewResult {
 
 function setup(failedBaseRef: string | null) {
   const reset = () => {
-    useDiffPanelStore.setState({
-      byThreadKey: {},
-      branchBaseRefByThreadKey: {},
-    });
+    useDiffPanelStore.setState(useDiffPanelStore.getInitialState(), true);
     useDiffPanelSessionStore.setState({
       collapsedFileKeysByScopeKey: {},
       ignoreWhitespace: null,
@@ -185,6 +196,8 @@ function setup(failedBaseRef: string | null) {
   };
   reset();
   state.diffFilesCollapsed = false;
+  state.diffPreviewSourceKind = null;
+  state.diffPreviewBaseRef = null;
   state.project = { workspaceRoot: "/project", repositoryIdentity: null };
   state.toolCallItem = null;
   state.checkpoints = [];
@@ -208,6 +221,7 @@ function setup(failedBaseRef: string | null) {
   state.previews.clear();
   state.previews.set(null, Atom.make(AsyncResult.success(preview())));
   state.previews.set("main", Atom.make(AsyncResult.success(preview())));
+  state.previews.set("@{upstream}", Atom.make(AsyncResult.success(preview("origin/dev"))));
   state.previews.set(failedBaseRef, Atom.make(AsyncResult.fail(new Error(errorMessage))));
   state.config = Atom.make(null);
   state.status = Atom.make(
@@ -254,16 +268,63 @@ function setup(failedBaseRef: string | null) {
   };
 }
 
+it("opens a new thread's diff on uncommitted changes", async () => {
+  using context = setup("origin/orphan");
+  useDiffPanelStore.getState().removeThread(context.threadRef);
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+    </RegistryContext.Provider>,
+  );
+  await expect
+    .element(screen.getByRole("button", { name: "Diff scope: Uncommitted" }))
+    .toBeVisible();
+  expect(state.diffPreviewSourceKind).toBe("working-tree");
+});
+
+it("remembers the last scope and comparison branch when opening a different thread", async () => {
+  using context = setup("origin/orphan");
+  const panel = () => (
+    <RegistryContext.Provider value={context.registry}>
+      <DiffPanel composerDraftTarget={state.threadRef!} workspaceMutationId={null} visible />
+    </RegistryContext.Provider>
+  );
+  await using screen = await render(panel());
+  const changes = screen.getByRole("button", { name: "Diff scope: Changes" });
+  await userEvent.click(changes);
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Latest turn", exact: true }));
+  const latest = screen.getByRole("button", { name: "Diff scope: Latest turn" });
+  await expect.element(latest).toBeVisible();
+  await expect.element(screen.getByText("No completed turns yet.")).toBeVisible();
+
+  state.threadRef = { ...context.threadRef, threadId: ThreadId.make("new-thread") };
+  await screen.rerender(panel());
+  await expect.element(latest).toBeVisible();
+  await userEvent.click(latest);
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Changes", exact: true }));
+  await userEvent.click(screen.getByRole("combobox", { name: /Change comparison target/ }));
+  await userEvent.click(page.getByRole("option", { name: "main", exact: true }));
+
+  state.threadRef = { ...context.threadRef, threadId: ThreadId.make("another-thread") };
+  await screen.rerender(panel());
+  await expect.element(changes).toBeVisible();
+  await expect
+    .element(screen.getByRole("combobox", { name: "Change comparison target. Currently main" }))
+    .toBeVisible();
+  expect(state.diffPreviewSourceKind).toBe("branch-range");
+  expect(state.diffPreviewBaseRef).toBe("main");
+});
+
 it.each([
   {
     name: "a saved unrelated branch",
     failedBaseRef: "origin/orphan",
-    recovery: "Automatic",
-    baseRef: null,
+    recovery: "Upstream",
+    baseRef: "@{upstream}",
   },
   {
-    name: "an automatic base with unrelated history",
-    failedBaseRef: null,
+    name: "an upstream with unrelated history",
+    failedBaseRef: "@{upstream}",
     recovery: "main",
     baseRef: "main",
   },

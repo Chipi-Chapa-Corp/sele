@@ -24,7 +24,12 @@ reload. In a worktree thread of a project with several repositories it adds a wo
 repository to the thread instead; see [Worktree threads](multi-repo-projects.md#worktree-threads). A
 worktree thread of a single repository does not offer it.
 
-On web and desktop, open the Diff pane source picker and choose **Commits** to review one local
+On web and desktop, the Diff pane starts on **Uncommitted** and remembers your last choice of
+**Uncommitted**, **Changes**, or **Latest turn** for new chats. Under **Changes**, choose
+**Upstream** to compare against the current branch's tracked branch, or pick a specific comparison
+branch. The comparison choice is remembered per repository.
+
+Open the Diff pane source picker and choose **Commits** to review one local
 commit at a time. The list shows the newest 100 commits in the branch comparison. A merge commit
 shows its changes against its first parent.
 
