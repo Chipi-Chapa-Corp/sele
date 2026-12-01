@@ -900,13 +900,7 @@ function SidebarUsage() {
   );
 }
 
-export default function Sidebar({
-  routeReveal,
-  codexAccountHostRef,
-}: {
-  routeReveal: SidebarRouteReveal;
-  codexAccountHostRef?: (host: HTMLDivElement | null) => void;
-}) {
+export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
   const gt = useGT();
   const messages = useMessages();
   const {
@@ -3530,7 +3524,6 @@ export default function Sidebar({
           </SidebarGroup>
         </SidebarContent>
       </div>
-      {codexAccountHostRef ? <div ref={codexAccountHostRef} className="shrink-0" /> : null}
       <SidebarUsage />
     </SidebarFolderDrop>
   );

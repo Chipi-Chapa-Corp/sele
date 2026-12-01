@@ -17,6 +17,7 @@ import { readEnvironmentScope } from "./session";
 import { environmentThreadShells, threadEnvironment } from "./threads";
 import {
   releaseComposerDraftModelSelection,
+  setStickyComposerModelSelection,
   updateComposerDraftSettings,
 } from "./use-composer-drafts";
 
@@ -39,6 +40,7 @@ export function selectThreadModel(
   );
   if (draftKey !== threadKey && isQueuedRunEditSaving(threadKey)) return;
   updateComposerDraftSettings(draftKey, { modelSelection });
+  setStickyComposerModelSelection(modelSelection);
   if (draftKey !== threadKey) return;
   const thread = appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
   // Another instance replaces the live session, which may hold an open question; that pick

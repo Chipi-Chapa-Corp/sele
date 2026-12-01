@@ -8,6 +8,7 @@ import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";
 import { DEFAULT_INTERACTION_MODE } from "../../types";
 import { newDraftId, newThreadId } from "~/lib/utils";
+import { seedDraftModelSelection } from "~/lib/seedDraftModelSelection";
 import {
   deriveLogicalProjectKeyFromSettings,
   selectProjectGroupingSettings,
@@ -123,6 +124,7 @@ export function usePullRequestDraftThread(input: PullRequestDraftThreadInput) {
       interactionMode: DEFAULT_INTERACTION_MODE,
       ...input,
     });
+    seedDraftModelSelection(nextDraftId, activeProjectRef);
     await navigate({
       to: "/draft/$draftId",
       params: buildDraftThreadRouteParams(nextDraftId),

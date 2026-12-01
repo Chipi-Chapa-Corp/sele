@@ -145,10 +145,12 @@ export function ProjectDefaultsSettings({ category }: { category: ProjectSetting
       title={gt("Model")}
       description={
         isProjectScope
-          ? gt("Model for new threads in this project.")
+          ? gt("Model used in this project when there’s no remembered model.")
           : !unavailable && modelSource !== "project" && automaticModel
-            ? gt("Default model for new threads, selected automatically. Projects can override it.")
-            : gt("Default model for new threads. Projects can override it.")
+            ? gt(
+                "Selected automatically when there’s no remembered model. Projects can override it.",
+              )
+            : gt("Used when there’s no remembered model. Projects can override it.")
       }
       status={
         mixedModel

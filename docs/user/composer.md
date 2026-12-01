@@ -134,9 +134,9 @@ instance:
 
 ## Model defaults
 
-T3 Code remembers your provider, model, and model options for new threads. A
-project's configured model takes precedence; resetting that project setting
-returns to the remembered selection.
+New threads use your last model-picker selection on this client, including the
+provider account and model options. The project or environment default applies
+when you haven’t picked a model yet or the remembered account is unavailable.
 
 Leaving reasoning level or service tier unset uses the provider's own configuration.
 

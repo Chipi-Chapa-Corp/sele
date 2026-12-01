@@ -323,23 +323,28 @@ it("keeps the selected models when automatic routing picks another machine", asy
 });
 
 it.each([
-  { name: "takes the destination default", explicit: false, remoteDefault: true, model: "luna" },
-  { name: "keeps a model the user picked", explicit: true, remoteDefault: true, model: "sol" },
+  { name: "takes the destination default", explicit: false, remembered: false, model: "luna" },
+  { name: "keeps a model the user picked", explicit: true, remembered: false, model: "sol" },
   {
-    name: "keeps the last-used model without a default",
+    name: "keeps the last-used model ahead of the destination default",
     explicit: false,
-    remoteDefault: false,
+    remembered: true,
     model: "sol",
   },
-])("$name when the draft switches machine by hand", async ({ explicit, remoteDefault, model }) => {
+])("$name when the draft switches machine by hand", async ({ explicit, remembered, model }) => {
   const { b, draftId, input, store } = fanoutSetup();
   const codex = ProviderInstanceId.make("codex");
   resources.projects = resources.projects.map((project) =>
-    project.environmentId === b && remoteDefault
+    project.environmentId === b
       ? { ...project, defaultModelSelection: createModelSelection(codex, "luna") }
       : project,
   );
-  store.setStickyModelSelection(createModelSelection(codex, "sol"));
+  useComposerDraftStore.setState({
+    stickyActiveProvider: remembered ? codex : null,
+    stickyModelSelectionByProvider: remembered
+      ? { [codex]: createModelSelection(codex, "sol") }
+      : {},
+  });
   store.setModelSelection(draftId, createModelSelection(codex, "sol"), { explicit });
   await using screen = await render(
     <Harness

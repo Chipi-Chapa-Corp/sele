@@ -41,7 +41,6 @@ import {
 import { BackgroundThreadAnnouncer } from "./BackgroundThreadAnnouncer";
 import { HistorySwipeNavigation } from "./HistorySwipeNavigation";
 import ThreadSidebar from "./Sidebar";
-import { SidebarCodexAccountHost } from "./sidebar/sidebarCodexAccountHost";
 import { isAppModalPage } from "./sidebar/mainAppLocation";
 import type { SidebarRouteReveal } from "./sidebar/routeReveal";
 import {
@@ -428,7 +427,6 @@ export function AppSidebarLayout({
   const routePanelAnimationsActive = panelAnimationsActive && !panelAnimationsSuppressed;
   const isMacosDesktop = isElectron && isMacPlatform(navigator.platform);
   const [sidebarWidth, setSidebarWidth] = useState(readInitialThreadSidebarWidth);
-  const [codexAccountHost, setCodexAccountHost] = useState<HTMLDivElement | null>(null);
   // A clamped drag may not change width, so viewport changes need a separate subscription.
   const viewportWidth = useSyncExternalStore(subscribeToViewportWidth, readViewportWidth);
   const sidebarMinimumWidth = resolveThreadSidebarMinimumWidth(0);
@@ -484,16 +482,11 @@ export function AppSidebarLayout({
             }}
             style={windowControlsInsetStyle}
           >
-            <ThreadSidebar
-              routeReveal={sidebarRouteReveal}
-              codexAccountHostRef={setCodexAccountHost}
-            />
+            <ThreadSidebar routeReveal={sidebarRouteReveal} />
             <SidebarRail onDoubleClick={resetSidebarWidth} />
           </Sidebar>
         ) : null}
-        <SidebarCodexAccountHost.Provider value={codexAccountHost}>
-          {children}
-        </SidebarCodexAccountHost.Provider>
+        {children}
         <BackgroundThreadAnnouncer />
         <SidebarControl showSidebar={showSidebar} />
         {isElectron ? <HistorySwipeNavigation /> : null}

@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import type { EnvironmentId, ProjectId, RuntimeMode } from "@t3tools/contracts";
+import {
+  ProviderInstanceId,
+  type EnvironmentId,
+  type ModelSelection,
+  type ProjectId,
+  type RuntimeMode,
+} from "@t3tools/contracts";
 
 const testState = vi.hoisted(() => {
   type ProjectFile = { readonly defaultThreadEnvMode?: "local" | "worktree" } | null;
@@ -15,7 +21,7 @@ const testState = vi.hoisted(() => {
   let targetSettings = {
     defaultThreadEnvMode: "local" as "local" | "worktree" | null,
     newWorktreesStartFromOrigin: false,
-    defaultModelSelection: null,
+    defaultModelSelection: null as ModelSelection | null,
     defaultRuntimeMode: "full-access" as RuntimeMode,
   };
   let storedDraft: {
@@ -38,6 +44,8 @@ const testState = vi.hoisted(() => {
     }),
   };
   const draftStore = {
+    stickyActiveProvider: null as ModelSelection["instanceId"] | null,
+    stickyModelSelectionByProvider: {} as Record<string, ModelSelection>,
     getComposerDraft: vi.fn((draftId: string) => ({ draftId })),
     getDraftSessionByLogicalProjectKey: vi.fn(() => storedDraft),
     getDraftSession: vi.fn(() =>
@@ -90,6 +98,11 @@ const testState = vi.hoisted(() => {
     get targetSettings() {
       return targetSettings;
     },
+    setModelDefaults(configured: ModelSelection, remembered: ModelSelection) {
+      targetSettings.defaultModelSelection = configured;
+      draftStore.stickyActiveProvider = remembered.instanceId;
+      draftStore.stickyModelSelectionByProvider = { [remembered.instanceId]: remembered };
+    },
     reset(
       nextStoredDraft: typeof storedDraft,
       workspaceDefaults = {
@@ -114,6 +127,10 @@ const testState = vi.hoisted(() => {
       };
       router.state.location.href = "/";
       router.navigate.mockClear();
+      draftStore.stickyActiveProvider = null;
+      draftStore.stickyModelSelectionByProvider = {};
+      draftStore.applyStickyState.mockClear();
+      draftStore.setModelSelection.mockClear();
       draftStore.setDraftThreadContext.mockClear();
       draftStore.setLogicalProjectDraftThreadId.mockClear();
       draftStore.setPrompt.mockClear();
@@ -215,9 +232,10 @@ vi.mock("../composerDraftStore", () => {
 vi.mock("../lib/chatThreadActions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/chatThreadActions")>()),
   hasExplicitComposerModelSelection: () => false,
-  resolveNewThreadModelSelectionOverride: () => null,
 }));
-vi.mock("../providerInstances", () => ({ resolveDefaultProviderModelSelection: () => null }));
+vi.mock("../providerInstances", () => ({
+  resolveProjectDefaultProviderModelSelection: () => null,
+}));
 vi.mock("../lib/t3ProjectFileDefaults", () => ({
   readT3ProjectFile: () => testState.projectFileRead,
   peekT3ProjectFile: () => undefined,
@@ -240,6 +258,7 @@ vi.mock("../state/entities", () => {
     defaultModelSelection: null,
   };
   return {
+    readProject: () => project,
     readProjects: () => [project],
     readThreadShell: () => null,
     readThreadShells: () => [],
@@ -247,6 +266,10 @@ vi.mock("../state/entities", () => {
     useThread: () => null,
   };
 });
+vi.mock("../state/environments", () => ({
+  readEnvironment: () => ({ serverConfig: { settings: testState.targetSettings } }),
+  readEnvironmentProviders: () => undefined,
+}));
 vi.mock("../state/projects", () => ({ defaultProjectFallbackReadyAtom: () => true }));
 vi.mock("../state/olderSettledShelf", () => ({ readUnloadedThreadCount: () => 0 }));
 vi.mock("../state/presentation", () => ({
@@ -285,6 +308,21 @@ describe.each([
     },
   ],
 ])("useNewThreadHandler with a %s draft", (_, draft) => {
+  it("uses the remembered model before the configured model", async () => {
+    testState.reset(draft);
+    testState.setModelDefaults(
+      { instanceId: ProviderInstanceId.make("codex"), model: "configured" },
+      { instanceId: ProviderInstanceId.make("codex-work"), model: "remembered" },
+    );
+    const opened = await useNewThreadHandler()({
+      environmentId: "environment-ssh",
+      projectId: "project-remote",
+    } as never);
+
+    expect(testState.draftStore.applyStickyState).toHaveBeenCalledWith(opened?.draftId);
+    expect(testState.draftStore.setModelSelection).not.toHaveBeenCalled();
+  });
+
   it("opens the draft before the project file is read, then applies its workspace default", async () => {
     testState.reset(draft, { envMode: null, startFromOrigin: false });
     const opened = await useNewThreadHandler()({
