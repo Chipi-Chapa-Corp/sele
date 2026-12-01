@@ -383,6 +383,12 @@ export function buildFlatpakHostSpawn(input: FlatpakHostSpawnInput): FlatpakHost
       continue;
     }
 
+    if (key === "SHELL") {
+      if (value === "/bin/sh" && sandboxEnv[key] === "/bin/sh") continue;
+      envArgs.push(`--env=SHELL=${value}`);
+      continue;
+    }
+
     if (value === sandboxEnv[key] && !ALWAYS_FORWARD_ENV_KEYS.has(key)) continue;
     envArgs.push(`--env=${key}=${value}`);
   }

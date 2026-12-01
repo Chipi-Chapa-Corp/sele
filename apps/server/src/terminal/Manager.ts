@@ -43,8 +43,13 @@ import { makeKeyedCoalescingWorker } from "@t3tools/shared/KeyedCoalescingWorker
 import * as KeyedLock from "@t3tools/shared/KeyedLock";
 import { AgentScope } from "@t3tools/shared/AgentScope";
 import { stripAppImageRuntimeEnv } from "@t3tools/shared/appImageRuntimeEnv";
+import { isRunningInFlatpak, readFlatpakHostLoginShell } from "@t3tools/shared/flatpak";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { SpawnExecutableResolution, mergePathEntries } from "@t3tools/shared/shell";
+import {
+  SpawnExecutableResolution,
+  mergePathEntries,
+  readUserLoginShell,
+} from "@t3tools/shared/shell";
 
 import { acpRegistryManagedBinaryDirectories } from "@t3tools/provider-acp-registry/server";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
@@ -556,7 +561,11 @@ function defaultShellResolver(platform: NodeJS.Platform, env: NodeJS.ProcessEnv)
   if (platform === "win32") {
     return "pwsh.exe";
   }
-  return env.SHELL ?? "bash";
+  if (isRunningInFlatpak(env, platform)) {
+    const hostShell = readFlatpakHostLoginShell();
+    if (hostShell) return hostShell;
+  }
+  return env.SHELL?.trim() || readUserLoginShell() || "bash";
 }
 
 const normalizeShellCommand = Effect.fn("terminal.normalizeShellCommand")(function* (
@@ -1932,7 +1941,8 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
   const foregroundProcessGroup =
     options.foregroundProcessGroup ??
     ((terminalPid: number) =>
-      platform === "linux"
+      // Inside Flatpak, /proc belongs to the sandbox PID namespace, not the host shell PID.
+      platform === "linux" && !isRunningInFlatpak(baseEnv, platform)
         ? fileSystem.readFileString(`/proc/${terminalPid}/stat`).pipe(
             Effect.map(parseProcStatForegroundProcessGroup),
             Effect.orElseSucceed(() => null),
@@ -2880,11 +2890,17 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
       );
     }
 
+    const candidateEnv =
+      isRunningInFlatpak(baseEnv, platform) &&
+      session.runtimeEnv?.SHELL === undefined &&
+      executable.startsWith("/")
+        ? { ...spawnEnv, SHELL: executable }
+        : spawnEnv;
     const launch = yield* agentScope.wrap({
       command: executable,
       args: candidate.args ?? [],
       name: "terminal",
-      env: spawnEnv,
+      env: candidateEnv,
       survivesRestart: true,
     });
     const attempt = yield* Effect.result(
@@ -2894,7 +2910,7 @@ export const makeWithOptions = Effect.fn("TerminalManager.makeWithOptions")(func
         cwd: session.cwd,
         cols: session.cols,
         rows: session.rows,
-        env: spawnEnv,
+        env: candidateEnv,
       }),
     );
 

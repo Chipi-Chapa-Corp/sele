@@ -15,6 +15,11 @@ import {
 } from "@t3tools/shared/flatpak";
 
 import * as PtyAdapter from "@t3tools/shared/PtyAdapter";
+import {
+  buildFlatpakHostPtySpawn,
+  resolveFlatpakHostPythonPath,
+  spawnFlatpakHostPtyProcess,
+} from "./FlatpakHostPty.ts";
 
 export class NodePtyModuleLoadError extends Schema.TaggedError<NodePtyModuleLoadError>()(
   "NodePtyModuleLoadError",
@@ -49,6 +54,36 @@ const loadNodePty: NodePtyModuleLoader = () =>
 export const NodePtyModuleLoaderRef = Context.Reference<NodePtyModuleLoader>(
   "server/terminal/NodePtyModuleLoader",
   { defaultValue: () => loadNodePty },
+);
+
+type FlatpakHostPtySpawner = (
+  input: PtyAdapter.PtySpawnInput,
+) => Effect.Effect<PtyAdapter.PtyProcess | null, PtyAdapter.PtySpawnError>;
+
+const defaultFlatpakHostPtySpawner: FlatpakHostPtySpawner = (input) =>
+  Effect.suspend(() => {
+    const pythonPath = resolveFlatpakHostPythonPath(input.env);
+    if (pythonPath === undefined) return Effect.succeed(null);
+    const wrapped = buildFlatpakHostPtySpawn({
+      pythonPath,
+      shell: input.shell,
+      args: input.args ?? [],
+      cwd: input.cwd,
+      cols: input.cols,
+      rows: input.rows,
+      env: input.env,
+    });
+    return spawnFlatpakHostPtyProcess({
+      command: wrapped.command,
+      args: wrapped.args,
+      env: wrapped.env,
+      shellLabel: input.shell,
+    });
+  });
+
+export const FlatpakHostPtySpawnerRef = Context.Reference<FlatpakHostPtySpawner>(
+  "server/terminal/FlatpakHostPtySpawner",
+  { defaultValue: () => defaultFlatpakHostPtySpawner },
 );
 
 let didEnsureSpawnHelperExecutable = false;
@@ -234,6 +269,7 @@ class NodePtyProcess implements PtyAdapter.PtyProcess {
 
 const make = Effect.fn("NodePtyAdapter.make")(function* () {
   const loadNodePtyModule = yield* NodePtyModuleLoaderRef;
+  const spawnFlatpakHostPty = yield* FlatpakHostPtySpawnerRef;
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const platform = yield* HostProcess.Platform;
@@ -272,6 +308,15 @@ const make = Effect.fn("NodePtyAdapter.make")(function* () {
       const flatpakHost =
         isRunningInFlatpak(hostEnv, platform) &&
         !shouldRunInsideFlatpakSandbox(input.shell, selfExecutablePath);
+      if (flatpakHost) {
+        const bridged = yield* spawnFlatpakHostPty({
+          ...input,
+          env: env["TERM"] === undefined ? { ...env, TERM: "xterm-256color" } : env,
+        });
+        if (bridged !== null) {
+          return bridged;
+        }
+      }
       const ptyProcess = yield* Effect.try({
         try: () => {
           const nativeProcess = flatpakHost

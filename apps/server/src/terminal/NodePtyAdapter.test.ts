@@ -198,35 +198,38 @@ it.effect("replays an exit to late subscribers and respects unsubscription", () 
   }).pipe(Effect.provide(layerTest)),
 );
 
-it.effect("routes host shells through flatpak-spawn --host inside Flatpak", () =>
-  Effect.gen(function* () {
+it.effect("uses the host PTY bridge inside Flatpak when available", () => {
+  const bridgedProcess: PtyAdapter.PtyProcess = {
+    pid: 9876,
+    write: vi.fn(),
+    resize: vi.fn(),
+    kill: vi.fn(),
+    onData: vi.fn(() => () => {}),
+    onExit: vi.fn(() => () => {}),
+  };
+  const hostPtySpawner = vi.fn(() => Effect.succeed(bridgedProcess));
+  return Effect.gen(function* () {
     spawn.mockClear();
     const adapter = yield* PtyAdapter.PtyAdapter;
-    yield* adapter.spawn({
-      shell: "/usr/bin/zsh",
+    const process = yield* adapter.spawn({
+      shell: "/usr/bin/fish",
       args: ["-l"],
       cwd: "/home/alice/project",
       cols: 120,
       rows: 40,
       env: {
         PATH: "/home/alice/.local/bin:/usr/bin",
-        CUSTOM_FLAG: "1",
+        SHELL: "/usr/bin/fish",
       },
     });
-    assert.equal(spawn.mock.calls.length, 1);
-    const [command, args, options] = spawn.mock.calls[0] as unknown as [
-      string,
-      ReadonlyArray<string>,
-      Record<string, unknown>,
-    ];
-    assert.equal(command, "flatpak-spawn");
-    assert.isTrue(args.includes("--host"));
-    assert.isTrue(args.includes("--watch-bus"));
-    assert.isTrue(args.includes("--directory=/home/alice/project"));
-    assert.isTrue(args.includes("--env=TERM=xterm-256color"));
-    assert.isTrue(args.includes("--env=CUSTOM_FLAG=1"));
-    assert.deepEqual(args.slice(-3), ["--", "/usr/bin/zsh", "-l"]);
-    assert.equal(options.cwd, undefined);
+    assert.strictEqual(process, bridgedProcess);
+    assert.equal(spawn.mock.calls.length, 0);
+    assert.equal(hostPtySpawner.mock.calls.length, 1);
+    const [spawnedInput] = hostPtySpawner.mock.calls[0] as unknown as [PtyAdapter.PtySpawnInput];
+    assert.equal(spawnedInput.shell, "/usr/bin/fish");
+    assert.deepEqual(spawnedInput.args, ["-l"]);
+    assert.equal(spawnedInput.env.TERM, "xterm-256color");
+    assert.equal(spawnedInput.env.SHELL, "/usr/bin/fish");
   }).pipe(
     Effect.provide(
       NodePtyAdapter.layer.pipe(
@@ -240,9 +243,62 @@ it.effect("routes host shells through flatpak-spawn --host inside Flatpak", () =
             Layer.succeed(NodePtyAdapter.NodePtyModuleLoaderRef, () =>
               Promise.resolve(fakeNodePty),
             ),
+            Layer.succeed(NodePtyAdapter.FlatpakHostPtySpawnerRef, hostPtySpawner),
           ),
         ),
       ),
     ),
-  ),
+  );
+});
+
+it.effect(
+  "falls back to node-pty flatpak-spawn --host when the host PTY bridge is unavailable",
+  () =>
+    Effect.gen(function* () {
+      spawn.mockClear();
+      const adapter = yield* PtyAdapter.PtyAdapter;
+      yield* adapter.spawn({
+        shell: "/usr/bin/zsh",
+        args: ["-l"],
+        cwd: "/home/alice/project",
+        cols: 120,
+        rows: 40,
+        env: {
+          PATH: "/home/alice/.local/bin:/usr/bin",
+          CUSTOM_FLAG: "1",
+        },
+      });
+      assert.equal(spawn.mock.calls.length, 1);
+      const [command, args, options] = spawn.mock.calls[0] as unknown as [
+        string,
+        ReadonlyArray<string>,
+        Record<string, unknown>,
+      ];
+      assert.equal(command, "flatpak-spawn");
+      assert.isTrue(args.includes("--host"));
+      assert.isTrue(args.includes("--watch-bus"));
+      assert.isTrue(args.includes("--directory=/home/alice/project"));
+      assert.isTrue(args.includes("--env=TERM=xterm-256color"));
+      assert.isTrue(args.includes("--env=CUSTOM_FLAG=1"));
+      assert.deepEqual(args.slice(-3), ["--", "/usr/bin/zsh", "-l"]);
+      assert.equal(options.cwd, undefined);
+    }).pipe(
+      Effect.provide(
+        NodePtyAdapter.layer.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              NodeServices.layer,
+              Layer.succeed(HostProcess.Platform, "linux"),
+              Layer.succeed(HostProcess.Architecture, "x64"),
+              Layer.succeed(HostProcess.Environment, { FLATPAK_ID: "com.chipichapa.sele" }),
+              Layer.succeed(HostProcess.ExecutablePath, "/app/lib/com.chipichapa.sele/sele"),
+              Layer.succeed(NodePtyAdapter.NodePtyModuleLoaderRef, () =>
+                Promise.resolve(fakeNodePty),
+              ),
+              Layer.succeed(NodePtyAdapter.FlatpakHostPtySpawnerRef, () => Effect.succeed(null)),
+            ),
+          ),
+        ),
+      ),
+    ),
 );

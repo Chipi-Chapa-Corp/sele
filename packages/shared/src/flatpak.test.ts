@@ -203,4 +203,22 @@ describe("flatpak host helpers", () => {
     expect(result.args.some((arg) => arg.includes("/run/user/1000/app/"))).toBe(false);
     expect(result.args.slice(-4)).toEqual(["--", "git", "status", "--env=literal"]);
   });
+
+  it("forwards a normalized host SHELL even when inherited by child server processes, while skipping sandbox /bin/sh", () => {
+    const normalized = buildFlatpakHostSpawn({
+      command: "/usr/bin/fish",
+      args: ["-l"],
+      sandboxEnv: { FLATPAK_ID: "com.chipichapa.sele", SHELL: "/usr/bin/fish" },
+      env: { SHELL: "/usr/bin/fish" },
+    });
+    expect(normalized.args).toContain("--env=SHELL=/usr/bin/fish");
+
+    const sandboxDefault = buildFlatpakHostSpawn({
+      command: "/usr/bin/fish",
+      args: ["-l"],
+      sandboxEnv: { FLATPAK_ID: "com.chipichapa.sele", SHELL: "/bin/sh" },
+      env: { SHELL: "/bin/sh" },
+    });
+    expect(sandboxDefault.args.some((arg) => arg.startsWith("--env=SHELL="))).toBe(false);
+  });
 });
