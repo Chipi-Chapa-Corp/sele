@@ -40,7 +40,11 @@ beforeEach(() => {
   __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
   resetPreviewStateForTests();
   useClosedViewStore.setState({ entries: [] });
-  useRightPanelStore.setState({ byThreadKey: {}, userActionRevisionByThreadKey: {} });
+  useRightPanelStore.setState({
+    byThreadKey: {},
+    userActionRevisionByThreadKey: {},
+    fileOpenMode: "sidebar",
+  });
 });
 
 describe("reopenClosedView", () => {

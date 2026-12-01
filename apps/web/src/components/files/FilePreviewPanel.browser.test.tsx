@@ -130,8 +130,11 @@ vi.mock(import("./OfficeFilePreview"), () => ({
 }));
 vi.mock(import("./FileBreadcrumbs"), () => ({ FileBreadcrumbs: () => <></> }));
 vi.mock(import("./FileBrowserPanel"), () => ({
-  default: () => (
+  default: (props: { onHideTree?: () => void }) => (
     <div role="tree">
+      {props.onHideTree ? (
+        <button type="button" aria-label="Hide file tree" onClick={props.onHideTree} />
+      ) : null}
       <button type="button" role="treeitem" data-item-path="src/">
         src
       </button>
@@ -250,6 +253,37 @@ function deepActiveElement() {
   while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
   return active;
 }
+
+describe("file viewer chrome", () => {
+  it("hides the file tree from its header and brings it back from a floating button", async () => {
+    using _settings = setup();
+    localStorage.setItem("t3code.fileExplorerOpen", "true");
+    state.file = { relativePath: "notes.txt", contents: "hi\n", byteLength: 3, truncated: false };
+    const onOpenInPopup = vi.fn();
+    await using screen = await render(
+      <div style={{ width: 900, height: 600, display: "flex" }}>
+        <FilePreviewPanel {...filePreview("notes.txt").props} onOpenInPopup={onOpenInPopup} />
+      </div>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Hide file tree" }));
+    await expect
+      .element(screen.getByRole("complementary", { name: "File explorer" }))
+      .not.toBeInTheDocument();
+    expect(localStorage.getItem("t3code.fileExplorerOpen")).toBe("false");
+
+    await userEvent.click(screen.getByRole("button", { name: "Show file tree" }));
+    await expect
+      .element(screen.getByRole("complementary", { name: "File explorer" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "Show file tree" }))
+      .not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Open in popup" }));
+    expect(onOpenInPopup).toHaveBeenCalledOnce();
+  });
+});
 
 describe("source file focus", () => {
   it("hands panel focus to the file's editor, which owns mod+f", async () => {

@@ -182,11 +182,6 @@ export const OpenInPicker = memo(function OpenInPicker({
         </MenuItem>
       ) : (
         <>
-          {options.length === 0 && (
-            <MenuItem density={presentation === "menu" ? "touch" : "default"} disabled>
-              <T>No installed editors found</T>
-            </MenuItem>
-          )}
           {options.map(({ label, Icon, value, kind }) => (
             <MenuItem
               density={presentation === "menu" ? "touch" : "default"}
@@ -224,6 +219,10 @@ export const OpenInPicker = memo(function OpenInPicker({
       )}
     </>
   );
+  // Nothing to open in, so offer nothing; an unreachable host still explains itself in a menu.
+  if (options.length === 0 && (presentation === "toolbar" || unavailableReason === null)) {
+    return null;
+  }
   if (presentation === "menu") {
     return (
       <>

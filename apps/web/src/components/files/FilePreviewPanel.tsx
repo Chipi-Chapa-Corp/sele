@@ -47,7 +47,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
-import { FolderTree, Globe2, WrapTextIcon } from "lucide-react";
+import { AppWindowIcon, Globe2, PanelRightOpenIcon, WrapTextIcon } from "lucide-react";
 import * as Schema from "effect/Schema";
 import {
   lazy,
@@ -58,6 +58,7 @@ import {
   useState,
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 
@@ -170,6 +171,10 @@ interface FilePreviewPanelProps {
   onPendingChange: (relativePath: string, pending: boolean) => void;
   selectedFilePending: boolean;
   workspaceMutationId: string | null;
+  /** Shown in a panel tab: offers moving the file into the popup. */
+  onOpenInPopup?: () => void;
+  /** Trailing header controls of the popup that hosts this panel. */
+  headerActions?: ReactNode;
 }
 
 const MermaidFilePreview = lazy(() =>
@@ -1251,6 +1256,8 @@ export default function FilePreviewPanel({
   onPendingChange,
   selectedFilePending,
   workspaceMutationId,
+  onOpenInPopup,
+  headerActions,
 }: FilePreviewPanelProps) {
   const relativePath =
     attachment === undefined ? resolveFilePreviewPath(requestedPath, cwd) : requestedPath;
@@ -1524,16 +1531,13 @@ export default function FilePreviewPanel({
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new path or trail re-renders the crumbs, so the current one scrolls back into view.
   }, [breadcrumbPath, breadcrumbTrail]);
 
-  const toggleExplorer = () => {
-    setExplorerOpen((current) => {
-      const next = !current;
-      try {
-        setLocalStorageItem(FILE_EXPLORER_STORAGE_KEY, next, Schema.Boolean);
-      } catch (error) {
-        console.error(error);
-      }
-      return next;
-    });
+  const setExplorerVisible = (next: boolean) => {
+    setExplorerOpen(next);
+    try {
+      setLocalStorageItem(FILE_EXPLORER_STORAGE_KEY, next, Schema.Boolean);
+    } catch (error) {
+      console.error(error);
+    }
   };
 
   const handleOpenInBrowser = () => {
@@ -1579,6 +1583,14 @@ export default function FilePreviewPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
+      {breadcrumbPath === null && headerActions !== undefined ? (
+        <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
+          <span className="min-w-0 flex-1 truncate text-xs font-medium text-foreground">
+            {relativePath}
+          </span>
+          {headerActions}
+        </div>
+      ) : null}
       {breadcrumbPath !== null && breadcrumbTrail !== null ? (
         <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
           <ScrollArea
@@ -1640,6 +1652,11 @@ export default function FilePreviewPanel({
               )}
             </FileSurfaceAction>
           ) : null}
+          {onOpenInPopup && previewPath !== null ? (
+            <FileSurfaceAction label={gt("Open in popup")} onPress={onOpenInPopup}>
+              <AppWindowIcon className="size-3.5" />
+            </FileSurfaceAction>
+          ) : null}
           {showsRawText ? (
             <FileSurfaceAction
               label={wordWrap ? gt("Disable word wrap") : gt("Enable word wrap")}
@@ -1675,15 +1692,7 @@ export default function FilePreviewPanel({
               <Globe2 className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
-          {!isHostFile && previewPath !== null ? (
-            <FileSurfaceAction
-              label={explorerOpen ? gt("Hide file explorer") : gt("Show file explorer")}
-              pressed={explorerOpen}
-              onPress={toggleExplorer}
-            >
-              <FolderTree className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
+          {headerActions}
         </div>
       ) : null}
       {relativePath && !attachment && !isHostFile && !canWriteFiles && !fileAccess.isPending ? (
@@ -1704,7 +1713,17 @@ export default function FilePreviewPanel({
           )}
         </div>
       ) : null}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {!isHostFile && attachment === undefined && previewPath !== null && !explorerOpen ? (
+          <div className="absolute top-1.5 right-3 z-20 rounded-md border border-border/60 bg-background/90 shadow-xs backdrop-blur-sm">
+            <FileSurfaceAction
+              label={gt("Show file tree")}
+              onPress={() => setExplorerVisible(true)}
+            >
+              <PanelRightOpenIcon className="size-3.5" />
+            </FileSurfaceAction>
+          </div>
+        ) : null}
         <div
           className={cn("min-w-0 flex-1 flex-col overflow-hidden", previewPath ? "flex" : "hidden")}
         >
@@ -1921,6 +1940,7 @@ export default function FilePreviewPanel({
                 }
                 selectedPathRevealId={revealRequestId}
                 onOpenFile={onOpenFile}
+                {...(previewPath ? { onHideTree: () => setExplorerVisible(false) } : {})}
                 answersPanelFind={!previewPath}
                 workspaceMutationId={workspaceMutationId}
                 {...(previewPath && !isMedia && !isPdf

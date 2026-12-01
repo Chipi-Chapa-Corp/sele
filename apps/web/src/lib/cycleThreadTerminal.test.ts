@@ -13,7 +13,7 @@ function setup() {
     suppressedTerminalIdsByThreadKey: {},
     serverObservationsByThreadKey: {},
   });
-  useRightPanelStore.setState({ byThreadKey: {} });
+  useRightPanelStore.setState({ byThreadKey: {}, fileOpenMode: "sidebar" });
   return scopeThreadRef(EnvironmentId.make("local"), ThreadId.make("cycle"));
 }
 

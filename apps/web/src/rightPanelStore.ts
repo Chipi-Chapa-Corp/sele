@@ -159,6 +159,17 @@ export interface ThreadRightPanelState {
   proactiveDiffTurnId?: RunId;
 }
 
+/** Where opened files show: a popup over the chat, or tabs in the right panel. */
+export type FileOpenMode = "popup" | "sidebar";
+
+export type FilePopupSurface = Extract<RightPanelSurface, { kind: "file" | "files" }>;
+
+export interface FilePopupState {
+  /** The panel host's thread, so a side chat's files open over its parent. */
+  threadKey: string;
+  surface: FilePopupSurface;
+}
+
 export interface ThreadPanelVisibility {
   inlineOpen: boolean;
   popoverOpen: boolean;
@@ -200,7 +211,18 @@ interface RightPanelStoreState {
   openDevice: (ref: ScopedThreadRef, target: DeviceTabTarget, automatic?: boolean) => void;
   renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
+  /** The user's last choice of where files open; every file open follows it. */
+  fileOpenMode: FileOpenMode;
+  filePopup: FilePopupState | null;
+  /** Opens where `fileOpenMode` says; "." always opens the explorer tab. */
   openFile: (ref: ScopedThreadRef, relativePath: string, line?: number) => void;
+  openFileInSidebar: (ref: ScopedThreadRef, relativePath: string, line?: number) => void;
+  /** Moves a panel file tab into the popup and makes the popup the default. */
+  moveFileSurfaceToPopup: (ref: ScopedThreadRef, surfaceId: string) => void;
+  /** Moves the popup's file into a panel tab and makes the panel the default. */
+  moveFilePopupToSidebar: () => void;
+  navigateFilePopupFolder: (relativePath: string, folderTrail: string) => void;
+  closeFilePopup: () => void;
   /** Moves in place; "" opens the root explorer. folderTrail keeps the return path; keepSource opens beside the source. */
   navigateFolder: (
     ref: ScopedThreadRef,
@@ -313,7 +335,7 @@ const fileSurface = (
   relativePath: string,
   revealLine: number | null,
   revealRequestId: number,
-): RightPanelSurface => ({
+): FilePopupSurface => ({
   id: `file:${relativePath}`,
   kind: "file",
   relativePath,
@@ -321,7 +343,7 @@ const fileSurface = (
   revealRequestId,
 });
 
-const attachmentSurface = (attachment: ChatFileAttachment): RightPanelSurface => ({
+const attachmentSurface = (attachment: ChatFileAttachment): FilePopupSurface => ({
   id: `attachment:${attachment.id}`,
   kind: "file",
   relativePath: attachment.name,
@@ -585,6 +607,46 @@ const closeAction = (
   threadKey: string,
   updater: (current: ThreadRightPanelState) => ThreadRightPanelState,
 ): Partial<RightPanelStoreState> => userAction(state, threadKey, updater, true);
+
+// Workspace entry paths use '/', including on Windows.
+const normalizeOpenedFilePath = (requestedPath: string): string =>
+  /^[A-Za-z]:\/+$/.test(requestedPath)
+    ? requestedPath
+    : requestedPath.replace(/\/+$/, "") || requestedPath;
+
+const panelThreadKey = (ref: ScopedThreadRef): string => scopedThreadKey(rightPanelHostRef(ref));
+
+/** Opens `surface` in the popup; like a panel action, it supersedes pending automatic opens. */
+const showInFilePopup = (
+  state: RightPanelStoreState,
+  threadKey: string,
+  surface: FilePopupSurface,
+): Partial<RightPanelStoreState> => ({
+  filePopup: { threadKey, surface },
+  userActionRevisionByThreadKey: {
+    ...state.userActionRevisionByThreadKey,
+    [threadKey]: (state.userActionRevisionByThreadKey[threadKey] ?? 0) + 1,
+  },
+});
+
+/** Shows `surface` as the active file tab, replacing the standalone explorer and any older copy. */
+const withFileSurface = (
+  current: ThreadRightPanelState,
+  surface: FilePopupSurface,
+): ThreadRightPanelState => {
+  const surfaces =
+    surface.kind === "files"
+      ? current.surfaces
+      : current.surfaces.filter((entry) => entry.kind !== "files");
+  return {
+    ...current,
+    isOpen: true,
+    activeSurfaceId: surface.id,
+    surfaces: surfaces.some((entry) => entry.id === surface.id)
+      ? surfaces.map((entry) => (entry.id === surface.id ? surface : entry))
+      : [...surfaces, surface],
+  };
+};
 
 function normalizeRevealLine(line: number | undefined): number | null {
   if (line === undefined || !Number.isFinite(line)) return null;
@@ -1019,16 +1081,33 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             ),
           }));
         }),
-      openFile: (ref, requestedPath, line) =>
+      fileOpenMode: "popup",
+      filePopup: null,
+      openFile: (ref, requestedPath, line) => {
+        if (requestedPath === "." || get().fileOpenMode === "sidebar") {
+          get().openFileInSidebar(ref, requestedPath, line);
+          return;
+        }
+        set((state) => {
+          const previous = state.filePopup?.surface;
+          return showInFilePopup(
+            state,
+            panelThreadKey(ref),
+            fileSurface(
+              normalizeOpenedFilePath(requestedPath),
+              normalizeRevealLine(line),
+              (previous?.kind === "file" ? previous.revealRequestId : 0) + 1,
+            ),
+          );
+        });
+      },
+      openFileInSidebar: (ref, requestedPath, line) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
             if (requestedPath === ".") {
               return upsertSurface(current, singletonSurface("files"));
             }
-            // Workspace entry paths use '/', including on Windows.
-            const relativePath = /^[A-Za-z]:\/+$/.test(requestedPath)
-              ? requestedPath
-              : requestedPath.replace(/\/+$/, "") || requestedPath;
+            const relativePath = normalizeOpenedFilePath(requestedPath);
             const withoutStandaloneExplorer = current.surfaces.filter(
               (surface) => surface.kind !== "files",
             );
@@ -1080,7 +1159,76 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             return { ...current, isOpen: true, activeSurfaceId: target.id, surfaces };
           }),
         ),
-      openAttachment: (ref, attachment) =>
+      moveFileSurfaceToPopup: (ref, surfaceId) =>
+        set((state) => {
+          const threadKey = panelThreadKey(ref);
+          const surface = state.byThreadKey[threadKey]?.surfaces.find(
+            (entry): entry is FilePopupSurface => entry.id === surfaceId,
+          );
+          if (surface?.kind !== "file" && surface?.kind !== "files") {
+            return { fileOpenMode: "popup" };
+          }
+          return {
+            fileOpenMode: "popup",
+            filePopup: { threadKey, surface },
+            ...userActionOnThread(
+              state,
+              threadKey,
+              (current) => {
+                const index = current.surfaces.findIndex((entry) => entry.id === surfaceId);
+                const surfaces = current.surfaces.filter((entry) => entry.id !== surfaceId);
+                const fallback = surfaces[Math.min(index, surfaces.length - 1)] ?? null;
+                return {
+                  ...current,
+                  isOpen: surfaces.length > 0 && current.isOpen,
+                  surfaces,
+                  activeSurfaceId:
+                    current.activeSurfaceId === surfaceId
+                      ? (fallback?.id ?? null)
+                      : current.activeSurfaceId,
+                };
+              },
+              false,
+            ),
+          };
+        }),
+      moveFilePopupToSidebar: () =>
+        set((state) => {
+          const popup = state.filePopup;
+          if (popup === null) return { fileOpenMode: "sidebar" };
+          return {
+            fileOpenMode: "sidebar",
+            filePopup: null,
+            ...userActionOnThread(
+              state,
+              popup.threadKey,
+              (current) => withFileSurface(current, popup.surface),
+              false,
+            ),
+          };
+        }),
+      navigateFilePopupFolder: (relativePath, folderTrail) =>
+        set((state) => {
+          if (state.filePopup === null) return state;
+          const trail = folderTrail === relativePath ? {} : { folderTrail };
+          return {
+            filePopup: {
+              ...state.filePopup,
+              surface:
+                relativePath === ""
+                  ? { id: "files", kind: "files", ...trail }
+                  : { ...fileSurface(relativePath, null, 1), ...trail },
+            },
+          };
+        }),
+      closeFilePopup: () => set({ filePopup: null }),
+      openAttachment: (ref, attachment) => {
+        if (get().fileOpenMode === "popup") {
+          set((state) =>
+            showInFilePopup(state, panelThreadKey(ref), attachmentSurface(attachment)),
+          );
+          return;
+        }
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
             const withoutStandaloneExplorer = current.surfaces.filter(
@@ -1091,7 +1239,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               attachmentSurface(attachment),
             );
           }),
-        ),
+        );
+      },
       openTerminal: (ref, terminalId) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) =>
@@ -1401,6 +1550,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined),
       ),
       partialize: (state) => ({
+        fileOpenMode: state.fileOpenMode,
         byThreadKey: Object.fromEntries(
           Object.entries(state.byThreadKey).flatMap(([threadKey, threadState]) =>
             isPullRequestsPanelKey(threadKey)

@@ -27,6 +27,8 @@ beforeEach(() => {
     threadPanelVisibilityByThreadKey: {},
     userActionRevisionByThreadKey: {},
     closeRevisionByThreadKey: {},
+    fileOpenMode: "sidebar",
+    filePopup: null,
   });
 });
 
@@ -1418,5 +1420,86 @@ describe("rightPanelStore", () => {
     store.reconcileBrowserSurfaces(refA, ["tab-a", "tab-b"]);
     expect(surfaceIds()).toEqual(["browser:tab-a", "terminal:term-1", "diff", "browser:tab-b"]);
     expect(store.getUserActionRevision(refA)).toBe(revision);
+  });
+});
+
+describe("file popup", () => {
+  beforeEach(() => {
+    useRightPanelStore.setState({ fileOpenMode: "popup" });
+  });
+
+  it("opens files over the chat without touching the panel", () => {
+    const store = useRightPanelStore.getState();
+    store.openFile(refA, "src/app.ts/", 12);
+
+    const state = useRightPanelStore.getState();
+    expect(state.filePopup).toMatchObject({
+      threadKey: "env-1:thread-A",
+      surface: { kind: "file", relativePath: "src/app.ts", revealLine: 12 },
+    });
+    expect(selectThreadRightPanelState(state.byThreadKey, refA).surfaces).toEqual([]);
+
+    store.openFile(refA, ".");
+    expect(selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, refA)).toBe("files");
+  });
+
+  it("counts as a user action, so a slower automatic open cannot replace it", () => {
+    const store = useRightPanelStore.getState();
+    const before = store.getUserActionRevision(refA);
+    store.openFile(refA, "notes.md");
+    expect(useRightPanelStore.getState().getUserActionRevision(refA)).toBe(before + 1);
+  });
+
+  it("opens a side chat's files over its host", () => {
+    using _hosted = { [Symbol.dispose]: hostRightPanel(refB, refA) };
+    useRightPanelStore.getState().openFile(refB, "notes.md");
+    expect(useRightPanelStore.getState().filePopup?.threadKey).toBe("env-1:thread-A");
+  });
+
+  it("moves between the popup and the panel and remembers the choice", async () => {
+    const store = useRightPanelStore.getState();
+    store.openFile(refA, "src/app.ts");
+    store.moveFilePopupToSidebar();
+
+    let state = useRightPanelStore.getState();
+    expect(state.fileOpenMode).toBe("sidebar");
+    expect(state.filePopup).toBeNull();
+    expect(selectActiveRightPanelSurface(state.byThreadKey, refA)).toMatchObject({
+      id: "file:src/app.ts",
+    });
+
+    store.openFile(refA, "README.md");
+    state = useRightPanelStore.getState();
+    expect(state.filePopup).toBeNull();
+    expect(selectThreadRightPanelState(state.byThreadKey, refA).surfaces.map((s) => s.id)).toEqual([
+      "file:src/app.ts",
+      "file:README.md",
+    ]);
+
+    store.moveFileSurfaceToPopup(refA, "file:README.md");
+    state = useRightPanelStore.getState();
+    expect(state.fileOpenMode).toBe("popup");
+    expect(state.filePopup?.surface).toMatchObject({ id: "file:README.md" });
+    expect(selectThreadRightPanelState(state.byThreadKey, refA)).toMatchObject({
+      activeSurfaceId: "file:src/app.ts",
+      surfaces: [{ id: "file:src/app.ts" }],
+    });
+
+    await reloadRightPanelStore();
+    expect(useRightPanelStore.getState().fileOpenMode).toBe("popup");
+    expect(useRightPanelStore.getState().filePopup).toBeNull();
+  });
+
+  it("navigates folders inside the popup", () => {
+    const store = useRightPanelStore.getState();
+    store.openFile(refA, "src/app.ts");
+    store.navigateFilePopupFolder("", "src/app.ts");
+    expect(useRightPanelStore.getState().filePopup?.surface).toEqual({
+      id: "files",
+      kind: "files",
+      folderTrail: "src/app.ts",
+    });
+    store.closeFilePopup();
+    expect(useRightPanelStore.getState().filePopup).toBeNull();
   });
 });

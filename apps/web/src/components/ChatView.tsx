@@ -296,6 +296,7 @@ import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { DraftHeroHeadline } from "./chat/DraftHeroHeadline";
 import { ExpandedImageDialogHost, openExpandedImagePreview } from "./chat/ExpandedImageDialog";
+import { FilePopupHost } from "./files/FilePopup";
 import {
   BranchRestoreConfirmHost,
   DeviceSetupDialogHost,
@@ -4156,6 +4157,21 @@ export default function ChatView(props: ChatViewProps) {
       {embedded ? null : <LinkPullRequestDialogHost />}
       <ThreadVisitWatermark threadRef={routeThreadRef} />
       <ExpandedImageDialogHost threadKey={routeThreadKey} />
+      {embedded || backgroundThread || !activeThreadRef ? null : (
+        <FilePopupHost
+          threadRef={activeThreadRef}
+          environmentId={activeThread.environmentId}
+          projectId={activeProject?.id}
+          projectName={activeProject?.title ?? null}
+          workspaceRoot={activeWorkspaceRoot}
+          composerDraftTarget={composerDraftTarget}
+          keybindings={keybindings}
+          availableEditors={availableEditors}
+          workspaceMutationId={workspaceMutationId}
+          pendingSurfaceIds={pendingFileSurfaceIds}
+          onPendingChange={handleFilePendingChangeStable}
+        />
+      )}
     </div>
   );
   return (

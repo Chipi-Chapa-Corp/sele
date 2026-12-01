@@ -17,14 +17,7 @@ import {
   TextWrapIcon,
   XIcon,
 } from "lucide-react";
-import {
-  type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, type MouseEvent as ReactMouseEvent, useRef, useState } from "react";
 
 import type { DraftId } from "~/composerDraftStore";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
@@ -43,11 +36,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { AnnotatableCodeView } from "./AnnotatableCodeView";
 import { DiffFileStatus } from "./DiffFileStatus";
 import { DiffFileTree, type DiffFileTreeEntry, type DiffFileTreeHandle } from "./DiffFileTree";
-import {
-  clampDiffPopupSize,
-  computeCenteredPopupResize,
-  splitFileDisplayPath,
-} from "./diffFilePopup.logic";
+import { splitFileDisplayPath } from "./diffFilePopup.logic";
+import { PopupCornerResizeHandle } from "./PopupCornerResizeHandle";
 
 const DIFF_POPUP_SIZE_STORAGE_KEY = "t3code:diff-popup-size";
 const DIFF_POPUP_TREE_OPEN_STORAGE_KEY = "t3code:diff-popup-tree-open";
@@ -165,89 +155,6 @@ export function DiffFilePopup({
           height: `min(${savedSize.height}px, calc(100vh - 1.5rem))`,
         }
       : undefined;
-
-  const handleCornerResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || expanded) return;
-    const handle = event.currentTarget;
-    const popup = popupRef.current;
-    if (!popup) return;
-
-    event.preventDefault();
-    event.stopPropagation();
-
-    const bounds = popup.getBoundingClientRect();
-    const startX = event.clientX;
-    const startY = event.clientY;
-    const pointerId = event.pointerId;
-    let latestSize = { width: Math.round(bounds.width), height: Math.round(bounds.height) };
-    let moved = false;
-
-    handle.setPointerCapture(pointerId);
-
-    const onMove = (moveEvent: PointerEvent) => {
-      if (moveEvent.pointerId !== pointerId) return;
-      moved = true;
-      latestSize = computeCenteredPopupResize({
-        startWidth: bounds.width,
-        startHeight: bounds.height,
-        deltaX: moveEvent.clientX - startX,
-        deltaY: moveEvent.clientY - startY,
-        viewportWidth: window.innerWidth,
-        viewportHeight: window.innerHeight,
-      });
-      popup.style.width = `${latestSize.width}px`;
-      popup.style.height = `${latestSize.height}px`;
-    };
-
-    const onEnd = () => {
-      handle.removeEventListener("pointermove", onMove);
-      handle.removeEventListener("pointerup", onEnd);
-      handle.removeEventListener("pointercancel", onEnd);
-      handle.removeEventListener("lostpointercapture", onEnd);
-      if (moved) {
-        setSavedSize(latestSize);
-      }
-    };
-
-    handle.addEventListener("pointermove", onMove);
-    handle.addEventListener("pointerup", onEnd);
-    handle.addEventListener("pointercancel", onEnd);
-    handle.addEventListener("lostpointercapture", onEnd);
-  };
-
-  const handleCornerResizeKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (expanded || event.altKey || event.ctrlKey || event.metaKey) return;
-    const step = event.shiftKey ? 64 : 24;
-    let deltaWidth = 0;
-    let deltaHeight = 0;
-    switch (event.key) {
-      case "ArrowRight":
-        deltaWidth = step;
-        break;
-      case "ArrowLeft":
-        deltaWidth = -step;
-        break;
-      case "ArrowDown":
-        deltaHeight = step;
-        break;
-      case "ArrowUp":
-        deltaHeight = -step;
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    const bounds = popupRef.current?.getBoundingClientRect();
-    const baseWidth = savedSize?.width ?? bounds?.width ?? 1024;
-    const baseHeight = savedSize?.height ?? bounds?.height ?? 720;
-    setSavedSize(
-      clampDiffPopupSize(
-        { width: baseWidth + deltaWidth, height: baseHeight + deltaHeight },
-        { width: window.innerWidth, height: window.innerHeight },
-      ),
-    );
-  };
 
   const singleFile =
     fileEntry !== null
@@ -613,28 +520,13 @@ export function DiffFilePopup({
             </div>
 
             {!expanded ? (
-              <div
-                role="separator"
-                aria-label={gt("Resize diff popup")}
-                tabIndex={0}
-                data-slot="diff-popup-resize-handle"
-                onPointerDown={handleCornerResizePointerDown}
-                onKeyDown={handleCornerResizeKeyDown}
-                className="absolute right-1 bottom-1 z-20 flex size-4 cursor-nwse-resize touch-none items-end justify-end select-none text-muted-foreground/60 transition-colors hover:text-foreground focus-visible:text-foreground [-webkit-app-region:no-drag]"
-              >
-                <svg
-                  aria-hidden
-                  viewBox="0 0 12 12"
-                  className="size-3"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.25"
-                  strokeLinecap="round"
-                >
-                  <line x1="10.5" y1="3.5" x2="3.5" y2="10.5" />
-                  <line x1="10.5" y1="7.5" x2="7.5" y2="10.5" />
-                </svg>
-              </div>
+              <PopupCornerResizeHandle
+                popupRef={popupRef}
+                savedSize={savedSize}
+                onResize={setSavedSize}
+                label={gt("Resize diff popup")}
+                dataSlot="diff-popup-resize-handle"
+              />
             ) : null}
           </DialogPrimitive.Popup>
         </DialogPrimitive.Viewport>

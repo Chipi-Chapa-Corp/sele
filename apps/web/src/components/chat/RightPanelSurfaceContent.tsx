@@ -324,6 +324,9 @@ export function RightPanelSurfaceContent(props: {
             onPendingChange={files.onPendingChange}
             selectedFilePending={surface.kind === "file" && files.pendingSurfaceIds.has(surface.id)}
             workspaceMutationId={props.workspaceMutationId}
+            onOpenInPopup={() =>
+              useRightPanelStore.getState().moveFileSurfaceToPopup(threadRef, surface.id)
+            }
           />
         </Suspense>
       );
