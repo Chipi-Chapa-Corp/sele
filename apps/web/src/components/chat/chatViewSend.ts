@@ -162,16 +162,16 @@ export async function startFanoutThread(input: {
 
 /**
  * Reverts the thread to before `message` and puts that message's text, mentions
- * and attachments back in the composer draft. Returns the restored prompt, or the
- * error to show; on error the draft is untouched.
+ * and attachments back in the composer draft. A null `turnCount` skips the revert and only
+ * refills the composer. Returns the restored prompt, or the error to show; on error the
+ * draft is untouched.
  */
 export async function rewindToMessage(input: {
   readonly message: ChatMessage;
-  readonly editedPrompt?: string;
   readonly environmentId: EnvironmentId;
   readonly routeThreadRef: ScopedThreadRef;
   readonly threadId: ThreadId;
-  readonly turnCount: number;
+  readonly turnCount: number | null;
   readonly restoreFiles: boolean;
   readonly checkpoint: ReturnType<typeof findRevertCheckpoint>;
   readonly draftTarget: ScopedThreadRef | DraftId;
@@ -217,27 +217,26 @@ export async function rewindToMessage(input: {
         m(msg("Make room for this message's attachments in the composer before rewinding.")),
       );
     }
+    const turnCount = input.turnCount;
     const commandId = CommandId.make(randomUUID());
-    const unrestored = await waitForRevertedMessage(
-      input.routeThreadRef,
-      input.turnCount,
-      commandId,
-      async () => {
-        const result = await input.revertThreadCheckpoint({
-          environmentId,
-          input: {
-            commandId,
-            threadId: input.threadId,
-            turnCount: input.turnCount,
-            restoreFiles: input.restoreFiles,
-            ...(input.checkpoint === undefined
-              ? {}
-              : { checkpointId: input.checkpoint.id, scopeId: input.checkpoint.scopeId }),
-          },
-        });
-        if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-      },
-    );
+    const unrestored =
+      turnCount === null
+        ? []
+        : await waitForRevertedMessage(input.routeThreadRef, turnCount, commandId, async () => {
+            const result = await input.revertThreadCheckpoint({
+              environmentId,
+              input: {
+                commandId,
+                threadId: input.threadId,
+                turnCount,
+                restoreFiles: input.restoreFiles,
+                ...(input.checkpoint === undefined
+                  ? {}
+                  : { checkpointId: input.checkpoint.id, scopeId: input.checkpoint.scopeId }),
+              },
+            });
+            if (result._tag === "Failure") throw squashAtomCommandFailure(result);
+          });
     if (unrestored.length > 0) {
       toastManager.add({
         type: "warning",
@@ -251,9 +250,7 @@ export async function rewindToMessage(input: {
       });
     }
     const currentPrompt = store.getComposerDraft(draftTarget)?.prompt ?? "";
-    const { prompt: restoredPrompt, mentions } = recallComposerMessage(
-      input.editedPrompt === undefined ? message : { ...message, text: input.editedPrompt },
-    );
+    const { prompt: restoredPrompt, mentions } = recallComposerMessage(message);
     const nextPrompt =
       restoredPrompt.length === 0
         ? currentPrompt

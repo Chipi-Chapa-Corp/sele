@@ -92,11 +92,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     reportFailure: false,
   });
 
-  const onRevertToTurnCount = async (
-    turnCount: number,
-    messageId: MessageId,
-    editedPrompt: string,
-  ) => {
+  const onRevertToTurnCount = async (requestedTurnCount: number | null, messageId: MessageId) => {
     const localApi = readLocalApi();
     if (
       !localApi ||
@@ -108,17 +104,12 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     const message = timelineMessages.find((message) => message.id === messageId);
     if (!message || message.role !== "user") return;
 
-    if (!supportsConversationRollback) {
-      setThreadError(
-        activeThread.id,
-        m(
-          msg(
-            "This provider does not support reverting conversation history. Start a new thread instead.",
-          ),
-        ),
-      );
-      return;
-    }
+    // Editing is always available: without a reachable checkpoint, or while a turn runs, the
+    // message only goes back into the composer instead of rewinding the thread.
+    const turnCount =
+      supportsConversationRollback && phase !== "running" && !isSendBusy
+        ? requestedTurnCount
+        : null;
     if (activeEnvironmentUnavailable && activeEnvironmentUnavailableLabel) {
       setThreadError(
         activeThread.id,
@@ -130,13 +121,6 @@ export function useTimelineRewind(input: TimelineRewindInput) {
       );
       return;
     }
-    if (phase === "running" || isSendBusy) {
-      setThreadError(
-        activeThread.id,
-        m(msg("Interrupt the current turn before reverting checkpoints.")),
-      );
-      return;
-    }
 
     useComposerDraftStore.setState((store) => ({
       rewindingThreadKeys: new Set(store.rewindingThreadKeys).add(routeThreadKey),
@@ -144,14 +128,14 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     setThreadError(activeThread.id, null);
     const rewind = await rewindToMessage({
       message,
-      editedPrompt,
       environmentId,
       routeThreadRef,
       threadId: activeThread.id,
       turnCount,
       restoreFiles: false,
       // Keep the live checkpoint identity when command context refetches a bounded window.
-      checkpoint: findRevertCheckpoint(serverProjection, turnCount),
+      checkpoint:
+        turnCount === null ? undefined : findRevertCheckpoint(serverProjection, turnCount),
       draftTarget: composerDraftTarget,
       composerHasPendingAttachments: composerRef.current?.hasPendingAttachments() === true,
       createAssetUrl: createAttachmentAssetUrl,
@@ -221,12 +205,8 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     });
   };
   const onForkFromRunStable = useStableCallback(onForkFromRun);
-  const onRevertTimelineTurn = (
-    targetTurnCount: number,
-    messageId: MessageId,
-    editedPrompt: string,
-  ) => {
-    void onRevertToTurnCountStable(targetTurnCount, messageId, editedPrompt);
+  const onRevertTimelineTurn = (targetTurnCount: number | null, messageId: MessageId) => {
+    void onRevertToTurnCountStable(targetTurnCount, messageId);
   };
   const onRevertTimelineTurnStable = useStableCallback(onRevertTimelineTurn);
   return {

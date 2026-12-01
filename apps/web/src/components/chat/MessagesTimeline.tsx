@@ -312,9 +312,9 @@ interface MessagesTimelineProps {
   threadStartCheckpointAvailable?: boolean;
   availableRevertTurnCounts?: ReadonlySet<number> | undefined;
   onRevertToTurnCount: (
-    targetTurnCount: number,
+    /** Null when no checkpoint reaches this message, so editing only refills the composer. */
+    targetTurnCount: number | null,
     messageId: MessageId,
-    editedPrompt: string,
   ) => void;
   onUseArtifactTemplate?: (template: CodexArtifactTemplate) => void;
   onSendAppMessage?: (text: string) => Promise<void>;

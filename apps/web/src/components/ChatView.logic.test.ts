@@ -920,9 +920,9 @@ describe("waitForRevertedMessage", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it.each([undefined, "Revised prompt"])(
-    "restores the prompt and its remaining mentions beside the existing draft with edit %s",
-    async (editedText) => {
+  it.each([1, null])(
+    "restores the prompt and its remaining mentions beside the existing draft when rewinding to turn %s",
+    async (turnCount) => {
       const { state, projection } = projectionAtom();
       vi.spyOn(session, "readPreparedConnection").mockReturnValue({
         httpBaseUrl: "http://localhost",
@@ -943,12 +943,8 @@ describe("waitForRevertedMessage", () => {
         environmentContextReference(machine),
       ]).trim();
 
-      const editedPrompt =
-        editedText === undefined
-          ? undefined
-          : ensureInlineContextReferences(editedText, [threadContextReference(mentioned)]).trim();
+      let reverted = false;
       const result = await rewindToMessage({
-        ...(editedPrompt === undefined ? {} : { editedPrompt }),
         message: {
           id: messageId,
           role: "user",
@@ -962,7 +958,7 @@ describe("waitForRevertedMessage", () => {
         environmentId: threadRef.environmentId,
         routeThreadRef: threadRef,
         threadId: threadRef.threadId,
-        turnCount: 1,
+        turnCount,
         restoreFiles: false,
         checkpoint: undefined,
         draftTarget: threadRef,
@@ -971,6 +967,7 @@ describe("waitForRevertedMessage", () => {
           throw new Error("No attachment expected");
         },
         revertThreadCheckpoint: async () => {
+          reverted = true;
           appAtomRegistry.set(state, {
             data: Option.some({
               ...projection,
@@ -987,12 +984,13 @@ describe("waitForRevertedMessage", () => {
         },
       });
 
-      const prompt = `${draftPrompt}\n\n${editedPrompt ?? sentPrompt}`;
+      const prompt = `${draftPrompt}\n\n${sentPrompt}`;
       expect(result).toEqual({ error: null, prompt });
+      expect(reverted).toBe(turnCount !== null);
       expect(useComposerDraftStore.getState().getComposerDraft(threadRef)).toMatchObject({
         prompt,
         threadContexts: [drafted, mentioned],
-        environmentContexts: editedPrompt === undefined ? [machine] : [],
+        environmentContexts: [machine],
       });
     },
   );

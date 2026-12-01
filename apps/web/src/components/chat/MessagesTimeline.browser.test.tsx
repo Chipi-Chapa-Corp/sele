@@ -1552,18 +1552,17 @@ describe("MessagesTimeline automation prompts", () => {
     );
   });
 
-  it("opens a message editor without rewinding until the user applies the edit", async () => {
+  it("edits any user message in one click, rewinding only when a checkpoint reaches it", async () => {
     setup();
     const onRevertToTurnCount = vi.fn();
     const runId = RunId.make("run-1");
+    const latestRunId = RunId.make("run-2");
     await using screen = await renderTimeline(
       [
-        message(
-          AUTOMATION_PROMPT,
-          { scheduledTaskId: TASK_ID, runId, inputIntent: "turn_start" },
-          "user-1",
-        ),
+        message("First", { runId, inputIntent: "turn_start" }, "user-1"),
         message("Done", { role: "assistant", runId }, "assistant-1"),
+        message("Second", { runId: latestRunId, inputIntent: "turn_start" }, "user-2"),
+        message("Third", { runId: RunId.make("run-3"), inputIntent: "turn_start" }, "user-3"),
       ],
       {
         onRevertToTurnCount,
@@ -1582,27 +1581,13 @@ describe("MessagesTimeline automation prompts", () => {
         ],
       },
     );
-    expect(screen.buttons("Edit message")).toHaveLength(0);
-    await click(screen.button(/^Automation/));
-    expect(screen.buttons("Edit message")).toHaveLength(1);
+    for (const button of screen.buttons("Edit message")) await click(button);
 
-    await click(screen.button("Edit message"));
-    const textbox = page.getByRole("textbox", { name: "Message text" });
-    await expect.element(textbox).toHaveValue(AUTOMATION_PROMPT);
-    await textbox.fill("Unsaved change");
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
-    expect(onRevertToTurnCount).not.toHaveBeenCalled();
-
-    await click(screen.button("Edit message"));
-    await expect.element(textbox).toHaveValue(AUTOMATION_PROMPT);
-    await textbox.fill("New prompt");
-    expect(onRevertToTurnCount).not.toHaveBeenCalled();
-    await page.getByRole("button", { name: "Apply edit" }).click();
-    expect(onRevertToTurnCount).toHaveBeenCalledExactlyOnceWith(
-      0,
-      MessageId.make("user-1"),
-      "New prompt",
-    );
+    expect(page.getByRole("dialog").query()).toBeNull();
+    expect(onRevertToTurnCount).toHaveBeenCalledWith(0, MessageId.make("user-1"));
+    expect(onRevertToTurnCount).toHaveBeenCalledWith(1, MessageId.make("user-2"));
+    // No checkpoint follows run-2, so this edit only refills the composer.
+    expect(onRevertToTurnCount).toHaveBeenCalledWith(null, MessageId.make("user-3"));
   });
 });
 
