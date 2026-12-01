@@ -148,21 +148,31 @@ const make = Effect.gen(function* () {
               break;
             }
             case "showExtension": {
-              let directory = extension;
+              const targetName = browser === "firefox" ? "firefox-extension" : "chromium-extension";
+              const directory = environment.path.join(folder, targetName);
+              await NodeFSP.mkdir(directory, { recursive: true, mode: 0o700 });
+              const sharedFiles = ["background.js", "popup.js", "popup.html", "popup.css"];
               if (browser === "firefox") {
-                directory = environment.path.join(folder, "firefox-extension");
-                await NodeFSP.mkdir(directory, { recursive: true, mode: 0o700 });
                 await Promise.all([
                   NodeFSP.cp(environment.path.join(extension, "firefox"), directory, {
                     recursive: true,
                   }),
-                  ...["background.js", "popup.js", "popup.html", "popup.css"].map((file) =>
+                  ...sharedFiles.map((file) =>
                     NodeFSP.copyFile(
                       environment.path.join(extension, file),
                       environment.path.join(directory, file),
                     ),
                   ),
                 ]);
+              } else {
+                await Promise.all(
+                  ["manifest.json", ...sharedFiles].map((file) =>
+                    NodeFSP.copyFile(
+                      environment.path.join(extension, file),
+                      environment.path.join(directory, file),
+                    ),
+                  ),
+                );
               }
               const error = await shell.openPath(directory);
               if (error) throw new Error("Unable to open the bundled browser extension folder.");

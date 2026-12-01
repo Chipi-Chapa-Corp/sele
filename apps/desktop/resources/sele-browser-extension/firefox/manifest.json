@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
   "name": "Sele Browser Connection",
-  "version": "1.0.0",
-  "description": "Open background tabs from Sele in your Firefox profile.",
+  "version": "1.1.0",
+  "description": "Let Sele inspect and automate tabs in your Firefox profile.",
   "permissions": ["tabs", "scripting", "storage", "alarms"],
-  "host_permissions": ["http://*/*", "https://*/*"],
+  "host_permissions": ["<all_urls>"],
   "background": {
     "scripts": ["firefox-page.js", "background.js"]
   },

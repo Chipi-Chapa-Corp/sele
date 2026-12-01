@@ -67,6 +67,7 @@ import * as DesktopSshPasswordPrompts from "../ssh/DesktopSshPasswordPrompts.ts"
 import * as DesktopTelemetryPublisher from "../telemetry/DesktopTelemetryPublisher.ts";
 import * as DesktopWebLinks from "./DesktopWebLinks.ts";
 import * as DesktopWslEnvironment from "../wsl/DesktopWslEnvironment.ts";
+import { ComputerUseHost } from "../pairedBrowser/ComputerUseHost.ts";
 import { PairedBrowserHost } from "../pairedBrowser/PairedBrowserHost.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
 import * as ElectronShell from "../electron/ElectronShell.ts";
@@ -211,6 +212,11 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
           Layer.mock(DesktopClientSettings.DesktopClientSettings, {}),
           Layer.mock(DesktopConnectionCatalogStore.DesktopConnectionCatalogStore, {}),
           Layer.mock(DesktopIpc.DesktopIpc, {}),
+          Layer.mock(ComputerUseHost, {
+            invoke: async () => {
+              throw new Error("unexpected desktop sharing request");
+            },
+          }),
           Layer.mock(PairedBrowserHost, {
             restore: Effect.void,
             invoke: async () => {

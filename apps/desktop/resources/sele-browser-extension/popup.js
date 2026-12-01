@@ -15,7 +15,7 @@ async function refresh(action, extra = {}) {
       return;
     }
     status.textContent = result.connected
-      ? "Connected. Sele can use background tabs it opens."
+      ? "Connected. Sele can use open web tabs in this browser."
       : result.paired
         ? "Reconnecting automatically…"
         : "Connect once to get started.";

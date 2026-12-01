@@ -26,6 +26,7 @@ import {
   sendPageCommand,
 } from "./GuestInput.ts";
 
+import { ComputerUseHost } from "../pairedBrowser/ComputerUseHost.ts";
 import { PairedBrowserHost } from "../pairedBrowser/PairedBrowserHost.ts";
 
 const encodeEvent = Schema.encodeSync(Schema.fromJsonString(DesktopBrowserEvent));
@@ -206,6 +207,7 @@ export class DesktopBrowserHost extends Context.Service<
 
 export const make = Effect.gen(function* () {
   const paired = yield* Effect.serviceOption(PairedBrowserHost);
+  const computerUse = yield* Effect.serviceOption(ComputerUseHost);
   const outbox = yield* PubSub.unbounded<DesktopBrowserEventType>();
   const pointers = yield* PubSub.sliding<{
     readonly key: DesktopBrowserTabKey;
@@ -824,7 +826,12 @@ export const make = Effect.gen(function* () {
       if (command.value.type === "pairedBrowserRequest") {
         if (!reply) return;
         const { requestId, browser, owner, action } = command.value;
-        const respond = (outcome: DesktopPairedBrowserEventType["outcome"]) =>
+        const respond = (
+          outcome: Extract<
+            DesktopPairedBrowserEventType,
+            { type: "pairedBrowserResult" }
+          >["outcome"],
+        ) =>
           reply(
             lineEncoder.encode(
               `${encodePairedEvent({ type: "pairedBrowserResult", requestId, outcome })}\n`,
@@ -838,6 +845,30 @@ export const make = Effect.gen(function* () {
           (result) => respond({ result }),
           (error: unknown) =>
             respond({ error: error instanceof Error ? error.message : "Browser request failed." }),
+        );
+        return;
+      }
+      if (command.value.type === "computerUseRequest") {
+        if (!reply) return;
+        const { requestId, action } = command.value;
+        const respond = (
+          outcome: Extract<DesktopPairedBrowserEventType, { type: "computerUseResult" }>["outcome"],
+        ) =>
+          reply(
+            lineEncoder.encode(
+              `${encodePairedEvent({ type: "computerUseResult", requestId, outcome })}\n`,
+            ),
+          );
+        const work = Option.match(computerUse, {
+          onNone: () => Promise.reject(new Error("Desktop sharing is unavailable.")),
+          onSome: (host) => host.invoke(action),
+        });
+        void work.then(
+          (result) => respond({ result }),
+          (error: unknown) =>
+            respond({
+              error: error instanceof Error ? error.message : "Desktop request failed.",
+            }),
         );
         return;
       }

@@ -1099,6 +1099,10 @@ export const DESKTOP_EXTRA_RESOURCES = [
     to: "sele-browser-extension",
   },
   {
+    from: "apps/desktop/resources/computer-helper.py",
+    to: "computer-helper.py",
+  },
+  {
     from: "apps/desktop/prod-resources/cursor-sdk",
     to: "node_modules/@cursor",
   },

@@ -1160,7 +1160,7 @@ function AgentPairedBrowserAccessSetting() {
       settingKeys={["enableAgentPairedBrowserAccess"]}
       title={gt("Paired browser access")}
       description={gt(
-        "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
+        "Allow agents to use open tabs in connected Chrome, Opera, and Firefox profiles and control a Linux desktop when you share it. Applies when the agent session next starts.",
       )}
       control={
         <ScopedSwitch

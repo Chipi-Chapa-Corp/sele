@@ -8701,7 +8701,7 @@
   "ea5fed973bfc1aca": "Redefinir o acesso padrão ao navegador para o padrão",
   "19e1f74805f4a1fb": "Acesso dos agentes ao navegador",
   "232848ad9970bc83": "Paired browser access",
-  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
+  "72f432494b0bd5b4": "Permite que os agentes usem as abas abertas dos perfis conectados do Chrome, Opera e Firefox e controlem a área de trabalho do Linux quando você a compartilhar. A configuração se aplica na próxima sessão do agente.",
   "b395b88284e3bca2": "Mostra a pré-visualização flutuante quando um agente abre um navegador ou dispositivo, a menos que o agente diga o contrário.",
   "6aadfd59cf60b4b5": "Redefinir \"Mostrar pré-visualização flutuante automaticamente\" para o padrão",
   "e4a7ec61190bc1f9": "Mostrar pré-visualização flutuante automaticamente",
@@ -9113,7 +9113,9 @@
   "a6f0345697704afa": "Carregando avisos de código aberto…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+  "85e203cb5fd0b3a8": "Não foi possível alterar o compartilhamento da área de trabalho.",
+  "640cdabf8284ce89": "Compartilhamento da área de trabalho",
+  "071f27f9c1a18e6e": "Permite que agentes inspecionem e automatizem abas no seu perfil normal do Chrome, Opera ou Firefox, ou controlem sua área de trabalho Linux compartilhada.",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
@@ -9152,6 +9154,12 @@
       "v": "v"
     }
   ],
+  "5b71d54ae8ccdd15": "Compartilhamento da área de trabalho",
+  "8bf43ab2210d413d": "Conectado (portal Wayland)",
+  "d048dc8b0ceed7b5": "Conectado (X11)",
+  "3f1c14f1f1667e74": "Aguardando permissão da área de trabalho…",
+  "c88307815ad82b35": "Compartilhe sua área de trabalho Linux com agentes pelo portal Wayland RemoteDesktop (ou X11) para controle nativo do computador.",
+  "2d344dcd4301142f": "Compartilhar área de trabalho",
   "9268a10862868fe5": "Repetir a pré-visualização da animação do painel",
   "1c16849175c9fdd3": "Enviar {signal}",
   "3e2c2cacab23110c": [

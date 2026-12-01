@@ -1,18 +1,34 @@
 // @effect-diagnostics nodeBuiltinImport:off globalTimers:off -- Loopback WebSocket requests own cancellable deadlines outside Effect fibers.
 import * as NodeCrypto from "node:crypto";
+import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";
+import * as NodePath from "node:path";
 import * as NodeTimers from "node:timers";
 import { WebSocket, WebSocketServer } from "ws";
 import {
   PairedBrowserTab,
   type PairedBrowserAction,
   type PairedBrowserResult,
+  type PairedBrowserScreenshot,
   type PairedBrowserSettingsState,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
-import { BrowserAccessibility } from "./BrowserAccessibility.ts";
-import { clickBrowserPoint, pressBrowserKeys, type BrowserCdpCommand } from "./BrowserInput.ts";
+import {
+  BrowserAccessibility,
+  checkWaitConditionInBrowser,
+  evaluateInBrowser,
+} from "./BrowserAccessibility.ts";
+import {
+  clickBrowserPoint,
+  dragBrowserPoints,
+  hoverBrowserPoint,
+  pressBrowserKeys,
+  scrollBrowserPoint,
+  typeBrowserText,
+  type BrowserCdpCommand,
+  type BrowserPoint,
+} from "./BrowserInput.ts";
 
 export interface Pairing {
   readonly port: number;
@@ -36,6 +52,23 @@ const decodeTabs = Schema.decodeUnknownSync(
 const decodeCreatedTab = Schema.decodeUnknownSync(
   PairedBrowserTab.mapFields((fields) => ({ ...fields, owner: Schema.String })),
 );
+const MAX_FIREFOX_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+async function readFirefoxUploadFiles(paths: ReadonlyArray<string>) {
+  const files: Array<{ name: string; data: string }> = [];
+  let remaining = MAX_FIREFOX_UPLOAD_BYTES;
+  for (const path of paths) {
+    const stat = await NodeFSP.stat(path);
+    if (!stat.isFile() || stat.size > remaining) {
+      throw new Error("Firefox upload requires regular files totaling at most 8 MiB.");
+    }
+    const data = await NodeFSP.readFile(path);
+    if (data.length > remaining) throw new Error("Firefox upload exceeds the 8 MiB limit.");
+    files.push({ name: NodePath.basename(path), data: data.toString("base64") });
+    remaining -= data.length;
+  }
+  return files;
+}
 
 function navigationUrl(input: string): string {
   if (input === "about:blank") return input;
@@ -44,6 +77,35 @@ function navigationUrl(input: string): string {
     throw new Error("Use an HTTP or HTTPS page URL, or about:blank.");
   }
   return url.href;
+}
+
+function parsePngDimensions(base64: string): { width: number; height: number } {
+  const bytes = Buffer.from(base64, "base64");
+  if (bytes.length < 24 || bytes.readUInt32BE(0) !== 0x89504e47) {
+    throw new Error("Browser did not return a valid PNG screenshot.");
+  }
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
+function screenshotFromBase64(base64: string): PairedBrowserScreenshot {
+  const cleaned = base64.replace(/^data:image\/png;base64,/, "");
+  const { width, height } = parsePngDimensions(cleaned);
+  return { mimeType: "image/png", data: cleaned, width, height };
+}
+
+async function waitForCondition(
+  browser: string,
+  timeoutMs: number,
+  check: () => Promise<boolean>,
+): Promise<void> {
+  const deadline = performance.now() + timeoutMs;
+  while (!(await check())) {
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) {
+      throw new Error(`Timed out after ${timeoutMs}ms waiting for condition in ${browser}.`);
+    }
+    await new Promise<void>((resolve) => NodeTimers.setTimeout(resolve, Math.min(150, remaining)));
+  }
 }
 
 export class PairedBrowserConnection {
@@ -216,15 +278,37 @@ export class PairedBrowserConnection {
         if (reply.error) reject(new Error(reply.error));
         else resolve(reply.result as T);
       };
+      const operation = method === "executeCdp" ? String(params.method) : method;
       const timer = NodeTimers.setTimeout(
-        () => settle({ error: `${this.name} did not respond.` }),
-        20_000,
+        () => settle({ error: `${this.name} did not respond to ${operation}.` }),
+        25_000,
       );
       this.pending.set(id, settle);
       socket.send(JSON.stringify({ id, method, params }), (error) => {
         if (error) settle({ error: `${this.name} disconnected.` });
       });
     });
+  }
+
+  private async resolvePoint(
+    tabId: number,
+    ref: string | undefined,
+    x: number | undefined,
+    y: number | undefined,
+  ): Promise<BrowserPoint> {
+    if (ref !== undefined) {
+      const document = this.requireDocument(tabId);
+      const point = await document.point(ref);
+      if (this.requireDocument(tabId) !== document) {
+        throw new Error("Take a new snapshot before using an element reference.");
+      }
+      document.backendNodeId(ref);
+      return point;
+    }
+    if (x !== undefined && y !== undefined) {
+      return [x, y];
+    }
+    throw new Error("Provide either ref or x and y coordinates.");
   }
 
   async invoke(owner: string, action: PairedBrowserAction): Promise<PairedBrowserResult> {
@@ -237,43 +321,61 @@ export class PairedBrowserConnection {
 
     const request = <T>(method: string, params?: Record<string, unknown>) =>
       this.request<T>(socket, method, params);
-    if (action.type === "status") {
+    const listAccessibleTabs = async () => {
       const tabs = await request("getTabs", { owner }).then(decodeTabs);
+      return tabs.filter((tab) => tab.owner === undefined || tab.owner === owner);
+    };
+
+    if (action.type === "status") {
+      const tabs = await listAccessibleTabs();
       return {
-        description: `${this.name} is connected. These tabs belong to the current chat.`,
-        tabs: tabs
-          .filter((tab) => tab.owner === owner)
-          .map(({ id, url, title }) => ({ id, url, title })),
+        description: `${this.name} is connected. Tabs marked owned=true were opened by this chat; other tabs are open in the user's browser.`,
+        tabs: tabs.map(({ id, url, title, active, dialog, owner: tabOwner }) => ({
+          id,
+          url,
+          title,
+          ...(active !== undefined ? { active } : {}),
+          ...(dialog !== undefined ? { dialog } : {}),
+          owned: tabOwner === owner,
+        })),
       };
     }
 
-    const url = "url" in action ? navigationUrl(action.url) : undefined;
-    let tabId: number;
-    if (action.type === "open") {
-      const tab = await request("createTab", { owner, foreground: false }).then(decodeCreatedTab);
-      if (tab.owner !== owner) throw new Error("Browser returned a tab with an unexpected owner.");
-      tabId = tab.id;
-    } else {
-      tabId = action.tabId;
-      const tabs = await request("getTabs", { owner }).then(decodeTabs);
-      if (!tabs.some((tab) => tab.id === tabId && tab.owner === owner)) {
-        throw new Error(`Tab ${tabId} does not belong to this chat in ${this.name}.`);
+    const requireTab = async (tabId: number) => {
+      const tabs = await listAccessibleTabs();
+      const tab = tabs.find((tab) => tab.id === tabId);
+      if (!tab) {
+        throw new Error(`Tab ${tabId} is not accessible to this chat in ${this.name}.`);
       }
-    }
-
-    const cdp: BrowserCdpCommand = (method, params) =>
-      request("executeCdp", { owner, tabId, method, params });
+      return tab;
+    };
+    const cdpFor =
+      (tabId: number): BrowserCdpCommand =>
+      (method, params) =>
+        request("executeCdp", { owner, tabId, method, params });
     const firefox = this.name === "Firefox";
-    if (url !== undefined) {
+
+    if (action.type === "open" || action.type === "navigate") {
+      const url = navigationUrl(action.url);
+      const tab =
+        action.type === "open"
+          ? await request("createTab", { owner, foreground: action.foreground === true }).then(
+              decodeCreatedTab,
+            )
+          : await requireTab(action.tabId);
+      if (action.type === "open" && tab.owner !== owner) {
+        throw new Error("Browser returned a tab with an unexpected owner.");
+      }
+      const tabId = tab.id;
       try {
         this.documents.get(tabId)?.clear();
         if (firefox) {
           await request("navigateFirefox", { owner, tabId, url });
         } else {
-          const navigation = await cdp<{ errorText?: string }>("Page.navigate", { url });
+          const navigation = await cdpFor(tabId)<{ errorText?: string }>("Page.navigate", { url });
           if (navigation.errorText) throw new Error(navigation.errorText);
         }
-        return { tabId, description: `Navigated ${this.name} tab ${tabId}.` };
+        return { tabId, url, description: `Navigated ${this.name} tab ${tabId}.` };
       } catch (error) {
         // A failed open must not strand a new tab whose ID was never returned.
         if (action.type === "open") {
@@ -289,33 +391,40 @@ export class PairedBrowserConnection {
         throw error;
       }
     }
-    if (firefox && action.type !== "close") {
-      if (action.type === "press") {
-        await pressBrowserKeys((method, params) => {
-          const { type: eventType, ...key } = params ?? {};
-          return request("operateFirefox", {
-            owner,
-            tabId,
-            action: { ...key, type: method, eventType },
-          });
-        }, action.key);
-      } else {
-        const result = await request<{ snapshot?: string }>("operateFirefox", {
-          owner,
-          tabId,
-          action,
-        });
-        if (action.type === "snapshot" && typeof result?.snapshot !== "string") {
-          throw new Error("Firefox did not return a snapshot.");
-        }
-        return {
-          tabId,
-          description: `${action.type} completed in Firefox tab ${tabId}.`,
-          ...(action.type === "snapshot" ? { snapshot: result.snapshot! } : {}),
-        };
-      }
-      return { tabId, description: `Pressed keys in Firefox tab ${tabId}.` };
+
+    const { tabId } = action;
+    if (action.type === "upload" && !action.paths.every((path) => NodePath.isAbsolute(path))) {
+      throw new Error("Upload paths must be absolute.");
     }
+    const targetTab = await requireTab(tabId);
+
+    if (action.type === "activate") {
+      const activated = await request<{ url?: string; title?: string }>("activateTab", {
+        owner,
+        tabId,
+      });
+      return {
+        tabId,
+        description: `Activated ${this.name} tab ${tabId}.`,
+        ...(activated?.url ? { url: activated.url } : {}),
+        ...(activated?.title ? { title: activated.title } : {}),
+      };
+    }
+
+    if (action.type === "close") {
+      if (targetTab.owner !== owner) {
+        throw new Error(`Tab ${tabId} does not belong to this chat in ${this.name}.`);
+      }
+      await request("closeTab", { owner, tabId });
+      this.documents.delete(tabId);
+      return { tabId, description: `Closed ${this.name} tab ${tabId}.` };
+    }
+
+    if (firefox) {
+      return this.invokeFirefox(request, owner, tabId, targetTab, action);
+    }
+
+    const cdp = cdpFor(tabId);
     switch (action.type) {
       case "snapshot": {
         await cdp("Page.enable");
@@ -324,31 +433,219 @@ export class PairedBrowserConnection {
         );
         this.documents.set(tabId, current);
         const snapshot = await current.read();
-        return { tabId, description: `${this.name} tab ${tabId}.`, snapshot };
+        let screenshot: PairedBrowserScreenshot | undefined;
+        let viewport: PairedBrowserResult["viewport"];
+        if (action.includeImage === true || action.save === true) {
+          const captured = await cdp<{ data?: string }>("Page.captureScreenshot", {
+            format: "png",
+          });
+          if (typeof captured?.data !== "string" || captured.data.length === 0) {
+            throw new Error(`${this.name} did not return PNG screenshot pixels.`);
+          }
+          screenshot = screenshotFromBase64(captured.data);
+          const metrics = await cdp<{
+            cssVisualViewport?: { clientWidth: number; clientHeight: number };
+          }>("Page.getLayoutMetrics");
+          if (metrics?.cssVisualViewport) {
+            viewport = {
+              width: Math.round(metrics.cssVisualViewport.clientWidth),
+              height: Math.round(metrics.cssVisualViewport.clientHeight),
+            };
+          }
+        }
+        return {
+          tabId,
+          url: targetTab.url,
+          title: targetTab.title,
+          description: `${this.name} tab ${tabId}.`,
+          snapshot,
+          ...(screenshot ? { screenshot } : {}),
+          ...(viewport ? { viewport } : {}),
+        };
       }
       case "click": {
-        const document = this.requireDocument(tabId);
-        const point = await document.point(action.ref);
-        // Navigation, disconnect, and a concurrent snapshot all invalidate the old target.
-        if (this.requireDocument(tabId) !== document) {
-          throw new Error("Take a new snapshot before using an element reference.");
-        }
-        document.backendNodeId(action.ref);
-        await clickBrowserPoint(cdp, point);
+        const point = await this.resolvePoint(tabId, action.ref, action.x, action.y);
+        await clickBrowserPoint(cdp, point, action.button ?? "left", action.clickCount ?? 1);
+        break;
+      }
+      case "hover": {
+        const point = await this.resolvePoint(tabId, action.ref, action.x, action.y);
+        await hoverBrowserPoint(cdp, point);
         break;
       }
       case "fill":
         await this.requireDocument(tabId).fill(action.ref, action.value);
         break;
+      case "type": {
+        if (action.ref !== undefined) {
+          await this.requireDocument(tabId).focusForType(action.ref, action.clear === true);
+        }
+        await typeBrowserText(cdp, action.text);
+        break;
+      }
+      case "select":
+        await this.requireDocument(tabId).select(action.ref, action.values);
+        break;
+      case "upload":
+        await cdp("DOM.setFileInputFiles", {
+          backendNodeId: this.requireDocument(tabId).backendNodeId(action.ref),
+          files: action.paths,
+        });
+        break;
+      case "resize":
+        if (action.width === undefined && action.height === undefined) {
+          await cdp("Emulation.clearDeviceMetricsOverride");
+        } else if (action.width !== undefined && action.height !== undefined) {
+          await cdp("Emulation.setDeviceMetricsOverride", {
+            width: action.width,
+            height: action.height,
+            mobile: false,
+            deviceScaleFactor: 0,
+          });
+        } else {
+          throw new Error("Provide both viewport width and height, or omit both to reset.");
+        }
+        break;
+      case "set_appearance":
+        await cdp("Emulation.setEmulatedMedia", {
+          features:
+            action.colorScheme === "system"
+              ? []
+              : [{ name: "prefers-color-scheme", value: action.colorScheme }],
+        });
+        break;
+      case "diagnostics": {
+        const value = await request("getDiagnostics", { owner, tabId });
+        return { tabId, description: `${this.name} tab ${tabId} diagnostics.`, value };
+      }
+      case "scroll": {
+        const point: BrowserPoint =
+          action.ref !== undefined || (action.x !== undefined && action.y !== undefined)
+            ? await this.resolvePoint(tabId, action.ref, action.x, action.y)
+            : [100, 100];
+        await scrollBrowserPoint(cdp, point, action.deltaX ?? 0, action.deltaY ?? 0);
+        break;
+      }
+      case "drag": {
+        const from = await this.resolvePoint(tabId, action.sourceRef, action.fromX, action.fromY);
+        const to = await this.resolvePoint(tabId, action.targetRef, action.toX, action.toY);
+        await dragBrowserPoints(cdp, from, to);
+        break;
+      }
       case "press":
         await pressBrowserKeys(cdp, action.key);
         break;
-      case "close":
-        await request("closeTab", { owner, tabId });
-        this.documents.delete(tabId);
+      case "evaluate": {
+        const value = await evaluateInBrowser(cdp, action.expression);
+        return { tabId, description: `Evaluated script in ${this.name} tab ${tabId}.`, value };
+      }
+      case "wait_for": {
+        await waitForCondition(this.name, action.timeoutMs ?? 15_000, () =>
+          checkWaitConditionInBrowser(cdp, action),
+        );
+        break;
+      }
+      case "dialog":
+        await cdp("Page.handleJavaScriptDialog", {
+          accept: action.accept,
+          ...(action.promptText !== undefined ? { promptText: action.promptText } : {}),
+        });
         break;
     }
     return { tabId, description: `${action.type} completed in ${this.name} tab ${tabId}.` };
+  }
+
+  private async invokeFirefox(
+    request: <T>(method: string, params?: Record<string, unknown>) => Promise<T>,
+    owner: string,
+    tabId: number,
+    targetTab: { url: string; title: string },
+    action: Exclude<
+      PairedBrowserAction,
+      { type: "status" | "open" | "navigate" | "activate" | "close" }
+    >,
+  ): Promise<PairedBrowserResult> {
+    if (action.type === "dialog") {
+      throw new Error(
+        "Firefox WebExtensions cannot dismiss native JavaScript alert/confirm/prompt dialogs automatically.",
+      );
+    }
+    if (action.type === "resize" || action.type === "set_appearance") {
+      throw new Error(
+        "Firefox extensions cannot emulate a viewport or color scheme for one tab. Use the built-in browser for this.",
+      );
+    }
+    if (action.type === "evaluate") {
+      const result = await request<{ value?: unknown }>("evaluateFirefox", {
+        owner,
+        tabId,
+        expression: action.expression,
+      });
+      return {
+        tabId,
+        description: `Evaluated script in Firefox tab ${tabId}.`,
+        value: result?.value ?? null,
+      };
+    }
+    if (action.type === "wait_for") {
+      await waitForCondition(this.name, action.timeoutMs ?? 15_000, async () => {
+        const result = await request<{ matched?: boolean }>("operateFirefox", {
+          owner,
+          tabId,
+          action: { ...action, type: "wait_check" },
+        });
+        return result?.matched === true;
+      });
+      return { tabId, description: `wait_for completed in Firefox tab ${tabId}.` };
+    }
+    if (action.type === "press") {
+      await pressBrowserKeys((method, params) => {
+        const { type: eventType, ...key } = params ?? {};
+        return request("operateFirefox", {
+          owner,
+          tabId,
+          action: { ...key, type: method, eventType },
+        });
+      }, action.key);
+      return { tabId, description: `Pressed keys in Firefox tab ${tabId}.` };
+    }
+    const pageAction =
+      action.type === "upload"
+        ? { type: action.type, ref: action.ref, files: await readFirefoxUploadFiles(action.paths) }
+        : action;
+    const result = await request<{
+      snapshot?: string;
+      url?: string;
+      title?: string;
+      viewport?: PairedBrowserResult["viewport"];
+      value?: unknown;
+    }>("operateFirefox", { owner, tabId, action: pageAction });
+    if (action.type === "snapshot") {
+      if (typeof result?.snapshot !== "string") {
+        throw new Error("Firefox did not return a snapshot.");
+      }
+      let screenshot: PairedBrowserScreenshot | undefined;
+      if (action.includeImage === true || action.save === true) {
+        const captured = await request<{ dataUrl?: string }>("captureFirefox", { owner, tabId });
+        if (typeof captured?.dataUrl !== "string" || captured.dataUrl.length === 0) {
+          throw new Error("Firefox did not return PNG screenshot pixels.");
+        }
+        screenshot = screenshotFromBase64(captured.dataUrl);
+      }
+      return {
+        tabId,
+        url: result.url ?? targetTab.url,
+        title: result.title ?? targetTab.title,
+        description: `Firefox tab ${tabId}.`,
+        snapshot: result.snapshot,
+        ...(screenshot ? { screenshot } : {}),
+        ...(screenshot && result.viewport ? { viewport: result.viewport } : {}),
+      };
+    }
+    if (action.type === "diagnostics") {
+      return { tabId, description: `Firefox tab ${tabId} network timings.`, value: result.value };
+    }
+    return { tabId, description: `${action.type} completed in Firefox tab ${tabId}.` };
   }
 
   private requireDocument(tabId: number): BrowserAccessibility {

@@ -10,6 +10,8 @@ const shared = new Set();
 const blocked = new Set();
 const tabOwners = new Map();
 const attached = new Set();
+const dialogs = new Map();
+const diagnostics = new Map();
 let connectionError = "";
 const PAIRING_KEY = "selePairingV1";
 const SESSION_KEY = "seleSharingV1";
@@ -138,12 +140,16 @@ const send = (value) => {
 const isPageUrl = (url) => /^https?:\/\//.test(url ?? "") || url === "about:blank";
 const navigationTab = (tab) =>
   !tab.url && isPageUrl(tab.pendingUrl) ? { ...tab, url: tab.pendingUrl } : tab;
-const safeTab = async (id) => {
-  if (!shared.has(id)) throw new Error("This tab is not available to Sele.");
+const checkTabAccess = (id, owner) => {
+  if (blocked.has(id)) throw new Error("Tab access was canceled by the user.");
+  const existingOwner = tabOwners.get(id);
+  if (existingOwner && existingOwner !== owner) throw new Error("Tab belongs to another chat.");
+};
+const safeTab = async (id, owner) => {
+  checkTabAccess(id, owner);
   const tab = navigationTab(await chrome.tabs.get(id));
-  if (!shared.has(id)) throw new Error("Tab sharing was revoked.");
-  // A pending URL comes from Chrome's navigation state, including a new blank tab.
-  // Missing or unsupported URLs never grant access to internal browser pages.
+  checkTabAccess(id, owner);
+  // Missing or internal URLs (chrome://, about:config, etc.) are never automated.
   if (!isPageUrl(tab.url)) throw new Error("This browser page cannot be automated.");
   return tab;
 };
@@ -151,15 +157,16 @@ const summary = (tab) => ({
   id: tab.id,
   title: tab.title ?? "",
   url: tab.url ?? "",
-  active: tab.active,
+  active: Boolean(tab.active),
+  ...(dialogs.has(tab.id) ? { dialog: dialogs.get(tab.id) } : {}),
 });
-const attach = async (id) => {
+const attach = async (id, owner) => {
   const revision = generation;
-  await safeTab(id);
+  await safeTab(id, owner);
   if (attached.has(id)) return;
   const target = { tabId: id };
   await chrome.debugger.attach(target, "1.3");
-  if (generation !== revision || !shared.has(id)) {
+  if (generation !== revision || blocked.has(id)) {
     await chrome.debugger.detach(target).catch(() => {});
     throw new Error("Tab sharing was revoked.");
   }
@@ -169,7 +176,8 @@ const attach = async (id) => {
     await chrome.debugger.sendCommand(target, "Emulation.setFocusEmulationEnabled", {
       enabled: true,
     });
-    if (generation !== revision || !shared.has(id) || !attached.has(id)) {
+    await chrome.debugger.sendCommand(target, "Page.enable");
+    if (generation !== revision || blocked.has(id) || !attached.has(id)) {
       throw new Error("Tab sharing was revoked.");
     }
   } catch (error) {
@@ -180,6 +188,8 @@ const attach = async (id) => {
 const detach = async (id) => {
   if (!attached.has(id)) return;
   attached.delete(id);
+  dialogs.delete(id);
+  diagnostics.delete(id);
   try {
     await chrome.debugger.detach({ tabId: id });
   } catch {
@@ -287,13 +297,84 @@ async function connect(endpoint, reconnect = false) {
 let operations = Promise.resolve();
 function handle(method, params) {
   const revision = generation;
-  const operation = operations.then(async () => {
+  const run = async () => {
     await checkReady();
     if (generation !== revision) throw new Error("Browser connection was revoked.");
     return perform(method, params);
-  });
+  };
+  // A page command may be waiting for its JavaScript dialog to close.
+  if (
+    method === "getTabs" ||
+    (method === "executeCdp" && params.method === "Page.handleJavaScriptDialog")
+  ) {
+    return run();
+  }
+  const operation = operations.then(run);
   operations = operation.catch(() => {});
   return operation;
+}
+async function navigateFirefox(tab, url) {
+  const { id } = tab;
+  if (tab.url === url && tab.status === "complete") return tab;
+  let settle;
+  const loaded = new Promise((resolve) => {
+    settle = resolve;
+  });
+  const onUpdated = (updatedId, info) => {
+    if (updatedId === id && info.status === "complete") settle(true);
+  };
+  const onRemoved = (removedId) => {
+    if (removedId === id) settle(false);
+  };
+  const timer = setTimeout(() => settle(false), 15000);
+  chrome.tabs.onUpdated.addListener(onUpdated);
+  chrome.tabs.onRemoved.addListener(onRemoved);
+  try {
+    await chrome.tabs.update(id, { url });
+    if (!(await loaded)) throw new Error("Firefox did not finish loading the page.");
+    return chrome.tabs.get(id);
+  } finally {
+    clearTimeout(timer);
+    chrome.tabs.onUpdated.removeListener(onUpdated);
+    chrome.tabs.onRemoved.removeListener(onRemoved);
+  }
+}
+
+const firefoxOperate = (tabId, target, action, url) =>
+  chrome.scripting.executeScript({
+    target: { tabId, ...target },
+    func: globalThis.seleFirefoxPageOperation,
+    args: [action, url],
+  });
+
+function firefoxResult(result) {
+  if (!result || result.error)
+    throw new Error(
+      result?.error?.message || result?.error || "Firefox did not allow access to this page.",
+    );
+  if (result.result?.error) throw new Error(result.result.error);
+  if (!result.result) throw new Error("Firefox did not return a page result.");
+  return result.result;
+}
+
+function firefoxTarget(action, url) {
+  let frameId;
+  const local = { ...action };
+  for (const key of ["ref", "sourceRef", "targetRef"]) {
+    if (local[key] === undefined) continue;
+    const match = /^(\d+):(.+)$/.exec(local[key]);
+    if (!match) throw new Error("Take a new snapshot before using an element reference.");
+    const nextFrame = Number(match[1]);
+    if (frameId !== undefined && frameId !== nextFrame)
+      throw new Error("Firefox cannot drag an element between separate frames.");
+    frameId = nextFrame;
+    local[key] = match[2];
+  }
+  return {
+    target: frameId === undefined ? {} : { frameIds: [frameId] },
+    action: local,
+    url: !frameId ? url : null,
+  };
 }
 async function perform(method, params) {
   const revision = generation;
@@ -302,12 +383,30 @@ async function perform(method, params) {
     throw new Error("A conversation owner is required.");
   if (method === "getTabs") {
     const tabs = [];
+    if (typeof chrome.tabs.query === "function") {
+      const queried = await chrome.tabs.query({});
+      for (const raw of queried) {
+        if (!Number.isInteger(raw.id) || blocked.has(raw.id)) continue;
+        const tabOwner = tabOwners.get(raw.id);
+        if (tabOwner && tabOwner !== owner) continue;
+        const tab = navigationTab(raw);
+        if (!isPageUrl(tab.url) && !tabOwner) continue;
+        tabs.push({
+          ...(isPageUrl(tab.url)
+            ? summary(tab)
+            : { id: tab.id, title: "", url: "", active: tab.active }),
+          owned: tabOwner === owner,
+          ...(tabOwner ? { owner: tabOwner } : {}),
+        });
+      }
+      return tabs;
+    }
     for (const [id, tabOwner] of tabOwners) {
       if (tabOwner !== owner) continue;
       try {
         const tab = navigationTab(await chrome.tabs.get(id));
-        const page = isPageUrl(tab.url) ? summary(tab) : { id, url: "", title: "" };
-        if (tabOwners.get(id) === owner) tabs.push({ ...page, owner });
+        const page = isPageUrl(tab.url) ? summary(tab) : { id, url: "", title: "", active: false };
+        if (tabOwners.get(id) === owner) tabs.push({ ...page, owned: true, owner });
       } catch {
         // A tab can close while its owner lists tabs.
       }
@@ -315,14 +414,17 @@ async function perform(method, params) {
     return tabs;
   }
   if (method === "createTab") {
-    const tab = await chrome.tabs.create({ url: "about:blank", active: false });
+    const tab = await chrome.tabs.create({
+      url: "about:blank",
+      active: Boolean(params.foreground),
+    });
     try {
       if (generation !== revision) throw new Error("Browser connection was revoked.");
       tabOwners.set(tab.id, owner);
       shared.add(tab.id);
       await persistSession();
       if (generation !== revision) throw new Error("Browser connection was revoked.");
-      return { ...summary(tab), owner };
+      return { ...summary(tab), owned: true, owner };
     } catch (error) {
       tabOwners.delete(tab.id);
       shared.delete(tab.id);
@@ -332,51 +434,118 @@ async function perform(method, params) {
   }
 
   const id = params.tabId;
-  if (tabOwners.get(id) !== owner) throw new Error("Tab does not belong to this chat.");
   if (method === "closeTab") {
+    if (tabOwners.get(id) !== owner) throw new Error("Tab does not belong to this chat.");
     await chrome.tabs.remove(id);
     shared.delete(id);
     tabOwners.delete(id);
     await persistSession();
     return null;
   }
+  if (method === "activateTab") {
+    const tab = await safeTab(id, owner);
+    await chrome.tabs.update(id, { active: true });
+    if (tab.windowId !== undefined && chrome.windows?.update) {
+      await chrome.windows.update(tab.windowId, { focused: true }).catch(() => {});
+    }
+    return summary(navigationTab(await chrome.tabs.get(id)));
+  }
   if (firefox) {
-    const tab = await safeTab(id);
-    if (generation !== revision || tabOwners.get(id) !== owner)
-      throw new Error("Tab access was revoked.");
+    const tab = await safeTab(id, owner);
+    if (generation !== revision) throw new Error("Tab access was revoked.");
     if (method === "navigateFirefox") {
       if (!isPageUrl(params.url)) throw new Error("Unsupported navigation URL.");
-      await chrome.tabs.update(id, { url: params.url });
-      return {};
+      return summary(navigationTab(await navigateFirefox(tab, params.url)));
+    }
+    if (method === "captureFirefox") {
+      const dataUrl = await chrome.tabs.captureTab(id, { format: "png" });
+      return { dataUrl };
+    }
+    if (method === "evaluateFirefox") {
+      if (!tab.url.startsWith("http:") && !tab.url.startsWith("https:"))
+        throw new Error("Navigate to an HTTP or HTTPS page first.");
+      const [result] = await chrome.scripting.executeScript({
+        target: { tabId: id },
+        world: "MAIN",
+        func: (expression, expectedUrl) => {
+          if (location.href !== expectedUrl) return { error: "The page navigated. Try again." };
+          try {
+            // oxlint-disable-next-line eslint/no-eval -- Executes the requested expression in the page world, without extension APIs.
+            const evaluated = (0, eval)(expression);
+            return Promise.resolve(evaluated).then(
+              (value) => ({ value: value === undefined ? null : value }),
+              (error) => ({ error: error instanceof Error ? error.message : String(error) }),
+            );
+          } catch (error) {
+            return { error: error instanceof Error ? error.message : String(error) };
+          }
+        },
+        args: [String(params.expression ?? ""), tab.url],
+      });
+      return firefoxResult(result);
     }
     if (
       method !== "operateFirefox" ||
-      !["snapshot", "click", "fill", "Input.dispatchKeyEvent"].includes(params.action?.type)
+      ![
+        "snapshot",
+        "click",
+        "hover",
+        "fill",
+        "type",
+        "select",
+        "upload",
+        "diagnostics",
+        "scroll",
+        "drag",
+        "wait_check",
+        "Input.dispatchKeyEvent",
+      ].includes(params.action?.type)
     )
       throw new Error("Unsupported Firefox operation.");
     if (!tab.url.startsWith("http:") && !tab.url.startsWith("https:"))
       throw new Error("Navigate to an HTTP or HTTPS page first.");
-    const [result] = await chrome.scripting.executeScript({
-      target: { tabId: id, frameIds: [0] },
-      func: globalThis.seleFirefoxPageOperation,
-      args: [params.action, tab.url],
-    });
-    if (!result || result.error)
-      throw new Error(result?.error || "Firefox did not allow access to this page.");
-    if (generation !== revision || tabOwners.get(id) !== owner)
-      throw new Error("Tab access was revoked.");
-    if (result.result?.error) throw new Error(result.result.error);
-    if (!result.result) throw new Error("Firefox did not return a page result.");
-    return result.result;
+    const action = params.action;
+    if (action.type === "snapshot") {
+      const frames = await firefoxOperate(id, { allFrames: true }, action, tab.url);
+      if (generation !== revision) throw new Error("Tab access was revoked.");
+      const page = firefoxResult(frames.find((frame) => frame.frameId === 0));
+      const snapshots = frames
+        .sort((a, b) => a.frameId - b.frameId)
+        .flatMap(({ frameId, result }) =>
+          typeof result?.snapshot === "string"
+            ? [result.snapshot.replace(/^\[([a-f0-9]+-\d+)\]/gm, `[${frameId}:$1]`)]
+            : [],
+        );
+      return { ...page, snapshot: snapshots.join("\n").slice(0, 32000) };
+    }
+    const target = firefoxTarget(action, tab.url);
+    const [result] = await firefoxOperate(id, target.target, target.action, target.url);
+    if (generation !== revision) throw new Error("Tab access was revoked.");
+    return firefoxResult(result);
+  }
+  if (method === "getDiagnostics") {
+    await attach(id, owner);
+    if (generation !== revision) throw new Error("Tab access was revoked.");
+    if (!diagnostics.has(id)) {
+      diagnostics.set(id, { consoleEntries: [], networkEntries: [] });
+      try {
+        await chrome.debugger.sendCommand({ tabId: id }, "Runtime.enable");
+        await chrome.debugger.sendCommand({ tabId: id }, "Network.enable");
+      } catch (error) {
+        diagnostics.delete(id);
+        throw error;
+      }
+    }
+    return diagnostics.get(id);
   }
   if (method !== "executeCdp" || !cdpMethods.has(params.method))
     throw new Error("Unsupported browser operation.");
   const command = params.params ?? {};
   if (params.method === "Page.navigate" && !isPageUrl(command.url))
     throw new Error("Unsupported navigation URL.");
-  await attach(id);
-  if (generation !== revision || tabOwners.get(id) !== owner)
-    throw new Error("Tab access was revoked.");
+  await attach(id, owner);
+  if (generation !== revision) throw new Error("Tab access was revoked.");
+  checkTabAccess(id, owner);
   return (await chrome.debugger.sendCommand({ tabId: id }, params.method, command)) ?? {};
 }
 
@@ -385,21 +554,69 @@ const cdpMethods = new Set([
   "DOM.getContentQuads",
   "DOM.resolveNode",
   "DOM.scrollIntoViewIfNeeded",
+  "DOM.setFileInputFiles",
+  "Emulation.clearDeviceMetricsOverride",
+  "Emulation.setDeviceMetricsOverride",
+  "Emulation.setEmulatedMedia",
   "Input.dispatchKeyEvent",
   "Input.dispatchMouseEvent",
+  "Input.insertText",
+  "Page.captureScreenshot",
   "Page.enable",
+  "Page.getLayoutMetrics",
+  "Page.handleJavaScriptDialog",
   "Page.navigate",
   "Runtime.callFunctionOn",
+  "Runtime.evaluate",
   "Runtime.releaseObject",
 ]);
 
 if (!firefox) {
-  chrome.debugger.onEvent.addListener((source, method) => {
-    if (method === "Page.frameNavigated" && attached.has(source.tabId))
-      send({ event: { type: "message", tabId: source.tabId, method } });
+  chrome.debugger.onEvent.addListener(({ tabId }, method, params) => {
+    if (!attached.has(tabId)) return;
+    if (method === "Page.frameNavigated") send({ event: { type: "message", tabId, method } });
+    if (method === "Page.javascriptDialogOpening") {
+      dialogs.set(tabId, {
+        type: params.type,
+        message: params.message.slice(0, 1000),
+        defaultPrompt: params.defaultPrompt?.slice(0, 1000),
+      });
+    } else if (method === "Page.javascriptDialogClosed") {
+      dialogs.delete(tabId);
+    }
+    const observed = diagnostics.get(tabId);
+    if (!observed) return;
+    const append = (list, entry) => {
+      list.push(entry);
+      if (list.length > 30) list.shift();
+    };
+    if (method === "Runtime.consoleAPICalled" && ["error", "warning"].includes(params.type)) {
+      append(observed.consoleEntries, {
+        level: params.type,
+        message: params.args
+          .map((arg) => String(arg.value ?? arg.description ?? arg.type))
+          .join(" ")
+          .slice(0, 500),
+      });
+    } else if (method === "Runtime.exceptionThrown") {
+      const { exception, text } = params.exceptionDetails;
+      append(observed.consoleEntries, {
+        level: "error",
+        message: (exception?.description ?? text).slice(0, 500),
+      });
+    } else if (method === "Network.responseReceived" && params.response.status >= 400) {
+      append(observed.networkEntries, {
+        url: params.response.url.slice(0, 1000),
+        status: params.response.status,
+      });
+    } else if (method === "Network.loadingFailed" && !params.canceled) {
+      append(observed.networkEntries, { type: params.type, error: params.errorText });
+    }
   });
   chrome.debugger.onDetach.addListener((source, reason) => {
     if (!attached.delete(source.tabId)) return;
+    dialogs.delete(source.tabId);
+    diagnostics.delete(source.tabId);
     if (reason === "canceled_by_user") {
       blocked.add(source.tabId);
       shared.delete(source.tabId);
@@ -410,10 +627,12 @@ if (!firefox) {
   });
 }
 chrome.tabs.onRemoved.addListener((id) => {
-  if (shared.delete(id)) send({ event: { type: "detach", tabId: id } });
+  if (shared.delete(id) || attached.has(id)) send({ event: { type: "detach", tabId: id } });
   tabOwners.delete(id);
   blocked.delete(id);
   attached.delete(id);
+  dialogs.delete(id);
+  diagnostics.delete(id);
   void ready.then(() => persistSession()).catch(() => {});
 });
 chrome.runtime.onMessage.addListener((message, sender, respond) => {

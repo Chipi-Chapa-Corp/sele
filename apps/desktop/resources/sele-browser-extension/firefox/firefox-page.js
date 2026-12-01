@@ -1,7 +1,13 @@
 // This function is serialized by Firefox and runs in the extension's isolated world.
 globalThis.seleFirefoxPageOperation = function operate(action, expectedUrl) {
   const failure = (error) => ({ error });
-  if (location.href !== expectedUrl) return failure("The page navigated. Take a new snapshot.");
+  if (
+    !["snapshot", "wait_check"].includes(action.type) &&
+    expectedUrl &&
+    location.href !== expectedUrl
+  ) {
+    return failure("The page navigated. Take a new snapshot.");
+  }
   const snapshotKey = "__seleFirefoxSnapshot";
   const text = (value) => value?.replace(/\s+/g, " ").trim().slice(0, 250) ?? "";
   const hidden = (element) =>
@@ -9,20 +15,64 @@ globalThis.seleFirefoxPageOperation = function operate(action, expectedUrl) {
     getComputedStyle(element).display !== "contents";
   const excluded = "script,style,template,noscript,[hidden],[inert],[aria-hidden='true']";
 
-  const localTarget = (element) => {
-    const anchor = element.closest("a[href]");
-    const form = element.form;
-    const base = document.querySelector("base[target]");
-    const target = (
-      (anchor ? anchor.getAttribute("target") : element.getAttribute("formtarget")) ??
-      form?.getAttribute("target") ??
-      base?.getAttribute("target") ??
-      "_self"
-    ).toLowerCase();
-    return (
-      ["", "_self", "_parent", "_top"].includes(target) && (!anchor || /^https?:/.test(anchor.href))
-    );
+  const snapshot = globalThis[snapshotKey];
+  const resolveRefElement = (ref) => {
+    const element = snapshot?.url === location.href ? snapshot.refs.get(ref) : undefined;
+    if (
+      !element?.isConnected ||
+      element.matches(":disabled") ||
+      element.closest(excluded) ||
+      hidden(element)
+    ) {
+      return null;
+    }
+    return element;
   };
+  const centerPoint = (element) => {
+    element.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const rect = element.getBoundingClientRect();
+    return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+  };
+  const resolveTarget = (ref, x, y) => {
+    if (typeof ref === "string") {
+      const element = resolveRefElement(ref);
+      if (!element) return { error: "Element is unavailable. Take a new snapshot." };
+      const [cx, cy] = centerPoint(element);
+      return { element, x: cx, y: cy };
+    }
+    if (typeof x === "number" && typeof y === "number") {
+      const element = document.elementFromPoint(x, y);
+      if (!(element instanceof Element))
+        return { error: "No element at the requested coordinates." };
+      return { element, x, y };
+    }
+    return { error: "Provide either ref or x and y coordinates." };
+  };
+  const dispatchPointerAndMouse = (target, types, init) => {
+    for (const type of types) {
+      const ctor =
+        type.startsWith("pointer") && typeof PointerEvent === "function"
+          ? PointerEvent
+          : MouseEvent;
+      target.dispatchEvent(
+        new ctor(type, { bubbles: true, cancelable: true, composed: true, view: window, ...init }),
+      );
+    }
+  };
+
+  if (action.type === "wait_check") {
+    if (action.urlIncludes && !String(location.href).includes(action.urlIncludes)) {
+      return { matched: false, url: location.href };
+    }
+    if (action.selector && !document.querySelector(action.selector)) {
+      return { matched: false, url: location.href };
+    }
+    if (action.text) {
+      const bodyText = document.body?.innerText ?? document.documentElement?.textContent ?? "";
+      if (!bodyText.includes(action.text)) return { matched: false, url: location.href };
+    }
+    return { matched: true, url: location.href };
+  }
 
   if (action.type === "snapshot") {
     const refs = new Map();
@@ -95,28 +145,222 @@ globalThis.seleFirefoxPageOperation = function operate(action, expectedUrl) {
       length += line.length + 1;
     }
     if (node) lines.push("[truncated]");
-    return { snapshot: lines.join("\n") };
+    return {
+      snapshot: lines.join("\n"),
+      url: location.href,
+      title: document.title ?? "",
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+    };
   }
 
-  const snapshot = globalThis[snapshotKey];
-  if (action.type === "click" || action.type === "fill") {
-    const element = snapshot?.url === location.href ? snapshot.refs.get(action.ref) : undefined;
-    if (
-      !element?.isConnected ||
-      element.matches(":disabled") ||
-      element.closest(excluded) ||
-      hidden(element)
-    )
-      return failure("Element is unavailable. Take a new snapshot.");
-    if (action.type === "click") {
-      if (!(element instanceof HTMLElement)) return failure("This element cannot be clicked.");
-      if (!localTarget(element))
-        return failure("This action would navigate outside the owned tab.");
-      element.scrollIntoView({ block: "nearest", inline: "nearest" });
-      if (element.tabIndex >= 0) element.focus({ preventScroll: true });
-      element.click();
+  if (action.type === "diagnostics") {
+    return {
+      value: {
+        networkEntries: performance
+          .getEntriesByType("resource")
+          .slice(-30)
+          .map((entry) => ({
+            url: entry.name.slice(0, 1000),
+            type: entry.initiatorType,
+            durationMs: Math.round(entry.duration),
+            ...(entry.responseStatus ? { status: entry.responseStatus } : {}),
+          })),
+      },
+    };
+  }
+  if (action.type === "click") {
+    const resolved = resolveTarget(action.ref, action.x, action.y);
+    if (resolved.error) return failure(resolved.error);
+    const { element, x, y } = resolved;
+    const buttonMap = { left: 0, middle: 1, right: 2 };
+    const button = buttonMap[action.button ?? "left"] ?? 0;
+    const clicks = Math.min(3, Math.max(1, Number(action.clickCount ?? 1)));
+    const init = { clientX: x, clientY: y, button, buttons: { 0: 1, 1: 4, 2: 2 }[button] };
+    dispatchPointerAndMouse(element, ["pointerover", "mouseover", "pointermove", "mousemove"], {
+      clientX: x,
+      clientY: y,
+    });
+    if (element instanceof HTMLElement && element.tabIndex >= 0) {
+      element.focus({ preventScroll: true });
+    }
+    for (let detail = 1; detail <= clicks; detail++) {
+      dispatchPointerAndMouse(element, ["pointerdown", "mousedown"], { ...init, detail });
+      dispatchPointerAndMouse(element, ["pointerup", "mouseup"], { ...init, buttons: 0, detail });
+      if (button === 0 && element instanceof HTMLElement) {
+        element.click();
+      } else {
+        element.dispatchEvent(
+          new MouseEvent(button === 2 ? "contextmenu" : "auxclick", {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+            clientX: x,
+            clientY: y,
+            button,
+          }),
+        );
+      }
+    }
+    if (button === 0 && clicks >= 2) {
+      element.dispatchEvent(
+        new MouseEvent("dblclick", {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          clientX: x,
+          clientY: y,
+          button: 0,
+          detail: 2,
+        }),
+      );
+    }
+    return {};
+  }
+
+  if (action.type === "hover") {
+    const resolved = resolveTarget(action.ref, action.x, action.y);
+    if (resolved.error) return failure(resolved.error);
+    const { element, x, y } = resolved;
+    dispatchPointerAndMouse(
+      element,
+      ["pointerover", "mouseover", "pointerenter", "mouseenter", "pointermove", "mousemove"],
+      { clientX: x, clientY: y },
+    );
+    return {};
+  }
+
+  if (action.type === "scroll") {
+    const dx = Number(action.deltaX ?? 0);
+    const dy = Number(action.deltaY ?? 0);
+    if (action.ref !== undefined || (action.x !== undefined && action.y !== undefined)) {
+      const resolved = resolveTarget(action.ref, action.x, action.y);
+      if (resolved.error) return failure(resolved.error);
+      resolved.element.scrollBy({ left: dx, top: dy });
       return {};
     }
+    window.scrollBy({ left: dx, top: dy });
+    return {};
+  }
+
+  if (action.type === "drag") {
+    const source = resolveTarget(action.sourceRef, action.fromX, action.fromY);
+    if (source.error) return failure(source.error);
+    const target = resolveTarget(action.targetRef, action.toX, action.toY);
+    if (target.error) return failure(target.error);
+    dispatchPointerAndMouse(source.element, ["pointerdown", "mousedown"], {
+      clientX: source.x,
+      clientY: source.y,
+      button: 0,
+      buttons: 1,
+    });
+    const dataTransfer = typeof DataTransfer === "function" ? new DataTransfer() : undefined;
+    if (typeof DragEvent === "function") {
+      source.element.dispatchEvent(
+        new DragEvent("dragstart", { bubbles: true, cancelable: true, dataTransfer }),
+      );
+    }
+    dispatchPointerAndMouse(target.element, ["pointermove", "mousemove"], {
+      clientX: target.x,
+      clientY: target.y,
+      button: 0,
+      buttons: 1,
+    });
+    if (typeof DragEvent === "function") {
+      target.element.dispatchEvent(
+        new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer }),
+      );
+      target.element.dispatchEvent(
+        new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer }),
+      );
+      source.element.dispatchEvent(
+        new DragEvent("dragend", { bubbles: true, cancelable: true, dataTransfer }),
+      );
+    }
+    dispatchPointerAndMouse(target.element, ["pointerup", "mouseup"], {
+      clientX: target.x,
+      clientY: target.y,
+      button: 0,
+      buttons: 0,
+    });
+    return {};
+  }
+
+  if (action.type === "select") {
+    const element = resolveRefElement(action.ref);
+    if (!element) return failure("Element is unavailable. Take a new snapshot.");
+    if (!(element instanceof HTMLSelectElement)) return failure("Element is not a <select>.");
+    const wanted = new Set((action.values ?? []).map(String));
+    let matched = 0;
+    for (const option of Array.from(element.options)) {
+      const hit = wanted.has(option.value) || wanted.has(option.text);
+      if (hit && (option.disabled || option.closest("optgroup:disabled"))) {
+        return failure("Select option not available.");
+      }
+      if (hit) matched++;
+      if (element.multiple) option.selected = hit;
+      else if (hit) {
+        element.value = option.value;
+        break;
+      }
+    }
+    if (matched === 0) return failure("No matching select option found.");
+    element.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+    return {};
+  }
+
+  if (action.type === "upload") {
+    const element = resolveRefElement(action.ref);
+    if (!(element instanceof HTMLInputElement) || element.type !== "file") {
+      return failure("Use a reference to an enabled file input.");
+    }
+    if (!element.multiple && action.files.length > 1) {
+      return failure("This input accepts one file.");
+    }
+    const transfer = new DataTransfer();
+    for (const { name, data } of action.files) {
+      transfer.items.add(
+        new File([Uint8Array.from(atob(data), (char) => char.charCodeAt(0))], name),
+      );
+    }
+    element.files = transfer.files;
+    element.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    element.dispatchEvent(new Event("change", { bubbles: true }));
+    return {};
+  }
+
+  if (action.type === "type") {
+    const target = action.ref ? resolveRefElement(action.ref) : document.activeElement;
+    if (!target) return failure("Element is unavailable. Take a new snapshot.");
+    if (target instanceof HTMLElement) {
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      target.focus({ preventScroll: true });
+    }
+    if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
+      if (target.readOnly || target.disabled) return failure("Element is read-only or disabled.");
+      if (action.clear) target.select();
+      return document.execCommand("insertText", false, String(action.text))
+        ? {}
+        : failure("Firefox could not type into this field.");
+    }
+    if (target instanceof HTMLElement && target.isContentEditable) {
+      if (action.clear) {
+        const selection = window.getSelection();
+        const range = document.createRange();
+        range.selectNodeContents(target);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+      return document.execCommand("insertText", false, String(action.text))
+        ? {}
+        : failure("Firefox could not type into this field.");
+    }
+    return failure("Focused element does not accept text input.");
+  }
+
+  if (action.type === "fill") {
+    const element = resolveRefElement(action.ref);
+    if (!element) return failure("Element is unavailable. Take a new snapshot.");
     if (element.readOnly || element.getAttribute("aria-readonly") === "true")
       return failure("Element is read-only.");
     const value = action.value;
@@ -178,10 +422,8 @@ globalThis.seleFirefoxPageOperation = function operate(action, expectedUrl) {
     action.key === "Enter" &&
     target.matches("button,[role='button'],a[href],input[type='submit']")
   ) {
-    if (!localTarget(target)) return failure("This action would navigate outside the owned tab.");
     target.click();
   } else if (action.key === "Enter" && target instanceof HTMLInputElement && target.form) {
-    if (!localTarget(target)) return failure("This form would navigate outside the owned tab.");
     target.form.requestSubmit();
   } else if (
     action.text &&

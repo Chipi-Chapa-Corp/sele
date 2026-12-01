@@ -8701,7 +8701,7 @@
   "ea5fed973bfc1aca": "Restablecer el acceso predeterminado al navegador al valor predeterminado",
   "19e1f74805f4a1fb": "Acceso de agentes al navegador",
   "232848ad9970bc83": "Paired browser access",
-  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
+  "72f432494b0bd5b4": "Permite a los agentes usar las pestañas abiertas de los perfiles conectados de Chrome, Opera y Firefox y controlar el escritorio de Linux cuando lo compartas. Se aplica al iniciar la siguiente sesión del agente.",
   "b395b88284e3bca2": "Muestra la vista previa flotante cuando un agente abre un navegador o dispositivo, salvo que el agente indique lo contrario.",
   "6aadfd59cf60b4b5": "Restablecer mostrar automáticamente la vista previa flotante al valor predeterminado",
   "e4a7ec61190bc1f9": "Mostrar automáticamente la vista previa flotante",
@@ -9112,7 +9112,9 @@
   "a6f0345697704afa": "Cargando avisos de código abierto…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+  "85e203cb5fd0b3a8": "No se pudo cambiar la compartición de escritorio.",
+  "640cdabf8284ce89": "Compartición de escritorio",
+  "071f27f9c1a18e6e": "Permite a los agentes inspeccionar y automatizar pestañas en tu perfil habitual de Chrome, Opera o Firefox, o controlar tu escritorio Linux compartido.",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
@@ -9151,6 +9153,12 @@
       "v": "v"
     }
   ],
+  "5b71d54ae8ccdd15": "Compartición de escritorio",
+  "8bf43ab2210d413d": "Conectado (portal de Wayland)",
+  "d048dc8b0ceed7b5": "Conectado (X11)",
+  "3f1c14f1f1667e74": "Esperando permiso del escritorio…",
+  "c88307815ad82b35": "Comparte tu escritorio Linux con los agentes a través del portal RemoteDesktop de Wayland (o X11) para el uso nativo del equipo.",
+  "2d344dcd4301142f": "Compartir escritorio",
   "9268a10862868fe5": "Repetir la vista previa de la animación del panel",
   "1c16849175c9fdd3": "Enviar {signal}",
   "3e2c2cacab23110c": [

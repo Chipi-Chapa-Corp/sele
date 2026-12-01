@@ -8702,7 +8702,7 @@
   "ea5fed973bfc1aca": "Réinitialiser l’accès par défaut au navigateur à la valeur par défaut",
   "19e1f74805f4a1fb": "Accès des agents au navigateur",
   "232848ad9970bc83": "Paired browser access",
-  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
+  "72f432494b0bd5b4": "Autorise les agents à utiliser les onglets ouverts des profils Chrome, Opera et Firefox connectés et à contrôler le bureau Linux lorsque vous le partagez. S’applique au démarrage de la prochaine session de l’agent.",
   "b395b88284e3bca2": "Affiche l’aperçu flottant quand un agent ouvre un navigateur ou un appareil, sauf si l’agent indique le contraire.",
   "6aadfd59cf60b4b5": "Réinitialiser l’affichage automatique de l’aperçu flottant à la valeur par défaut",
   "e4a7ec61190bc1f9": "Afficher automatiquement l’aperçu flottant",
@@ -9114,7 +9114,9 @@
   "a6f0345697704afa": "Chargement des mentions open source…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+  "85e203cb5fd0b3a8": "Impossible de modifier le partage du bureau.",
+  "640cdabf8284ce89": "Partage du bureau",
+  "071f27f9c1a18e6e": "Autorise les agents à inspecter et automatiser des onglets dans votre profil Chrome, Opera ou Firefox habituel, ou à contrôler votre bureau Linux partagé.",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
@@ -9153,6 +9155,12 @@
       "v": "v"
     }
   ],
+  "5b71d54ae8ccdd15": "Partage du bureau",
+  "8bf43ab2210d413d": "Connecté (portail Wayland)",
+  "d048dc8b0ceed7b5": "Connecté (X11)",
+  "3f1c14f1f1667e74": "En attente de l’autorisation du bureau…",
+  "c88307815ad82b35": "Partagez votre bureau Linux avec les agents via le portail Wayland RemoteDesktop (ou X11) pour le contrôle natif de l’ordinateur.",
+  "2d344dcd4301142f": "Partager le bureau",
   "9268a10862868fe5": "Rejouer l’aperçu de l’animation du panneau",
   "1c16849175c9fdd3": "Envoyer {signal}",
   "3e2c2cacab23110c": [

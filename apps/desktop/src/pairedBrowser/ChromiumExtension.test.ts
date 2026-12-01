@@ -69,4 +69,53 @@ describe("paired Chromium extension input", () => {
     expect(detach).toHaveBeenCalledWith({ tabId: tab.id });
     expect(tab.url).toBe("about:blank");
   });
+
+  it("lists existing user web tabs alongside chat-owned tabs while hiding foreign chats", async () => {
+    const userTab = { id: 10, title: "Docs", url: "https://example.com/docs", active: true };
+    const ownTab = { id: 11, title: "Chat A", url: "https://example.com/a", active: false };
+    const otherTab = { id: 12, title: "Chat B", url: "https://example.com/b", active: false };
+    const internalTab = { id: 13, title: "Settings", url: "chrome://settings", active: false };
+    const createdQueue = [ownTab, otherTab];
+    const allTabs = [userTab, internalTab];
+    const event = { addListener: () => {} };
+    const storage = { get: async () => ({}), set: async () => {}, setAccessLevel: async () => {} };
+    const invoke = NodeVM.runInNewContext(`${await NodeFSP.readFile(background, "utf8")}\nhandle`, {
+      URL,
+      crypto: globalThis.crypto,
+      chrome: {
+        alarms: { onAlarm: event },
+        runtime: { onStartup: event, onInstalled: event, onMessage: event },
+        storage: { local: storage, session: storage },
+        tabs: {
+          create: async () => {
+            const next = createdQueue.shift()!;
+            allTabs.push(next);
+            return next;
+          },
+          get: async (id: number) => allTabs.find((entry) => entry.id === id)!,
+          query: async () => [...allTabs],
+          onRemoved: event,
+        },
+        debugger: {
+          attach: async () => {},
+          detach: async () => {},
+          onEvent: event,
+          onDetach: event,
+          sendCommand: async () => ({}),
+        },
+      },
+    }) as (method: string, params: Record<string, unknown>) => Promise<unknown>;
+
+    await invoke("createTab", { owner: "chat-a" });
+    await invoke("createTab", { owner: "chat-b" });
+
+    const tabsForA = (await invoke("getTabs", { owner: "chat-a" })) as Array<{
+      id: number;
+      owned: boolean;
+    }>;
+    expect(tabsForA.map((entry) => ({ id: entry.id, owned: entry.owned }))).toEqual([
+      { id: 10, owned: false },
+      { id: 11, owned: true },
+    ]);
+  });
 });

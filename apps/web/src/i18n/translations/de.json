@@ -8703,7 +8703,7 @@
   "ea5fed973bfc1aca": "Standard-Browserzugriff auf Standard zurücksetzen",
   "19e1f74805f4a1fb": "Browserzugriff für Agenten",
   "232848ad9970bc83": "Paired browser access",
-  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
+  "72f432494b0bd5b4": "Erlaube Agenten, geöffnete Tabs in verbundenen Chrome-, Opera- und Firefox-Profilen zu nutzen und den Linux-Desktop zu steuern, wenn du ihn freigibst. Gilt ab der nächsten Agentensitzung.",
   "b395b88284e3bca2": "Die schwebende Vorschau anzeigen, wenn ein Agent einen Browser oder ein Gerät öffnet, sofern der Agent nichts anderes angibt.",
   "6aadfd59cf60b4b5": "Schwebende Vorschau automatisch anzeigen auf Standard zurücksetzen",
   "e4a7ec61190bc1f9": "Schwebende Vorschau automatisch anzeigen",
@@ -9114,7 +9114,9 @@
   "a6f0345697704afa": "Open-Source-Hinweise werden geladen…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+  "85e203cb5fd0b3a8": "Desktopfreigabe konnte nicht geändert werden.",
+  "640cdabf8284ce89": "Desktopfreigabe",
+  "071f27f9c1a18e6e": "Ermöglicht Agenten, Tabs in deinem regulären Chrome-, Opera- oder Firefox-Profil anzusehen und zu automatisieren oder deinen freigegebenen Linux-Desktop zu steuern.",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
@@ -9153,6 +9155,12 @@
       "v": "v"
     }
   ],
+  "5b71d54ae8ccdd15": "Desktopfreigabe",
+  "8bf43ab2210d413d": "Verbunden (Wayland-Portal)",
+  "d048dc8b0ceed7b5": "Verbunden (X11)",
+  "3f1c14f1f1667e74": "Warte auf Desktop-Berechtigung…",
+  "c88307815ad82b35": "Gib deinen Linux-Desktop über das Wayland-RemoteDesktop-Portal (oder X11) für native Computer-Use-Steuerung an Agenten frei.",
+  "2d344dcd4301142f": "Desktop freigeben",
   "9268a10862868fe5": "Vorschau der Panel-Animation erneut abspielen",
   "1c16849175c9fdd3": "{signal} senden",
   "3e2c2cacab23110c": [

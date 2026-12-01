@@ -8709,7 +8709,7 @@
   "ea5fed973bfc1aca": "Återställ standardåtkomst för webbläsaren till standard",
   "19e1f74805f4a1fb": "Agenters webbläsaråtkomst",
   "232848ad9970bc83": "Paired browser access",
-  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
+  "72f432494b0bd5b4": "Låt agenter använda öppna flikar i anslutna Chrome-, Opera- och Firefox-profiler och styra Linux-skrivbordet när du delar det. Gäller från nästa agentsession.",
   "b395b88284e3bca2": "Visa den flytande förhandsvisningen när en agent öppnar en webbläsare eller enhet, om inte agenten säger något annat.",
   "6aadfd59cf60b4b5": "Återställ automatisk visning av flytande förhandsvisning till standard",
   "e4a7ec61190bc1f9": "Visa flytande förhandsvisning automatiskt",
@@ -9120,7 +9120,9 @@
   "a6f0345697704afa": "Läser in meddelanden om öppen källkod…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+  "85e203cb5fd0b3a8": "Det gick inte att ändra skrivbordsdelningen.",
+  "640cdabf8284ce89": "Skrivbordsdelning",
+  "071f27f9c1a18e6e": "Låt agenter inspektera och automatisera flikar i din vanliga Chrome-, Opera- eller Firefox-profil, eller styra ditt delade Linux-skrivbord.",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
@@ -9159,6 +9161,12 @@
       "v": "v"
     }
   ],
+  "5b71d54ae8ccdd15": "Skrivbordsdelning",
+  "8bf43ab2210d413d": "Ansluten (Wayland-portal)",
+  "d048dc8b0ceed7b5": "Ansluten (X11)",
+  "3f1c14f1f1667e74": "Väntar på skrivbordsbehörighet…",
+  "c88307815ad82b35": "Dela ditt Linux-skrivbord med agenter via Wayland RemoteDesktop-portalen (eller X11) för inbyggd datorstyrning.",
+  "2d344dcd4301142f": "Dela skrivbord",
   "9268a10862868fe5": "Spela upp förhandsvisningen av panelanimeringen igen",
   "1c16849175c9fdd3": "Skicka {signal}",
   "3e2c2cacab23110c": [

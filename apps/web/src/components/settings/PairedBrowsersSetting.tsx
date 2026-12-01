@@ -1,4 +1,6 @@
 import type {
+  ComputerUseSettingsRequest,
+  ComputerUseSettingsState,
   PairedBrowser,
   PairedBrowserSettingsRequest,
   PairedBrowserSettingsState,
@@ -11,6 +13,7 @@ import { SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
 type ConnectionAction = PairedBrowserSettingsRequest["action"];
+type ComputerAction = ComputerUseSettingsRequest["action"];
 
 function BrowserConnection({ browser }: { browser: PairedBrowser }) {
   const gt = useGT();
@@ -163,6 +166,123 @@ function BrowserConnection({ browser }: { browser: PairedBrowser }) {
   );
 }
 
+function DesktopSharingConnection() {
+  const gt = useGT();
+  const [state, setState] = useState<ComputerUseSettingsState>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const revision = useRef(0);
+  const bridge = window.desktopBridge?.computerUseSettings;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Portal session termination arrives asynchronously from the host desktop.
+  useEffect(() => {
+    if (!bridge) return;
+    let mounted = true;
+    let reading = false;
+    const refresh = async () => {
+      if (reading || revision.current % 2 !== 0) return;
+      reading = true;
+      const startedAt = revision.current;
+      const next = await bridge({ action: "status" }).catch((): ComputerUseSettingsState => ({
+        status: "error",
+      }));
+      reading = false;
+      if (mounted && startedAt === revision.current) {
+        setState((previous) =>
+          previous?.status === next.status &&
+          previous.backend === next.backend &&
+          previous.message === next.message
+            ? previous
+            : next,
+        );
+      }
+    };
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 2000);
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+    };
+  }, [bridge]);
+
+  if (!bridge) return null;
+
+  const run = async (action: ComputerAction) => {
+    if (revision.current % 2 !== 0) return;
+    revision.current += 1;
+    setBusy(true);
+    setError("");
+    const failed = gt("Could not change desktop sharing.");
+    const next = await bridge({ action }).catch((): ComputerUseSettingsState => ({
+      status: "error",
+      message: failed,
+    }));
+    revision.current += 1;
+    setBusy(false);
+    if (next.status === "error") {
+      setError(next.message ?? failed);
+      setState(next);
+      return;
+    }
+    setState(next);
+  };
+
+  const status = state?.status;
+  return (
+    <div role="group" aria-label={gt("Desktop sharing")} className="space-y-2 px-3 py-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-medium">
+          <T>Desktop sharing</T>
+        </span>
+        <span role="status" className="text-xs text-muted-foreground">
+          {status === "connected" ? (
+            state?.backend === "portal" ? (
+              <T>Connected (Wayland portal)</T>
+            ) : (
+              <T>Connected (X11)</T>
+            )
+          ) : status === "connecting" ? (
+            <T>Waiting for desktop permission…</T>
+          ) : status === "disconnected" ? (
+            <T>Disconnected</T>
+          ) : status === "error" ? (
+            <T>Connection needs attention</T>
+          ) : (
+            <T>Checking connection…</T>
+          )}
+        </span>
+      </div>
+      <p className="text-xs text-muted-foreground">
+        <T>
+          Share your Linux desktop with agents through the Wayland RemoteDesktop portal (or X11) for
+          native computer use.
+        </T>
+      </p>
+      {error || state?.message ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error || state?.message}
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {status === "connected" || status === "connecting" ? (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run("disconnect")}>
+            <T>Disconnect</T>
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={busy || state === undefined}
+            onClick={() => void run("connect")}
+          >
+            <T>Share desktop</T>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function PairedBrowsersSetting() {
   const searchableSetting = useSearchableSetting();
   const gt = useGT();
@@ -171,13 +291,14 @@ export function PairedBrowsersSetting() {
     <SettingsRow
       {...searchableSetting("paired-browsers")}
       description={gt(
-        "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+        "Let agents inspect and automate tabs in your regular Chrome, Opera, or Firefox profile, or control your shared Linux desktop.",
       )}
     >
       <div className="divide-y overflow-hidden rounded-lg border">
         <BrowserConnection browser="chrome" />
         <BrowserConnection browser="opera" />
         <BrowserConnection browser="firefox" />
+        <DesktopSharingConnection />
       </div>
     </SettingsRow>
   );

@@ -8711,7 +8711,7 @@
   "ea5fed973bfc1aca": "Reset default browser access to default",
   "19e1f74805f4a1fb": "Agent browser access",
   "232848ad9970bc83": "Paired browser access",
-  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
+  "72f432494b0bd5b4": "Allow agents to use open tabs in connected Chrome, Opera, and Firefox profiles and control a Linux desktop when you share it. Applies when the agent session next starts.",
   "b395b88284e3bca2": "Show the floating preview when an agent opens a browser or device unless the agent says otherwise.",
   "6aadfd59cf60b4b5": "Reset auto-show floating preview to default",
   "e4a7ec61190bc1f9": "Auto-show floating preview",
@@ -9122,7 +9122,9 @@
   "a6f0345697704afa": "Loading open-source notices…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+  "85e203cb5fd0b3a8": "Could not change desktop sharing.",
+  "640cdabf8284ce89": "Desktop sharing",
+  "071f27f9c1a18e6e": "Let agents inspect and automate tabs in your regular Chrome, Opera, or Firefox profile, or control your shared Linux desktop.",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
@@ -9161,6 +9163,12 @@
       "v": "v"
     }
   ],
+  "5b71d54ae8ccdd15": "Desktop sharing",
+  "8bf43ab2210d413d": "Connected (Wayland portal)",
+  "d048dc8b0ceed7b5": "Connected (X11)",
+  "3f1c14f1f1667e74": "Waiting for desktop permission…",
+  "c88307815ad82b35": "Share your Linux desktop with agents through the Wayland RemoteDesktop portal (or X11) for native computer use.",
+  "2d344dcd4301142f": "Share desktop",
   "9268a10862868fe5": "Replay panel animation preview",
   "1c16849175c9fdd3": "Send {signal}",
   "3e2c2cacab23110c": [

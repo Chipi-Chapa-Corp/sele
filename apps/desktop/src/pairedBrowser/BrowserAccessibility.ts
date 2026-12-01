@@ -11,6 +11,9 @@ type AxNode = {
   backendDOMNodeId?: number;
   childIds?: string[];
 };
+
+const MAX_EVALUATE_JSON_BYTES = 64 * 1024;
+
 /** References belong to a document, not a CSS selector that could silently target a new element. */
 export class BrowserAccessibility {
   private readonly refs = new Map<string, number>();
@@ -131,6 +134,7 @@ export class BrowserAccessibility {
       ref,
       `function(value) {
       if (!this.isConnected) throw new Error('Element is no longer on this page');
+      if (!(this instanceof HTMLElement)) throw new Error('Element is not a supported form input');
       if (this.disabled || this.readOnly) throw new Error('Element is disabled or read-only');
       this.focus();
       if (this instanceof HTMLInputElement && ['checkbox', 'radio'].includes(this.type)) {
@@ -156,4 +160,104 @@ export class BrowserAccessibility {
       [value],
     );
   }
+
+  async select(ref: string, values: ReadonlyArray<string>): Promise<void> {
+    await this.withElement(
+      ref,
+      `function(values) {
+      if (!this.isConnected) throw new Error('Element is no longer on this page');
+      if (!(this instanceof HTMLSelectElement)) throw new Error('Element is not a <select>');
+      if (this.disabled) throw new Error('Element is disabled');
+      const wanted = new Set(values.map(String));
+      let matched = 0;
+      for (const option of Array.from(this.options)) {
+        const hit = wanted.has(option.value) || wanted.has(option.text);
+        if (hit && option.disabled) throw new Error('Select option is disabled');
+        if (hit) matched++;
+        if (this.multiple) option.selected = hit;
+        else if (hit) {
+          this.value = option.value;
+          break;
+        }
+      }
+      if (matched === 0) throw new Error('No matching select option found');
+      this.dispatchEvent(new Event('input', { bubbles: true }));
+      this.dispatchEvent(new Event('change', { bubbles: true }));
+    }`,
+      [[...values]],
+    );
+  }
+
+  async focusForType(ref: string, clear: boolean): Promise<void> {
+    await this.withElement(
+      ref,
+      `function(clear) {
+      if (!this.isConnected) throw new Error('Element is no longer on this page');
+      if (!(this instanceof HTMLElement)) throw new Error('Element does not accept text input');
+      if (this.disabled || this.readOnly) throw new Error('Element is disabled or read-only');
+      this.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      this.focus();
+      if (!clear) return;
+      if (this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement) {
+        const prototype = this instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(prototype, 'value').set.call(this, '');
+        this.dispatchEvent(new Event('input', { bubbles: true }));
+      } else if (this.isContentEditable) {
+        const range = document.createRange();
+        range.selectNodeContents(this);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        document.execCommand('delete', false);
+      }
+    }`,
+      [clear],
+    );
+  }
+}
+
+export async function evaluateInBrowser(
+  cdp: BrowserCdpCommand,
+  expression: string,
+): Promise<unknown> {
+  const result = await cdp<{
+    result?: { value?: unknown; description?: string; type?: string };
+    exceptionDetails?: { text: string; exception?: { description?: string } };
+  }>("Runtime.evaluate", {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+    userGesture: true,
+  });
+  if (result.exceptionDetails) {
+    throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+  }
+  const value = result.result?.value ?? null;
+  const serialized = JSON.stringify(value);
+  if (serialized && Buffer.byteLength(serialized, "utf8") > MAX_EVALUATE_JSON_BYTES) {
+    throw new Error("Evaluated result exceeds the 64 KB limit.");
+  }
+  return value;
+}
+
+export async function checkWaitConditionInBrowser(
+  cdp: BrowserCdpCommand,
+  condition: {
+    readonly text?: string | undefined;
+    readonly selector?: string | undefined;
+    readonly urlIncludes?: string | undefined;
+  },
+): Promise<boolean> {
+  const expr = `(() => {
+    const cond = ${JSON.stringify(condition)};
+    if (cond.urlIncludes && !String(location.href).includes(cond.urlIncludes)) return false;
+    if (cond.selector && !document.querySelector(cond.selector)) return false;
+    if (cond.text) {
+      const bodyText = document.body?.innerText ?? document.documentElement?.textContent ?? "";
+      if (!bodyText.includes(cond.text)) return false;
+    }
+    return true;
+  })()`;
+  const matched = await evaluateInBrowser(cdp, expr);
+  return matched === true;
 }

@@ -27,6 +27,12 @@ const keys: Record<string, [string, string, number]> = {
   end: ["End", "End", 35],
   pageup: ["PageUp", "PageUp", 33],
   pagedown: ["PageDown", "PageDown", 34],
+  ...Object.fromEntries(
+    Array.from({ length: 12 }, (_, index) => {
+      const n = index + 1;
+      return [`f${n}`, [`F${n}`, `F${n}`, 111 + n] as [string, string, number]];
+    }),
+  ),
 };
 const modifiers: Record<string, number> = {
   alt: 1,
@@ -87,4 +93,62 @@ export async function clickBrowserPoint(
     await cdp("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button, clickCount });
     await cdp("Input.dispatchMouseEvent", { type: "mouseReleased", x, y, button, clickCount });
   }
+}
+
+export async function hoverBrowserPoint(
+  cdp: BrowserCdpCommand,
+  [x, y]: BrowserPoint,
+): Promise<void> {
+  await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+}
+
+export async function scrollBrowserPoint(
+  cdp: BrowserCdpCommand,
+  [x, y]: BrowserPoint,
+  deltaX: number,
+  deltaY: number,
+): Promise<void> {
+  await cdp("Input.dispatchMouseEvent", {
+    type: "mouseWheel",
+    x,
+    y,
+    deltaX,
+    deltaY,
+  });
+}
+
+export async function dragBrowserPoints(
+  cdp: BrowserCdpCommand,
+  [fromX, fromY]: BrowserPoint,
+  [toX, toY]: BrowserPoint,
+): Promise<void> {
+  await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: fromX, y: fromY });
+  await cdp("Input.dispatchMouseEvent", {
+    type: "mousePressed",
+    x: fromX,
+    y: fromY,
+    button: "left",
+    clickCount: 1,
+  });
+  const steps = 6;
+  for (let step = 1; step <= steps; step++) {
+    const t = step / steps;
+    await cdp("Input.dispatchMouseEvent", {
+      type: "mouseMoved",
+      x: fromX + (toX - fromX) * t,
+      y: fromY + (toY - fromY) * t,
+      buttons: 1,
+    });
+  }
+  await cdp("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    x: toX,
+    y: toY,
+    button: "left",
+    clickCount: 1,
+  });
+}
+
+export async function typeBrowserText(cdp: BrowserCdpCommand, text: string): Promise<void> {
+  await cdp("Input.insertText", { text });
 }

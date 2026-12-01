@@ -8717,7 +8717,7 @@
   "ea5fed973bfc1aca": "重置默认浏览器访问权限为默认值",
   "19e1f74805f4a1fb": "智能体浏览器访问",
   "232848ad9970bc83": "Paired browser access",
-  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
+  "72f432494b0bd5b4": "允许代理使用已连接的 Chrome、Opera 和 Firefox 配置文件中打开的标签页，并在你共享 Linux 桌面时控制它。此设置将在下一次代理会话开始时生效。",
   "b395b88284e3bca2": "智能体打开浏览器或设备时显示浮动预览，除非智能体另有要求。",
   "6aadfd59cf60b4b5": "重置自动显示浮动预览为默认值",
   "e4a7ec61190bc1f9": "自动显示浮动预览",
@@ -9128,7 +9128,9 @@
   "a6f0345697704afa": "正在加载开源声明…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+  "85e203cb5fd0b3a8": "无法更改桌面共享状态。",
+  "640cdabf8284ce89": "桌面共享",
+  "071f27f9c1a18e6e": "允许智能体查看并自动化你日常 Chrome、Opera 或 Firefox 配置文件中的标签页，或控制共享的 Linux 桌面。",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
@@ -9167,6 +9169,12 @@
       "v": "v"
     }
   ],
+  "5b71d54ae8ccdd15": "桌面共享",
+  "8bf43ab2210d413d": "已连接（Wayland 门户）",
+  "d048dc8b0ceed7b5": "已连接（X11）",
+  "3f1c14f1f1667e74": "正在等待桌面权限…",
+  "c88307815ad82b35": "通过 Wayland RemoteDesktop 门户（或 X11）与智能体共享你的 Linux 桌面，以进行原生计算机操控。",
+  "2d344dcd4301142f": "共享桌面",
   "9268a10862868fe5": "重播面板动画预览",
   "1c16849175c9fdd3": "发送 {signal}",
   "3e2c2cacab23110c": [

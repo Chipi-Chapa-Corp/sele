@@ -8658,7 +8658,7 @@
   "ea5fed973bfc1aca": "デフォルトのブラウザーアクセスをデフォルトにリセット",
   "19e1f74805f4a1fb": "エージェントのブラウザーアクセス",
   "232848ad9970bc83": "Paired browser access",
-  "22e1c5657a4b5a85": "Allow agents to use their own tabs in connected Chrome, Opera, and Firefox profiles. Applies when the agent session next starts.",
+  "72f432494b0bd5b4": "接続済みの Chrome、Opera、Firefox のプロファイルで開いているタブをエージェントに使用させ、共有した Linux デスクトップの操作を許可します。次回のエージェントセッション開始時に適用されます。",
   "b395b88284e3bca2": "エージェントがブラウザーやデバイスを開いたときに、エージェントが別途指定しない限りフローティングプレビューを表示します。",
   "6aadfd59cf60b4b5": "「フローティングプレビューを自動表示」をデフォルトにリセット",
   "e4a7ec61190bc1f9": "フローティングプレビューを自動表示",
@@ -9069,7 +9069,9 @@
   "a6f0345697704afa": "オープンソースの通知を読み込んでいます…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
-  "b3212fadd853a45f": "Let agents use background tabs in your regular Chrome, Opera, or Firefox profile. Choose the browser when you ask an agent to use it.",
+  "85e203cb5fd0b3a8": "デスクトップ共有を変更できませんでした。",
+  "640cdabf8284ce89": "デスクトップ共有",
+  "071f27f9c1a18e6e": "エージェントが通常の Chrome、Opera、または Firefox プロファイルのタブを調査・操作したり、共有された Linux デスクトップを操作したりできるようにします。",
   "abb591cb958a1858": "Waiting for the extension",
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
@@ -9108,6 +9110,12 @@
       "v": "v"
     }
   ],
+  "5b71d54ae8ccdd15": "デスクトップ共有",
+  "8bf43ab2210d413d": "接続済み（Wayland ポータル）",
+  "d048dc8b0ceed7b5": "接続済み（X11）",
+  "3f1c14f1f1667e74": "デスクトップの許可を待っています…",
+  "c88307815ad82b35": "ネイティブのコンピュータ操作のために、Wayland RemoteDesktop ポータル（または X11）経由で Linux デスクトップをエージェントと共有します。",
+  "2d344dcd4301142f": "デスクトップを共有",
   "9268a10862868fe5": "パネルのアニメーションプレビューを再生",
   "1c16849175c9fdd3": "{signal} を送信",
   "3e2c2cacab23110c": [

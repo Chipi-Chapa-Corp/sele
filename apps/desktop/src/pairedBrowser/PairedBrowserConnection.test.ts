@@ -6,6 +6,18 @@ import { PairedBrowserConnection, type Pairing } from "./PairedBrowserConnection
 const extensionOrigin = "chrome-extension://abcdefghijklmnopabcdefghijklmnop";
 const firefoxOrigin = "moz-extension://4dfc482a-832c-41fd-96f2-79c2bbcf4d64";
 
+// Minimal valid 2x3 PNG header + chunk bytes for dimension parsing tests.
+const SAMPLE_PNG_BASE64 = (() => {
+  const bytes = Buffer.alloc(24);
+  bytes.writeUInt32BE(0x89504e47, 0);
+  bytes.writeUInt32BE(0x0d0a1a0a, 4);
+  bytes.writeUInt32BE(13, 8);
+  bytes.write("IHDR", 12, "ascii");
+  bytes.writeUInt32BE(2, 16);
+  bytes.writeUInt32BE(3, 20);
+  return bytes.toString("base64");
+})();
+
 function pairingStore() {
   let saved: Pairing | null = null;
   return {
@@ -21,7 +33,16 @@ function pairingStore() {
 
 async function extension(address: string, origin = extensionOrigin) {
   const socket = new WebSocket(address, { origin });
-  const tabs = new Map<number, { id: number; url: string; title: string; owner: string }>();
+  const tabs = new Map<
+    number,
+    { id: number; url: string; title: string; active?: boolean; owner?: string }
+  >();
+  tabs.set(100, {
+    id: 100,
+    url: "https://example.com/personal",
+    title: "Personal",
+    active: true,
+  });
   let nextId = 0;
   const operated: string[] = [];
   socket.on("message", (data) => {
@@ -31,35 +52,61 @@ async function extension(address: string, origin = extensionOrigin) {
     switch (method) {
       case "createTab": {
         expect(params.foreground).toBe(false);
-        const newTab = { id: ++nextId, url: "about:blank", title: "Test", owner: params.owner };
+        const newTab = {
+          id: ++nextId,
+          url: "about:blank",
+          title: "Test",
+          active: false,
+          owner: params.owner,
+        };
         tabs.set(newTab.id, newTab);
         result = newTab;
         break;
       }
       case "getTabs":
-        // The old extension also reported tabs that it had not allocated to this caller.
-        result = [
-          { id: 100, url: "https://example.com/personal", title: "Personal" },
-          ...tabs.values(),
-        ];
+        result = [...tabs.values()];
+        break;
+      case "activateTab":
+        expect(tab?.owner === undefined || tab.owner === params.owner).toBe(true);
+        operated.push("activateTab");
+        result = { url: tab?.url ?? "", title: tab?.title ?? "" };
         break;
       case "navigateFirefox":
-        expect(tab?.owner).toBe(params.owner);
+        expect(tab?.owner === undefined || tab.owner === params.owner).toBe(true);
         tab!.url = params.url;
         operated.push(method);
         result = {};
         break;
+      case "captureFirefox":
+        expect(tab?.owner === undefined || tab.owner === params.owner).toBe(true);
+        operated.push(method);
+        result = { dataUrl: `data:image/png;base64,${SAMPLE_PNG_BASE64}` };
+        break;
+      case "evaluateFirefox":
+        expect(tab?.owner === undefined || tab.owner === params.owner).toBe(true);
+        operated.push(method);
+        result = { value: 42 };
+        break;
       case "operateFirefox":
-        expect(tab?.owner).toBe(params.owner);
+        expect(tab?.owner === undefined || tab.owner === params.owner).toBe(true);
         operated.push(params.action.eventType ?? params.action.type);
-        result = params.action.type === "snapshot" ? { snapshot: '[field] textbox "Name"' } : {};
+        result =
+          params.action.type === "snapshot"
+            ? { snapshot: '[field] textbox "Name"', url: tab?.url ?? "", title: tab?.title ?? "" }
+            : params.action.type === "wait_check"
+              ? { matched: true, url: tab?.url ?? "" }
+              : {};
         break;
       case "executeCdp":
-        expect(tab?.owner).toBe(params.owner);
+        expect(tab?.owner === undefined || tab.owner === params.owner).toBe(true);
         operated.push(params.method);
         if (params.method === "Page.navigate" && tab) {
           tab.url = params.params.url;
           result = {};
+        } else if (params.method === "Page.captureScreenshot") {
+          result = { data: SAMPLE_PNG_BASE64 };
+        } else if (params.method === "Runtime.evaluate") {
+          result = { result: { value: params.params.expression.includes("cond") ? true : "ok" } };
         } else if (params.method === "Accessibility.getFullAXTree") {
           result = {
             nodes: [
@@ -102,7 +149,7 @@ describe("paired browser tabs", () => {
     await Promise.all(connections.splice(0).map((connection) => connection.close()));
   });
 
-  it("uses separate pairings and only operates background tabs allocated to the calling chat", async () => {
+  it("lists user tabs and chat tabs, isolates foreign chats, and supports full browser actions", async () => {
     const chrome = browser("Chrome");
     const opera = browser("Opera");
     await Promise.all([chrome.pair(), opera.pair()]);
@@ -115,16 +162,56 @@ describe("paired browser tabs", () => {
       url: "https://example.com/chrome",
     });
     expect(tabId).toBeDefined();
-    expect(await opera.invoke("chat-a", { type: "status" })).toMatchObject({ tabs: [] });
+    expect(await opera.invoke("chat-a", { type: "status" })).toMatchObject({
+      tabs: [
+        {
+          id: 100,
+          url: "https://example.com/personal",
+          title: "Personal",
+          active: true,
+          owned: false,
+        },
+      ],
+    });
     await expect(opera.invoke("chat-a", { type: "close", tabId: tabId! })).rejects.toThrow(
-      "does not belong",
+      "not accessible",
     );
     await expect(chrome.invoke("chat-b", { type: "snapshot", tabId: tabId! })).rejects.toThrow(
-      "does not belong",
+      "not accessible",
     );
     await expect(chrome.invoke("chat-a", { type: "close", tabId: 100 })).rejects.toThrow(
       "does not belong",
     );
+
+    // Existing user tab (id 100) can be inspected with screenshot and interacted with.
+    const userTabShot = await chrome.invoke("chat-a", {
+      type: "snapshot",
+      tabId: 100,
+      includeImage: true,
+    });
+    expect(userTabShot.screenshot).toEqual({
+      mimeType: "image/png",
+      data: SAMPLE_PNG_BASE64,
+      width: 2,
+      height: 3,
+    });
+    await chrome.invoke("chat-a", { type: "hover", tabId: 100, x: 10, y: 10 });
+    await chrome.invoke("chat-a", { type: "scroll", tabId: 100, deltaY: 200 });
+    await chrome.invoke("chat-a", { type: "type", tabId: 100, text: "hello" });
+    await chrome.invoke("chat-a", {
+      type: "drag",
+      tabId: 100,
+      fromX: 5,
+      fromY: 5,
+      toX: 50,
+      toY: 50,
+    });
+    expect(
+      await chrome.invoke("chat-a", { type: "evaluate", tabId: 100, expression: "1 + 1" }),
+    ).toMatchObject({ value: "ok" });
+    await chrome.invoke("chat-a", { type: "wait_for", tabId: 100, text: "Ready", timeoutMs: 500 });
+    await chrome.invoke("chat-a", { type: "dialog", tabId: 100, accept: true });
+    await chrome.invoke("chat-a", { type: "activate", tabId: 100 });
 
     const openedInOpera = await opera.invoke("chat-b", {
       type: "open",
@@ -136,6 +223,9 @@ describe("paired browser tabs", () => {
     expect(ref).toBeDefined();
     await chrome.invoke("chat-a", { type: "click", tabId: tabId!, ref: ref! });
     expect(chromeExtension.operated).toContain("Input.dispatchMouseEvent");
+    expect(chromeExtension.operated).toContain("Page.captureScreenshot");
+    expect(chromeExtension.operated).toContain("Page.handleJavaScriptDialog");
+    expect(chromeExtension.operated).toContain("Input.insertText");
     expect(operaExtension.operated).toEqual(["Page.navigate"]);
     await chrome.invoke("chat-a", {
       type: "navigate",
@@ -151,11 +241,11 @@ describe("paired browser tabs", () => {
     expect(opera.status.status).toBe("disabled");
     expect(chrome.status.status).toBe("connected");
     await chrome.invoke("chat-a", { type: "close", tabId: tabId! });
-    expect(chromeExtension.tabs.size).toBe(0);
-    expect(operaExtension.tabs.size).toBe(0);
+    expect(chromeExtension.tabs.has(tabId!)).toBe(false);
+    expect(operaExtension.tabs.has(tabId!)).toBe(false);
   });
 
-  it("uses Firefox extension commands and rejects Chrome origins and foreign tabs", async () => {
+  it("supports Firefox snapshots with screenshots, evaluate, wait_for, and isolates foreign chats", async () => {
     const firefox = browser("Firefox");
     await firefox.pair();
     const rejected = new WebSocket(firefox.pairingAddress!, { origin: extensionOrigin });
@@ -165,18 +255,50 @@ describe("paired browser tabs", () => {
     const { operated, tabs } = await extension(firefox.pairingAddress!, firefoxOrigin);
     const { tabId } = await firefox.invoke("chat-a", { type: "open", url: "https://example.com/" });
     expect(tabId).toBeDefined();
-    await expect(firefox.invoke("chat-b", { type: "status" })).resolves.toMatchObject({ tabs: [] });
+    await expect(firefox.invoke("chat-b", { type: "status" })).resolves.toMatchObject({
+      tabs: [
+        {
+          id: 100,
+          url: "https://example.com/personal",
+          title: "Personal",
+          active: true,
+          owned: false,
+        },
+      ],
+    });
     await expect(
       firefox.invoke("chat-b", { type: "click", tabId: tabId!, ref: "field" }),
-    ).rejects.toThrow("does not belong");
+    ).rejects.toThrow("not accessible");
     await expect(
-      firefox.invoke("chat-a", { type: "snapshot", tabId: tabId! }),
-    ).resolves.toMatchObject({ snapshot: '[field] textbox "Name"' });
+      firefox.invoke("chat-a", { type: "snapshot", tabId: tabId!, includeImage: true }),
+    ).resolves.toMatchObject({
+      snapshot: '[field] textbox "Name"',
+      screenshot: { mimeType: "image/png", data: SAMPLE_PNG_BASE64, width: 2, height: 3 },
+    });
     await firefox.invoke("chat-a", { type: "fill", tabId: tabId!, ref: "field", value: "test" });
+    await firefox.invoke("chat-a", { type: "hover", tabId: tabId!, x: 10, y: 20 });
+    await firefox.invoke("chat-a", { type: "scroll", tabId: tabId!, deltaY: 120 });
+    await firefox.invoke("chat-a", { type: "type", tabId: tabId!, text: "abc" });
+    expect(
+      await firefox.invoke("chat-a", { type: "evaluate", tabId: tabId!, expression: "40 + 2" }),
+    ).toMatchObject({ value: 42 });
+    await firefox.invoke("chat-a", { type: "wait_for", tabId: tabId!, text: "ok", timeoutMs: 500 });
     await firefox.invoke("chat-a", { type: "press", tabId: tabId!, key: "Enter" });
     await firefox.invoke("chat-a", { type: "close", tabId: tabId! });
-    expect(operated).toEqual(["navigateFirefox", "snapshot", "fill", "keyDown", "keyUp"]);
-    expect(tabs.size).toBe(0);
+    expect(operated).toEqual([
+      "navigateFirefox",
+      "snapshot",
+      "captureFirefox",
+      "fill",
+      "hover",
+      "scroll",
+      "type",
+      "evaluateFirefox",
+      "wait_check",
+      "keyDown",
+      "keyUp",
+    ]);
+    expect(tabs.has(tabId!)).toBe(false);
   });
 
   it("requires an extension origin and valid token, and restores the saved local listener", async () => {

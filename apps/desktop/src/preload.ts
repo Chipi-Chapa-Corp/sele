@@ -1,5 +1,6 @@
 import type {
   DesktopBridge,
+  ComputerUseSettingsRequest,
   PairedBrowserSettingsRequest,
   DesktopPreviewAnnotationVoiceEvent,
   DesktopPreviewFindResultEvent,
@@ -263,6 +264,12 @@ contextBridge.exposeInMainWorld("desktopBridge", {
   startFileDrag: (input) => ipcRenderer.invoke(IpcChannels.START_FILE_DRAG_CHANNEL, input),
   pairedBrowserSettings: (request: PairedBrowserSettingsRequest) =>
     ipcRenderer.invoke(IpcChannels.PAIRED_BROWSER_SETTINGS_CHANNEL, request),
+  ...(clientPlatform === "linux"
+    ? {
+        computerUseSettings: (request: ComputerUseSettingsRequest) =>
+          ipcRenderer.invoke(IpcChannels.COMPUTER_USE_SETTINGS_CHANNEL, request),
+      }
+    : {}),
   openExternal: (url: string) => ipcRenderer.invoke(IpcChannels.OPEN_EXTERNAL_CHANNEL, url),
   readMedia: (url: string) => ipcRenderer.invoke(IpcChannels.READ_MEDIA_CHANNEL, url),
   checkSystemPermission: (pane: string) =>

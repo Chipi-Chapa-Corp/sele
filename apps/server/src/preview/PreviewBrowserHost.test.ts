@@ -129,4 +129,12 @@ describe("diagnoseLaunchFailure", () => {
       expect(error).toBeUndefined();
     }),
   );
+
+  it("disables Chromium's nested sandbox inside Flatpak on Linux", () => {
+    expect(PreviewBrowserHost.sandboxDisabled({ T3CODE_SERVER_BROWSER_SANDBOX: "0" })).toBe(true);
+    if (HostProcess.Platform.defaultValue() === "linux") {
+      expect(PreviewBrowserHost.sandboxDisabled({ FLATPAK_ID: "com.chipichapa.sele" })).toBe(true);
+    }
+    expect(PreviewBrowserHost.sandboxDisabled({})).toBe(false);
+  });
 });

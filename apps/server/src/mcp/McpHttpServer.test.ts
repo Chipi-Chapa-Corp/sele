@@ -45,6 +45,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as PreviewManager from "../preview/Manager.ts";
+import { DesktopBrowserChannel } from "../preview/DesktopBrowserChannel.ts";
 
 import * as DeviceService from "../device/DeviceService.ts";
 import * as GitManager from "../git/GitManager.ts";
@@ -139,6 +140,80 @@ const snapshotResult = {
     height: 5,
   },
 };
+
+it.effect(
+  "paired browser tools return screenshots as images and enforce the session capability",
+  () =>
+    Effect.gen(function* () {
+      const png = Buffer.from("paired browser fixture");
+      const screenshot = {
+        mimeType: "image/png" as const,
+        data: png.toString("base64"),
+        width: 10,
+        height: 5,
+      };
+      const channel = Layer.mock(DesktopBrowserChannel, {
+        available: true,
+        isShown: () => false,
+        loadFailure: () => undefined,
+        pairedBrowser: ({ action }) =>
+          Effect.succeed({
+            description: action.type,
+            ...(action.type === "snapshot" ? { screenshot } : {}),
+          }),
+        computerUse: (action) =>
+          Effect.succeed({
+            description: action.type,
+            ...(action.type === "screenshot" ? { screenshot } : {}),
+          }),
+      });
+      const layer = McpHttpServer.layerPairedBrowsers.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
+        Layer.provide(channel),
+        Layer.provide(
+          ServerConfig.layerTest(process.cwd(), { prefix: "t3-mcp-paired-browser-test-" }),
+        ),
+        Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      );
+      yield* Effect.gen(function* () {
+        const server = yield* McpServer.McpServer;
+        const call = (name: string, action: Schema.Json, enabled = true) =>
+          server.callTool({ name, arguments: { action } }).pipe(
+            Effect.provideService(McpSchema.McpServerClient, client),
+            Effect.provideService(McpInvocationContext.McpInvocationContext, {
+              ...invocation,
+              capabilities: new Set<McpInvocationContext.McpCapability>(
+                enabled ? ["paired-browser"] : [],
+              ),
+            }),
+          );
+        const openTabs = yield* call("chrome_tab", { type: "status" });
+        expect(openTabs.structuredContent).toEqual({ description: "status" });
+
+        const image = yield* call("opera_tab", { type: "snapshot", tabId: 1, includeImage: true });
+        expect(image.content.map(({ type }) => type)).toEqual(["text", "image"]);
+        expect(image.structuredContent).toEqual({
+          description: "snapshot",
+          screenshot: { mimeType: "image/png", width: 10, height: 5 },
+        });
+
+        const saved = yield* call("firefox_tab", { type: "snapshot", tabId: 1, save: true });
+        expect(saved.content.map(({ type }) => type)).toEqual(["text"]);
+        expect(saved.structuredContent).toMatchObject({
+          screenshotPath: expect.stringMatching(/\.png$/),
+        });
+
+        const desktop = yield* call("computer_use", { type: "screenshot" });
+        expect(desktop.content.map(({ type }) => type)).toEqual(["text", "image"]);
+        const denied = yield* Effect.flip(call("computer_use", { type: "screenshot" }, false));
+        expect(denied).toMatchObject({
+          _tag: "InvalidParams",
+          message: "Tool 'computer_use' not found",
+        });
+      }).pipe(Effect.provide(layer));
+    }),
+);
 
 const serveSnapshots = (clientId: string, result: unknown) =>
   Effect.gen(function* () {

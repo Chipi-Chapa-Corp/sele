@@ -4,7 +4,12 @@ import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { SnapShotSource } from "./chatAttachment.ts";
 import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
-import type { PairedBrowserSettingsRequest, PairedBrowserSettingsState } from "./pairedBrowser.ts";
+import type {
+  ComputerUseSettingsRequest,
+  ComputerUseSettingsState,
+  PairedBrowserSettingsRequest,
+  PairedBrowserSettingsState,
+} from "./pairedBrowser.ts";
 import { BrowserProfileId } from "./browserProfile.ts";
 import type {
   BrowserImportResult,
@@ -1211,6 +1216,7 @@ export interface DesktopBridge {
   pairedBrowserSettings?: (
     request: PairedBrowserSettingsRequest,
   ) => Promise<PairedBrowserSettingsState>;
+  computerUseSettings?: (request: ComputerUseSettingsRequest) => Promise<ComputerUseSettingsState>;
   openExternal: (url: string) => Promise<boolean>;
   /** Reads http(s) media in the main process, outside renderer CORS and CSP; null on network failure. */
   readMedia: (url: string) => Promise<DesktopMediaRead | null>;

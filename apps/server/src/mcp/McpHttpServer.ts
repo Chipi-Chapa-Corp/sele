@@ -108,7 +108,13 @@ import * as HtmlHandlers from "./toolkits/html/handlers.ts";
 import { MessageToolkit } from "./toolkits/message/tools.ts";
 import * as MessageHandlers from "./toolkits/message/handlers.ts";
 import { DesktopBrowserChannel } from "../preview/DesktopBrowserChannel.ts";
-import { PairedBrowserToolkit } from "./toolkits/pairedBrowser/tools.ts";
+import {
+  ChromeTabTool,
+  ComputerUseTool,
+  FirefoxTabTool,
+  OperaTabTool,
+  PairedBrowserToolkit,
+} from "./toolkits/pairedBrowser/tools.ts";
 import * as PairedBrowserHandlers from "./toolkits/pairedBrowser/handlers.ts";
 import { HtmlPreviewTool, HtmlPreviewToolkit, HtmlRenderToolkit } from "./toolkits/html/tools.ts";
 import { MCP_HTTP_PATH } from "../httpCors.ts";
@@ -1638,10 +1644,120 @@ export const layerMilestoneEvents = Layer.effectDiscard(
   Layer.provide(layerWebhookTransport),
 );
 
-const layerPairedBrowsers = Layer.unwrap(
+const registerPairedBrowsers = Effect.fn("McpHttpServer.registerPairedBrowsers")(function* () {
+  const server = yield* McpServer.McpServer;
+  const channel = yield* DesktopBrowserChannel;
+  const threads = yield* ThreadManagementService.ThreadManagementService;
+  const saveServices = yield* Effect.context<
+    ServerConfig.ServerConfig | FileSystem.FileSystem | Path.Path | SecureRandom.SecureRandom
+  >();
+  const built = yield* decodeAsAdvertised(PairedBrowserToolkit);
+  const tools = [ChromeTabTool, OperaTabTool, FirefoxTabTool, ComputerUseTool] as const;
+
+  for (const tool of tools) {
+    yield* server.addTool({
+      tool: new McpSchema.Tool({
+        name: tool.name,
+        description: Tool.getDescription(tool),
+        inputSchema: advertisedJsonSchema(tool),
+        annotations: {
+          ...Context.getOption(tool.annotations, Tool.Title).pipe(
+            Option.map((title) => ({ title })),
+            Option.getOrUndefined,
+          ),
+          readOnlyHint: Context.get(tool.annotations, Tool.Readonly),
+          destructiveHint: Context.get(tool.annotations, Tool.Destructive),
+          idempotentHint: Context.get(tool.annotations, Tool.Idempotent),
+          openWorldHint: Context.get(tool.annotations, Tool.OpenWorld),
+        },
+      }),
+      annotations: tool.annotations,
+      handle: (payload) =>
+        Effect.withFiber((fiber) => {
+          const invocation = Context.getUnsafe(
+            fiber.context,
+            McpInvocationContext.McpInvocationContext,
+          );
+          const action =
+            typeof payload === "object" && payload !== null && "action" in payload
+              ? (payload as { readonly action?: Record<string, unknown> }).action
+              : undefined;
+          const wantsSave = action?.save === true;
+          const wantsImage =
+            tool.name === "computer_use"
+              ? action?.type === "screenshot"
+              : action?.includeImage === true;
+          return built.handle(tool.name, payload).pipe(
+            Stream.unwrap,
+            Stream.run(Sink.last()),
+            Effect.flatMap(Effect.fromOption),
+            Effect.provideService(DesktopBrowserChannel, channel),
+            Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
+            Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
+            Effect.flatMap(({ encodedResult }) =>
+              Effect.gen(function* () {
+                const raw = encodedResult as {
+                  readonly url?: string;
+                  readonly screenshot?: {
+                    readonly mimeType: "image/png";
+                    readonly data: string;
+                    readonly width: number;
+                    readonly height: number;
+                  };
+                  readonly [key: string]: unknown;
+                };
+                const { screenshot, ...rest } = raw;
+                if (!screenshot) {
+                  return new McpSchema.CallToolResult({
+                    isError: false,
+                    structuredContent: rest,
+                    content: [{ type: "text", text: encodeJsonText(rest) }],
+                  });
+                }
+                const png = new Uint8Array(Buffer.from(screenshot.data, "base64"));
+                const screenshotPath = wantsSave
+                  ? yield* saveScreenshot(raw.url || `https://localhost/${tool.name}`, png)
+                  : undefined;
+                const metadata = {
+                  ...rest,
+                  screenshot: {
+                    mimeType: screenshot.mimeType,
+                    width: screenshot.width,
+                    height: screenshot.height,
+                  },
+                  ...(screenshotPath === undefined ? {} : { screenshotPath }),
+                };
+                return new McpSchema.CallToolResult({
+                  isError: false,
+                  structuredContent: metadata,
+                  content: [
+                    { type: "text", text: encodeJsonText(metadata) },
+                    ...(wantsImage
+                      ? [{ type: "image" as const, data: png, mimeType: screenshot.mimeType }]
+                      : []),
+                  ],
+                });
+              }),
+            ),
+            Effect.provide(saveServices),
+            Effect.matchCauseEffect({
+              onFailure: imageToolFailure(tool.name, String(action?.type ?? "invoke"), (error) =>
+                isOrchestratorMcpFailure(error) || AiError.isAiError(error)
+                  ? error.message
+                  : (parameterValidationMessage(error) ?? `${tool.name} failed.`),
+              ),
+              onSuccess: Effect.succeed,
+            }),
+          );
+        }),
+    });
+  }
+});
+
+export const layerPairedBrowsers = Layer.unwrap(
   Effect.map(DesktopBrowserChannel, (channel) =>
     channel.available
-      ? toolkitRegistration(PairedBrowserToolkit, PairedBrowserHandlers.layer)
+      ? imageToolRegistration(registerPairedBrowsers(), PairedBrowserHandlers.layer)
       : Layer.empty,
   ),
 );

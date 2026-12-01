@@ -3,6 +3,8 @@
 import * as NodeStream from "@effect/platform-node/NodeStream";
 import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
 import {
+  type ComputerUseAction,
+  type ComputerUseResult,
   DesktopBrowserCommand,
   DesktopBrowserEvent,
   type DesktopBrowserCommand as DesktopBrowserCommandType,
@@ -39,7 +41,14 @@ type PairedBrowserRequest = Omit<
   Extract<DesktopBrowserCommandType, { type: "pairedBrowserRequest" }>,
   "type" | "requestId"
 >;
-type PairedBrowserOutcome = DesktopPairedBrowserEventType["outcome"];
+type PairedBrowserOutcome = Extract<
+  DesktopPairedBrowserEventType,
+  { type: "pairedBrowserResult" }
+>["outcome"];
+type ComputerUseOutcome = Extract<
+  DesktopPairedBrowserEventType,
+  { type: "computerUseResult" }
+>["outcome"];
 
 class PairedBrowserRequestError extends Schema.TaggedError<
   PairedBrowserRequestError,
@@ -60,6 +69,9 @@ export class DesktopBrowserChannel extends Context.Service<
     readonly pairedBrowser?: (
       input: PairedBrowserRequest,
     ) => Effect.Effect<PairedBrowserResult, PairedBrowserRequestError>;
+    readonly computerUse?: (
+      action: ComputerUseAction,
+    ) => Effect.Effect<ComputerUseResult, PairedBrowserRequestError>;
     /** Subscribe before checking so concurrent attaches cannot be missed. */
     readonly awaitAttached: (key: DesktopTabKey, timeout: Duration.Input) => Effect.Effect<boolean>;
     readonly detached: Stream.Stream<DesktopTabKey>;
@@ -123,6 +135,7 @@ const make = Effect.gen(function* () {
   }
 
   const pending = new Map<string, Deferred.Deferred<PairedBrowserOutcome>>();
+  const pendingComputerUse = new Map<string, Deferred.Deferred<ComputerUseOutcome>>();
   const sendCommand = (message: DesktopBrowserCommandType) =>
     writeLock.withPermits(1)(
       encodeCommand(message).pipe(
@@ -160,6 +173,32 @@ const make = Effect.gen(function* () {
     if ("error" in outcome) return yield* new PairedBrowserRequestError({ message: outcome.error });
     return outcome.result;
   });
+  const computerUse = Effect.fn("DesktopBrowserChannel.computerUse")(function* (
+    action: ComputerUseAction,
+  ) {
+    const requestId = NodeCrypto.randomUUID();
+    const reply = yield* Deferred.make<ComputerUseOutcome>();
+    pendingComputerUse.set(requestId, reply);
+    const outcome = yield* sendCommand({ type: "computerUseRequest", requestId, action }).pipe(
+      Effect.mapError(
+        () =>
+          new PairedBrowserRequestError({ message: "Unable to reach the local Sele desktop app." }),
+      ),
+      Effect.andThen(Deferred.await(reply)),
+      Effect.timeoutOrElse({
+        duration: "45 seconds",
+        orElse: () =>
+          Effect.fail(
+            new PairedBrowserRequestError({
+              message: "Sele desktop did not answer the desktop request.",
+            }),
+          ),
+      }),
+      Effect.ensuring(Effect.sync(() => pendingComputerUse.delete(requestId))),
+    );
+    if ("error" in outcome) return yield* new PairedBrowserRequestError({ message: outcome.error });
+    return outcome.result;
+  });
 
   // Use cancellable socket reads; filesystem pipe reads keep Node alive after scope shutdown.
   const readable = yield* Effect.acquireRelease(
@@ -178,6 +217,10 @@ const make = Effect.gen(function* () {
       const event = decoded.value;
       if (event.type === "pairedBrowserResult") {
         const reply = pending.get(event.requestId);
+        return reply ? Deferred.succeed(reply, event.outcome) : Effect.void;
+      }
+      if (event.type === "computerUseResult") {
+        const reply = pendingComputerUse.get(event.requestId);
         return reply ? Deferred.succeed(reply, event.outcome) : Effect.void;
       }
       const key = { threadId: event.threadId, tabId: event.tabId };
@@ -288,6 +331,7 @@ const make = Effect.gen(function* () {
   return DesktopBrowserChannel.of({
     available: true,
     pairedBrowser,
+    computerUse,
     awaitAttached: Effect.fn("DesktopBrowserChannel.awaitAttached")(function (key, timeout) {
       return Effect.scoped(
         Effect.gen(function* () {
