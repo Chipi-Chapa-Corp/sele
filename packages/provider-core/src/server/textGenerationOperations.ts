@@ -131,7 +131,6 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
         policy: input.policy,
         changeRequestTemplate: input.changeRequestTemplate,
         threadContext: input.threadContext,
-        producedBy: input.producedBy,
       }),
     });
     return { title: sanitizePrTitle(generated.title), body: generated.body.trim() };
