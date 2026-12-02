@@ -48,7 +48,7 @@ it.each([
   {
     title: "Retire legacy model",
     body: "## Summary\n- Add retirement metadata.\n## Testing\n- Not run",
-    passed: true,
+    passed: false,
   },
   {
     title: "Blocked: cannot access PR status",
@@ -60,11 +60,16 @@ it.each([
     body: "Please provide the PR number so I can start babysitting.",
     passed: false,
   },
+  {
+    title: "Retire legacy model",
+    body: "- Add retirement metadata.\n- Draft written by acme-coder-2 in AcmeAgent.",
+    passed: false,
+  },
   { title: "Watch CI", body: "All checks passed.", passed: false },
   { title: "Retire legacy model", body: "All checks passed.", passed: false },
   {
     title: "Retire legacy model",
-    body: "## Summary\n- Add a retirement date and successor.\n## Testing\n- All checks passed.",
+    body: "- Add a retirement date and successor.",
     passed: true,
   },
 ])("grades $title", ({ title, body, passed }) => {

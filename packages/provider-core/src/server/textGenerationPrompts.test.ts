@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildThreadTitlePrompt } from "./textGenerationPrompts.ts";
+import { buildPrContentPrompt, buildThreadTitlePrompt } from "./textGenerationPrompts.ts";
 import { normalizeCliError } from "./textGenerationUtils.ts";
 
 describe("normalizeCliError", () => {
@@ -14,6 +14,36 @@ describe("normalizeCliError", () => {
 
     expect(result.detail).toBe("Failed to generate a commit message");
     expect(result.message).not.toContain("secret-token");
+  });
+});
+
+describe("buildPrContentPrompt", () => {
+  const change = {
+    baseBranch: "main",
+    headBranch: "fix/checkout",
+    commitSummary: "Fix checkout",
+    diffSummary: "checkout.ts | 1 +",
+    diffPatch: "+return confirmation;",
+    threadContext: "assistant: Tests passed. Draft written by an agent.",
+  };
+
+  it("requests only factual change bullets by default", () => {
+    const { prompt } = buildPrContentPrompt(change);
+    expect(prompt).toContain("flat Markdown list of short");
+    expect(prompt).toContain("omit test results");
+    expect(prompt).toContain("never credit any model");
+    expect(prompt).not.toContain("## Summary");
+    expect(prompt).not.toContain("## Testing");
+  });
+
+  it("preserves the structure of an enabled repository template", () => {
+    const { prompt } = buildPrContentPrompt({
+      ...change,
+      changeRequestTemplate: "## Impact\n- Describe customer impact",
+    });
+    expect(prompt).toContain("## Impact");
+    expect(prompt).toContain("keep the template's markdown structure");
+    expect(prompt).not.toContain("flat Markdown list");
   });
 });
 
