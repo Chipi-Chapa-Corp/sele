@@ -5051,7 +5051,7 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
     return generatedPrompt;
   });
 
-  it.effect("create_pr tells the writer which model and harness made the change", () =>
+  it.effect("create_pr shares visible thread context without model attribution", () =>
     Effect.gen(function* () {
       const threadId = ThreadId.make("thread:pr-thread-model");
       const instanceId = claudeWorkProvider.instanceId;
@@ -5083,15 +5083,18 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       );
 
       expect(prompt).toContain("Add the thread model file");
-      expect(prompt).toContain('- model "claude-opus-5-5", harness Claude\n');
-      expect(prompt).toContain('- model "claude-sonnet-5-5", harness unknown\n');
+      expect(prompt).toContain("Polish the file");
+      expect(prompt).not.toContain("Undo that");
+      expect(prompt).not.toContain("Change produced by");
+      expect(prompt).not.toContain("claude-opus-5-5");
+      expect(prompt).not.toContain("claude-sonnet-5-5");
       expect(prompt).not.toContain("Work account");
       expect(prompt).not.toContain("claude_removed");
       expect(prompt).not.toContain("claude-haiku-5-5");
     }),
   );
 
-  it.effect("create_pr credits the models a fork inherited its history from", () =>
+  it.effect("create_pr shares inherited thread context without model attribution", () =>
     Effect.gen(function* () {
       const sourceThreadId = ThreadId.make("thread:pr-fork-source");
       const forkThreadId = ThreadId.make("thread:pr-fork");
@@ -5144,8 +5147,10 @@ it.layer(layerGitManagerTest)("GitManager", (it) => {
       );
 
       expect(prompt).toContain("Implement the thread model file");
-      expect(prompt).toContain('- model "claude-opus-5-5", harness Claude\n');
-      expect(prompt).toContain('- model "gpt-6.2", harness Codex\n');
+      expect(prompt).toContain("Review the change");
+      expect(prompt).not.toContain("Change produced by");
+      expect(prompt).not.toContain("claude-opus-5-5");
+      expect(prompt).not.toContain("gpt-6.2");
     }),
   );
 
