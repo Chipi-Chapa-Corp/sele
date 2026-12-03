@@ -262,7 +262,7 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
     );
 
     it.effect.skipIf(!symlinksSupported)(
-      "accepts Codex-created shadow-local runtime directories",
+      "preserves Codex-created shadow-local runtime entries across repeated setup",
       () =>
         Effect.gen(function* () {
           const fileSystem = yield* FileSystem.FileSystem;
@@ -279,6 +279,11 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
           yield* fileSystem.makeDirectory(path.join(shadowHome, "log"), { recursive: true });
           yield* fileSystem.makeDirectory(path.join(shadowHome, "memories"), { recursive: true });
           yield* fileSystem.makeDirectory(path.join(shadowHome, "tmp"), { recursive: true });
+          yield* writeTextFile(path.join(sharedHome, "state_5.sqlite"), "shared database");
+          const sidecars = ["state_5.sqlite-shm", "state_5.sqlite-wal", "state_5.sqlite-journal"];
+          for (const entryName of sidecars) {
+            yield* writeTextFile(path.join(shadowHome, entryName), `shadow ${entryName}`);
+          }
 
           const layout = yield* resolveCodexHomeLayout(
             decodeCodexSettings({
@@ -288,6 +293,22 @@ it.layer(NodeServices.layer)("CodexHomeLayout", (it) => {
           );
 
           yield* materializeCodexShadowHome(layout);
+
+          // Another Codex process can create the shared sidecars after the first setup.
+          for (const entryName of sidecars) {
+            yield* writeTextFile(path.join(sharedHome, entryName), `shared ${entryName}`);
+          }
+          yield* materializeCodexShadowHome(layout);
+          yield* materializeCodexShadowHome(layout);
+
+          for (const entryName of sidecars) {
+            expect(yield* fileSystem.readFileString(path.join(shadowHome, entryName))).toBe(
+              `shadow ${entryName}`,
+            );
+            expect(yield* fileSystem.readFileString(path.join(sharedHome, entryName))).toBe(
+              `shared ${entryName}`,
+            );
+          }
 
           const configTarget = yield* fileSystem.readLink(path.join(shadowHome, "config.toml"));
           const logLinkResult = yield* fileSystem

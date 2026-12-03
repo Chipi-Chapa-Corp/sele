@@ -33,6 +33,8 @@ const KNOWN_SHARED_DIRECTORIES = [
 const PRIVATE_ENTRY_NAMES = new Set(["auth.json", "auth.lock", "models_cache.json"]);
 // Finder maintains metadata separately for each directory, including shadow homes.
 const SHADOW_LOCAL_ENTRY_NAMES = new Set(["log", "memories", "tmp", ".DS_Store"]);
+// SQLite journals belong beside the database it opens, not in the auth overlay.
+const SQLITE_SIDECAR_ENTRY = /\.sqlite-(?:shm|wal|journal)$/u;
 // Shadow homes may create local runtime locks first; replace them with shared links because they guard shared state.
 const REPLACEABLE_SHARED_RUNTIME_ENTRIES = new Set([
   "mcp-oauth-locks",
@@ -70,6 +72,13 @@ export const resolveCodexHomeLayout = Effect.fn("resolveCodexHomeLayout")(functi
     continuationKey: `codex:home:${sharedHomePath}`,
   };
 });
+
+export function codexHomeEnvironment(layout: CodexHomeLayout, environment: NodeJS.ProcessEnv) {
+  if (layout.mode !== "authOverlay" || environment.CODEX_SQLITE_HOME?.trim()) return environment;
+  // Opening a symlinked database can create separate journals in the shadow home on Windows.
+  // This default keeps them together while allowing Codex's sqlite_home config to take precedence.
+  return { ...environment, CODEX_SQLITE_HOME: layout.sharedHomePath };
+}
 
 // Codex accepts bundled plugins only from this path under CODEX_HOME. The shared
 // config names the original home, so shadow homes must override it through their .tmp link.
@@ -418,7 +427,11 @@ export const materializeCodexShadowHome = Effect.fn("materializeCodexShadowHome"
   );
   const entries = new Set<string>(KNOWN_SHARED_DIRECTORIES);
   for (const entryName of sharedEntryNames) {
-    if (!PRIVATE_ENTRY_NAMES.has(entryName) && !SHADOW_LOCAL_ENTRY_NAMES.has(entryName)) {
+    if (
+      !PRIVATE_ENTRY_NAMES.has(entryName) &&
+      !SHADOW_LOCAL_ENTRY_NAMES.has(entryName) &&
+      !SQLITE_SIDECAR_ENTRY.test(entryName)
+    ) {
       entries.add(entryName);
     }
   }

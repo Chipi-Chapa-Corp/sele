@@ -98,6 +98,8 @@ it.live.each(
         const hostEnv = yield* HostProcess.Environment;
         const ambient = {
           CODEX_HOME: "/user/.codex",
+          CODEX_SQLITE_HOME:
+            source === "local" ? path.join(sharedHome, "configured sqlite") : undefined,
           ACCESS_TOKEN: "ambient-bearer",
           T3CODE_HOME: path.join(sharedHome, "wrong-server-home"),
           OPENAI_API_KEY: "dummy-global-key",
@@ -140,6 +142,23 @@ it.live.each(
           assert.isUndefined(effective.environment.OPENAI_BASE_URL);
           assert.isUndefined(effective.environment.T3CODE_CODEX_LAUNCH_ARGS);
           const args = codexAppServerArgs(effective.config.launchArgs);
+          if (account === "additional") {
+            assert.equal(
+              effective.environment.CODEX_SQLITE_HOME,
+              ambient.CODEX_SQLITE_HOME ?? sharedHome,
+            );
+            for (const home of [sharedHome, effective.config.homePath]) {
+              yield* fs.writeFileString(path.join(home, "state_5.sqlite-wal"), "pending WAL");
+              yield* fs.writeFileString(path.join(home, "state_5.sqlite-shm"), "SQLite index");
+            }
+            yield* runtime.resolve;
+            assert.equal(
+              yield* fs.readFileString(path.join(effective.config.homePath, "state_5.sqlite-wal")),
+              "pending WAL",
+            );
+          } else {
+            assert.equal(effective.environment.CODEX_SQLITE_HOME, ambient.CODEX_SQLITE_HOME);
+          }
           assert.include(args, 'model_provider="openai_token_sharing"');
           const provider = args.find((arg) =>
             arg.startsWith("model_providers.openai_token_sharing="),
