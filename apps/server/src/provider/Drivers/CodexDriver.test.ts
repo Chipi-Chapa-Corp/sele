@@ -380,70 +380,82 @@ it.layer(layerTest)("CodexDriver", (it) => {
       }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn)),
   );
 
-  it.effect("points a shadow home's bundled marketplace at the shadow CODEX_HOME", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-driver-" });
-      const sharedHome = NodePath.join(tempDir, "codex home");
-      const shadowHome = NodePath.join(tempDir, "codex shadow");
-      const launches: Array<
-        Parameters<CodexAdapterV2.CodexAppServerClientFactoryShape["open"]>[0]
-      > = [];
-      const instance = yield* CodexDriver.create({
-        instanceId: ProviderInstanceId.make("codex-shadow"),
-        displayName: "Codex test",
-        enabled: false,
-        environment: [],
-        config: {
-          ...CodexDriver.defaultConfig(),
-          homePath: sharedHome,
-          shadowHomePath: shadowHome,
-          launchArgs: "-c model_auto_compact_token_limit=250000",
-        },
+  it.effect.each(["default", "custom"] as const)(
+    "keeps shadow auth separate while opening SQLite in the %s home",
+    (sqliteLocation) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const tempDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-codex-driver-" });
+        const sharedHome = NodePath.join(tempDir, "codex home");
+        const shadowHome = NodePath.join(tempDir, "codex shadow");
+        const customSqliteHome = NodePath.join(tempDir, "custom sqlite home");
+        const launches: Array<
+          Parameters<CodexAdapterV2.CodexAppServerClientFactoryShape["open"]>[0]
+        > = [];
+        const instance = yield* CodexDriver.create({
+          instanceId: ProviderInstanceId.make("codex-shadow"),
+          displayName: "Codex test",
+          enabled: false,
+          environment:
+            sqliteLocation === "custom"
+              ? [{ name: "CODEX_SQLITE_HOME", value: customSqliteHome, sensitive: false }]
+              : [],
+          config: {
+            ...CodexDriver.defaultConfig(),
+            homePath: sharedHome,
+            shadowHomePath: shadowHome,
+            launchArgs: "-c model_auto_compact_token_limit=250000",
+          },
+        }).pipe(
+          Effect.provideService(
+            CodexAdapterV2.CodexAppServerClientFactory,
+            CodexAdapterV2.CodexAppServerClientFactory.of({
+              open: (launch) =>
+                Effect.sync(() => launches.push(launch)).pipe(
+                  Effect.andThen(Effect.die("The fixture stops after recording the launch")),
+                ),
+            }),
+          ),
+        );
+
+        yield* instance.orchestrationAdapter
+          .openSession({
+            threadId: ThreadId.make("shadow-home-thread"),
+            providerSessionId: ProviderSessionId.make("shadow-home-session"),
+            modelSelection: { instanceId: instance.instanceId, model: "gpt-5.4" },
+            runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+              runtimeMode: "full-access",
+              interactionMode: "default",
+              cwd: tempDir,
+            }),
+          })
+          .pipe(Effect.scoped, Effect.exit);
+
+        expect(launches).toHaveLength(1);
+        const settings = launches[0]!.settings;
+        expect(settings.homePath).toBe(shadowHome);
+        expect(launches[0]!.environment.CODEX_SQLITE_HOME).toBe(
+          sqliteLocation === "custom" ? customSqliteHome : sharedHome,
+        );
+        const bundledSource = NodePath.join(
+          shadowHome,
+          ".tmp",
+          "bundled-marketplaces",
+          "openai-bundled",
+        );
+        expect(codexAppServerArgs(settings.launchArgs)).toEqual([
+          "app-server",
+          "-c",
+          "thread_unload_delay_secs=0",
+          "-c",
+          `marketplaces.openai-bundled.source=${JSON.stringify(bundledSource)}`,
+          "-c",
+          "model_auto_compact_token_limit=250000",
+        ]);
       }).pipe(
-        Effect.provideService(
-          CodexAdapterV2.CodexAppServerClientFactory,
-          CodexAdapterV2.CodexAppServerClientFactory.of({
-            open: (launch) =>
-              Effect.sync(() => launches.push(launch)).pipe(
-                Effect.andThen(Effect.die("The fixture stops after recording the launch")),
-              ),
-          }),
-        ),
-      );
-
-      yield* instance.orchestrationAdapter
-        .openSession({
-          threadId: ThreadId.make("shadow-home-thread"),
-          providerSessionId: ProviderSessionId.make("shadow-home-session"),
-          modelSelection: { instanceId: instance.instanceId, model: "gpt-5.4" },
-          runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
-            runtimeMode: "full-access",
-            interactionMode: "default",
-            cwd: tempDir,
-          }),
-        })
-        .pipe(Effect.scoped, Effect.exit);
-
-      expect(launches).toHaveLength(1);
-      const settings = launches[0]!.settings;
-      expect(settings.homePath).toBe(shadowHome);
-      const bundledSource = NodePath.join(
-        shadowHome,
-        ".tmp",
-        "bundled-marketplaces",
-        "openai-bundled",
-      );
-      expect(codexAppServerArgs(settings.launchArgs)).toEqual([
-        "app-server",
-        "-c",
-        "thread_unload_delay_secs=0",
-        "-c",
-        `marketplaces.openai-bundled.source=${JSON.stringify(bundledSource)}`,
-        "-c",
-        "model_auto_compact_token_limit=250000",
-      ]);
-    }).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn), Effect.scoped),
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, noSpawn),
+        Effect.scoped,
+      ),
   );
 
   it.effect.skipIf(windowsHost)(
