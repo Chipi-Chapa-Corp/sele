@@ -14,11 +14,13 @@ export function ProviderWizardAuthenticationStep({
   environmentId,
   environmentLabel,
   instanceId,
+  autoStart,
   onFinish,
 }: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
   readonly instanceId: ProviderInstanceId;
+  readonly autoStart?: boolean;
   readonly onFinish: () => void;
 }) {
   const gt = useGT();
@@ -56,6 +58,7 @@ export function ProviderWizardAuthenticationStep({
                 },
               }}
               readOnly={false}
+              autoStart={autoStart ?? false}
             />
           ) : (
             <SettingsRow

@@ -312,9 +312,7 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
                   phase: "waiting",
                   interaction,
                   authorizationUrl:
-                    interaction.type === "browser" || interaction.type === "deviceCode"
-                      ? interaction.url
-                      : null,
+                    interaction.type === "terminal" ? null : (interaction.url ?? null),
                   message: "Complete sign-in to continue.",
                 });
               }),

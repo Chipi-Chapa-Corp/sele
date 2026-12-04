@@ -10,10 +10,12 @@ import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
   type ProviderAuthResponse,
+  type ProviderInstanceId,
   type ServerProvider,
 } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import * as Clipboard from "expo-clipboard";
 import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -95,7 +97,7 @@ function EnvironmentProviders({
   readonly providers: ReadonlyArray<ServerProvider>;
 }) {
   const accounts = providers.filter(canManageProvider);
-  // Claude has no in-app sign-in; each account is its own instance on a signed-in config folder.
+  const [newAccount, setNewAccount] = useState<ProviderInstanceId | null>(null);
   const claudeAccounts = providers.filter(
     (provider) => provider.driver === CLAUDE_DRIVER && !canManageProvider(provider),
   );
@@ -110,6 +112,7 @@ function EnvironmentProviders({
           key={provider.instanceId}
           environment={environment}
           provider={provider}
+          autoStart={provider.instanceId === newAccount}
           divider={index > 0}
         />
       ))}
@@ -121,7 +124,9 @@ function EnvironmentProviders({
       {claudeAccounts.map((provider) => (
         <ClaudeAccount key={provider.instanceId} environment={environment} provider={provider} />
       ))}
-      {canAddClaude ? <AddClaudeAccount environment={environment} /> : null}
+      {canAddClaude ? (
+        <AddClaudeAccount environment={environment} onSignIn={setNewAccount} />
+      ) : null}
     </>
   );
 }
@@ -146,10 +151,12 @@ function ProviderAccount({
   environment,
   provider,
   divider,
+  autoStart,
 }: {
   readonly environment: SettingsTarget;
   readonly provider: ServerProvider;
   readonly divider: boolean;
+  readonly autoStart: boolean;
 }) {
   const gt = useGT();
   const environmentId = environment.environmentId;
@@ -196,6 +203,7 @@ function ProviderAccount({
     interaction?.type === "browser" || interaction?.type === "deviceCode"
       ? interaction.url
       : state?.authorizationUrl;
+  const copyableUrl = interaction?.type === "browser" && interaction.requiresConsent ? null : url;
   const disabled = pending || auth.error !== null || isDiscovering;
   async function run(command: () => Promise<AtomCommandResult<unknown, unknown>>) {
     if (pendingRef.current) return false;
@@ -299,6 +307,15 @@ function ProviderAccount({
   function startSignIn(methodId?: string) {
     void run(() => start(methodId ? { environmentId, input: { instanceId, methodId } } : target));
   }
+  const startAutomatically = useEffectEvent(() => startSignIn());
+  const startedAutomatically = useRef(false);
+  const canAutoStart = autoStart && canSignIn && !signInDisabled && state?.phase === "idle";
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the requested sign-in when the new instance is ready
+  useEffect(() => {
+    if (!canAutoStart || startedAutomatically.current) return;
+    startedAutomatically.current = true;
+    startAutomatically();
+  }, [canAutoStart]);
   function signOut() {
     Dialog.alert(
       gt("Sign out?"),
@@ -475,12 +492,25 @@ function ProviderAccount({
           ) : null}
           {interaction?.type === "credentials" ? (
             <>
+              {interaction.url ? (
+                <Text textRole="footnote" className="text-foreground-muted">
+                  <T>Open the sign-in page and paste the authorization code here.</T>
+                </Text>
+              ) : null}
               {interaction.fields.map((entry) => (
-                <View key={entry.name}>{field(entry.name, entry.label, entry.secret)}</View>
+                <View key={entry.name}>
+                  {field(
+                    entry.name,
+                    interaction.url && entry.name === "code"
+                      ? gt("Authorization code")
+                      : entry.label,
+                    entry.secret,
+                  )}
+                </View>
               ))}
               <SettingsActionRow
                 icon="person.crop.circle"
-                label={gt("Connect")}
+                label={interaction.url ? gt("Finish sign-in") : gt("Connect")}
                 disabled={disabled}
                 onPress={() => {
                   void send({ type: "credentials", values }).then((sent) => {
@@ -534,6 +564,18 @@ function ProviderAccount({
               if (!(await tryOpenExternalUrl(url, "provider-auth")))
                 setError(gt("Could not open the sign-in page."));
             })().catch(() => setError(gt("Could not open the sign-in page.")));
+          }}
+        />
+      ) : null}
+      {copyableUrl ? (
+        <SettingsActionRow
+          icon="doc.on.doc"
+          label={gt("Copy sign-in link")}
+          disabled={disabled}
+          onPress={() => {
+            void Clipboard.setStringAsync(copyableUrl).catch(() =>
+              setError(gt("Could not copy the sign-in link.")),
+            );
           }}
         />
       ) : null}

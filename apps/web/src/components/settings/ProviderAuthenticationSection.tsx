@@ -13,7 +13,7 @@ import type {
   ServerProvider,
 } from "@t3tools/contracts";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
-import { lazy, Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
 import { CopyIcon } from "lucide-react";
 
 import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
@@ -37,12 +37,14 @@ export function ProviderAuthenticationSection({
   instanceId,
   provider,
   readOnly,
+  autoStart = false,
 }: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
   readonly instanceId: ProviderInstanceId;
   readonly provider: ServerProvider;
   readonly readOnly: boolean;
+  readonly autoStart?: boolean;
 }) {
   const gt = useGT();
   const target = { environmentId, input: { instanceId } };
@@ -91,7 +93,9 @@ export function ProviderAuthenticationSection({
         : interaction?.type === "terminal"
           ? gt("Complete sign-in in the terminal below.")
           : interaction?.type === "credentials"
-            ? gt("Enter your credentials below.")
+            ? interaction.url
+              ? gt("Open the sign-in page and paste the authorization code here.")
+              : gt("Enter your credentials below.")
             : gt("Finish signing in in your browser.")
     : signedIn
       ? gt("Signed in.")
@@ -135,6 +139,36 @@ export function ProviderAuthenticationSection({
     setPending(false);
     return succeeded;
   }
+
+  function startSignIn() {
+    return run(() =>
+      start({
+        environmentId,
+        input: {
+          instanceId,
+          ...(methodId && auth?.methods?.some((method) => method.id === methodId)
+            ? { methodId }
+            : {}),
+        },
+      }),
+    );
+  }
+
+  const startAutomatically = useEffectEvent(startSignIn);
+  const startedAutomatically = useRef(false);
+  const canAutoStart =
+    autoStart &&
+    !readOnly &&
+    provider.enabled &&
+    provider.installed &&
+    auth?.phase === "idle" &&
+    (auth.methods?.length ?? 0) > 0;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the requested sign-in when the new instance is ready
+  useEffect(() => {
+    if (!canAutoStart || startedAutomatically.current) return;
+    startedAutomatically.current = true;
+    void startAutomatically();
+  }, [canAutoStart]);
 
   async function send(response: ProviderAuthResponse) {
     if (!auth?.flowId || !interaction) return false;
@@ -306,19 +340,7 @@ export function ProviderAuthenticationSection({
                 size="sm"
                 variant="outline"
                 disabled={disabled || !provider.enabled || !provider.installed || !auth}
-                onClick={() =>
-                  void run(() =>
-                    start({
-                      environmentId,
-                      input: {
-                        instanceId,
-                        ...(methodId && auth?.methods?.some((method) => method.id === methodId)
-                          ? { methodId }
-                          : {}),
-                      },
-                    }),
-                  )
-                }
+                onClick={() => void startSignIn()}
               >
                 {signedIn
                   ? gt("Change account")
@@ -445,7 +467,9 @@ export function ProviderAuthenticationSection({
             >
               {interaction.fields.map((field) => (
                 <label key={field.name} className="grid gap-1">
-                  {field.label}
+                  {interaction.url && field.name === "code"
+                    ? gt("Authorization code")
+                    : field.label}
                   <Input
                     size="sm"
                     type={field.secret ? "password" : "text"}
@@ -464,7 +488,7 @@ export function ProviderAuthenticationSection({
                 className="w-fit"
                 disabled={disabled}
               >
-                <T>Connect</T>
+                {interaction.url ? gt("Finish sign-in") : gt("Connect")}
               </Button>
             </form>
           ) : null}

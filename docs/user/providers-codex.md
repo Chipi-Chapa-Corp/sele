@@ -19,8 +19,10 @@ When reconnecting, choose the same account in T3 Code and on OpenAI's sign-in
 page. Disconnecting stops running threads but keeps their history and lets you
 reconnect later.
 
-If remote sign-in cannot return automatically, paste the full URL from the final
-localhost page into the sign-in panel, even if that page could not load.
+For a new account, open the sign-in page or choose **Copy sign-in link** to use
+another browser. After approving access, paste the full URL from the final
+localhost page into T3 Code, even if the page could not load. The same paste
+field can finish a reconnect if the browser does not return automatically.
 
 ## Use an existing Codex login
 

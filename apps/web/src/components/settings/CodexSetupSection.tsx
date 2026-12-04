@@ -30,6 +30,7 @@ import {
 } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
+import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { ensureLocalApi } from "../../localApi";
 import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
 import { ManagedControl } from "../ManagedPolicy";
@@ -65,6 +66,10 @@ const isLoopbackUrl = (url: string | null) => url !== null && isLoopbackHost(new
 // A loopback server can receive the provider's callback itself, unless the
 // desktop shell offers to catch it on the client.
 const prefersClientCallback = (local: boolean) => !local || window.desktopBridge !== undefined;
+
+function shouldPasteSignInRedirect(methodId: string, hasSavedAccount: boolean) {
+  return methodId === "chatgpt-change-account" || (methodId === "chatgpt" && !hasSavedAccount);
+}
 
 /**
  * How a sign-in started now reaches the provider. Read at use time, because a
@@ -258,7 +263,7 @@ export function AddManagedCodexAccountDialog({
           onAutoStartConsumed={noop}
           onModeChange={noop}
           onSignInCancelled={onClose}
-          allowExistingCli={false}
+          addingAccount
         />
       )}
     />
@@ -274,7 +279,7 @@ function ManagedCodexSetup({
   onModeChange,
   autoStart,
   onAutoStartConsumed,
-  allowExistingCli = true,
+  addingAccount = false,
   existingCliDisabled,
   presentation,
   displayName,
@@ -282,7 +287,7 @@ function ManagedCodexSetup({
 }: CodexSetupSectionProps & {
   readonly autoStart: boolean;
   readonly onAutoStartConsumed: () => void;
-  readonly allowExistingCli?: boolean;
+  readonly addingAccount?: boolean;
 }) {
   const gt = useGT();
   const target = { environmentId, input: { instanceId } };
@@ -301,12 +306,16 @@ function ManagedCodexSetup({
   );
   const auth = handoffQuery.data?.phase === "auth" ? handoffQuery.data.state : authQuery.data;
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
-  const [requestedMethodId, setRequestedMethodId] = useState("chatgpt");
+  const [requestedMethodId, setRequestedMethodId] = useState(
+    addingAccount ? "chatgpt-change-account" : "chatgpt",
+  );
   const reconnectEmail = auth?.methods?.find((method) => method.id === "chatgpt")?.accountEmail;
   const requestedAccountEmail = auth?.methods?.find(
     (method) => method.id === requestedMethodId,
   )?.accountEmail;
-  const hasSavedAccount = auth?.methods?.some((method) => method.id.startsWith("chatgpt-profile:"));
+  const hasSavedAccount =
+    auth?.methods?.some((method) => method.id.startsWith("chatgpt-profile:")) ?? false;
+  const pasteSignInRedirect = shouldPasteSignInRedirect(requestedMethodId, hasSavedAccount);
   const url = auth?.interaction?.type === "browser" ? auth.interaction.url : auth?.authorizationUrl;
   const installation = installQuery.data;
   const httpBaseUrl = useEnvironmentHttpBaseUrl(environmentId);
@@ -325,13 +334,13 @@ function ManagedCodexSetup({
   const cancelInstall = useAtomCommand(serverEnvironment.cancelProviderInstall, options);
   const reconnectProfile = useAtomCommand(serverEnvironment.chatGptReconnectProfile, options);
   const importProfile = useAtomCommand(serverEnvironment.chatGptImportProfile, options);
-  const clientCallback = !handoff && prefersClientCallback(local);
-  const remoteWeb = clientCallback && !window.desktopBridge;
+  const clientCallback = !pasteSignInRedirect && !handoff && prefersClientCallback(local);
+  const remoteWeb = !local && !handoff && !window.desktopBridge;
   const returnUrl = new URL(window.location.href);
   if (returnUrl.pathname === "/welcome") returnUrl.hash = `agents:${environmentId}`;
   if (returnUrl.pathname === "/settings/providers")
     returnUrl.searchParams.set("instanceId", instanceId);
-  const needsManualCallback = remoteWeb;
+  const needsManualCallback = pasteSignInRedirect || remoteWeb;
   const callbackHelpId = useId();
   const [callbackHelpOpen, setCallbackHelpOpen] = useState(false);
   const [callbackDraft, setCallbackDraft] = useState({ flowId: "", value: "" });
@@ -340,6 +349,10 @@ function ManagedCodexSetup({
   const [awaitingProvider, setAwaitingProvider] = useState<"sign-in" | "handoff" | null>(null);
   const pendingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
+  const { copyToClipboard: copySignInLink, isCopied: signInLinkCopied } = useCopyToClipboard({
+    onCopy: () => setError(null),
+    onError: () => setError(gt("Could not copy the sign-in link.")),
+  });
   // The setup or sign-in this client started. Its follow-up steps (sign in
   // once the install lands, open the page once the flow waits) belong to it
   // alone, so Cancel, a new attempt, or unmounting abort them.
@@ -516,7 +529,8 @@ function ManagedCodexSetup({
       returnUrl.searchParams.set("instanceId", instanceId);
     const { clientCallback, remoteWeb, primaryAuthEnvironmentId } =
       readSignInRouting(environmentId);
-    if (primaryAuthEnvironmentId) {
+    const pasteRedirect = shouldPasteSignInRedirect(methodId, hasSavedAccount);
+    if (!pasteRedirect && primaryAuthEnvironmentId) {
       const attemptId = `${handoffId}:${++handoffSequence.current}`;
       await run(
         () => reconnectProfile({ environmentId, input: { instanceId, methodId } }),
@@ -552,14 +566,13 @@ function ManagedCodexSetup({
             instanceId,
             methodId,
             returnUrl: returnUrl.toString(),
-            callbackMode: clientCallback ? "client" : "server",
+            callbackMode: pasteRedirect || clientCallback ? "client" : "server",
           },
         }),
       (started) => {
         setAwaitingProvider("sign-in");
         const startedFlowId = started.flowId;
-        // A remote browser cannot receive the callback, so the user opens the page from the card.
-        if (remoteWeb || startedFlowId === null) return;
+        if (pasteRedirect || remoteWeb || startedFlowId === null) return;
         const startedPage = settleAuthorizationPage(started, startedFlowId);
         void (
           startedPage !== undefined
@@ -577,7 +590,7 @@ function ManagedCodexSetup({
     );
   };
 
-  const setup = async (methodId = "chatgpt") => {
+  const setup = async (methodId = addingAccount ? "chatgpt-change-account" : "chatgpt") => {
     if (unavailable || busy) return;
     const signal = beginOperation();
     if (installed && !updateAvailable) {
@@ -685,7 +698,7 @@ function ManagedCodexSetup({
   );
 
   const handoffUrl =
-    needsManualCallback && url && auth?.flowId && providerAuthReturnUrl(returnUrl.toString())
+    remoteWeb && url && auth?.flowId && providerAuthReturnUrl(returnUrl.toString())
       ? codexAuthHandoffUrl(
           {
             authorizationUrl: url,
@@ -728,11 +741,31 @@ function ManagedCodexSetup({
               : gt("Signing in...")}
     </Button>
   );
+  const copySignInControl =
+    url && auth?.phase === "waiting" ? (
+      <Button
+        size="sm"
+        variant="outline"
+        disabled={readOnly || pending}
+        onClick={() => copySignInLink(url, undefined)}
+      >
+        {signInLinkCopied ? gt("Copied") : gt("Copy sign-in link")}
+      </Button>
+    ) : null;
   const callbackCompletion =
     !handoff && auth?.phase === "waiting" && url ? (
       <div className="flex w-full flex-col gap-3 text-xs leading-relaxed text-muted-foreground">
         <p>
-          <T>If sign-in doesn't return to T3 Code, paste the URL from the final localhost page.</T>
+          {pasteSignInRedirect ? (
+            <T>
+              After signing in, paste the full URL from the final localhost page, even if it doesn't
+              load.
+            </T>
+          ) : (
+            <T>
+              If sign-in doesn't return to T3 Code, paste the URL from the final localhost page.
+            </T>
+          )}
         </p>
         <form
           className="flex flex-col gap-2 sm:flex-row sm:items-center"
@@ -773,7 +806,7 @@ function ManagedCodexSetup({
             <T>Connect</T>
           </Button>
         </form>
-        {!remoteWeb ? (
+        {!needsManualCallback ? (
           <div>
             <Button
               size="xs"
@@ -902,7 +935,10 @@ function ManagedCodexSetup({
                 <T>Ready</T>
               </span>
             ) : authActive ? (
-              waitingControl
+              <div className="flex flex-wrap gap-2">
+                {waitingControl}
+                {copySignInControl}
+              </div>
             ) : (
               <ChatGptConnectionButton
                 size="sm"
@@ -953,7 +989,7 @@ function ManagedCodexSetup({
               >
                 <T>Use a different account</T>
               </Button>
-            ) : !authActive && !authenticated && allowExistingCli ? (
+            ) : !authActive && !authenticated && !addingAccount ? (
               <Button
                 size="sm"
                 variant="ghost-muted"
@@ -987,6 +1023,7 @@ function ManagedCodexSetup({
             {authActive ? (
               <>
                 {waitingControl}
+                {copySignInControl}
                 {!finishingSignIn && (
                   <Button
                     size="sm"
@@ -1082,7 +1119,7 @@ function ManagedCodexSetup({
                     <T>Use a different account</T>
                   </Button>
                 ) : null}
-                {allowExistingCli ? (
+                {!addingAccount ? (
                   <Button
                     size="sm"
                     variant="ghost"

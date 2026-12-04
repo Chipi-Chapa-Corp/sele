@@ -6,11 +6,15 @@ shared provider settings.
 
 ## Separate accounts or configurations
 
-Use a separate Claude config directory for each account. This also works for named
-presets that need different Claude settings or a router connection.
+In **Settings > Providers**, add **Claude**, name the instance, and leave the
+config directory empty. Choose **Continue to sign-in**, then open or copy the
+sign-in link. Sign in with the account you want to add and paste the authorization
+code back into T3 Code. On mobile, start with **Add Claude account**.
 
-Keep your existing account in the default directory. On the environment's machine,
-create the second login:
+T3 Code gives each new account a separate Claude Code config directory. You can
+also use a directory you've already signed into, for example when moving an
+account or setting up a router. To sign into a custom directory on the
+environment's machine:
 
 ```bash
 mkdir -p ~/.claude_personal
@@ -24,13 +28,9 @@ Add another Claude instance in **Settings > Providers**:
 | Claude Work     | `claude`    | Leave empty            |
 | Claude Personal | `claude`    | `~/.claude_personal`   |
 
-On mobile, tap **Add Claude account** in **Settings > Providers** and enter a name and the
-config folder. The login itself still happens on the environment's machine.
-
-An empty config-directory setting uses Claude Code's normal configuration. The
-custom setting changes `CLAUDE_CONFIG_DIR`, leaving `HOME` and the system keychain
-location intact. Use the same variable for the login command. Setting `HOME`
-instead can put credentials where this provider will not find them.
+The default Claude instance uses Claude Code's normal configuration. A custom
+directory sets `CLAUDE_CONFIG_DIR` while keeping the system keychain accessible.
+Use that same variable if you sign in from a terminal.
 
 Check the account reported in provider settings after signing in. Existing
 threads can switch only between Claude instances with the same config directory.

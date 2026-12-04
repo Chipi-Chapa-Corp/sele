@@ -2,6 +2,7 @@ import * as NodeOS from "node:os";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
+import { newClaudeAccountConfig } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
@@ -16,6 +17,29 @@ import {
 
 it.layer(NodeServices.layer)("ClaudeHome", (it) => {
   describe("Claude home resolution", () => {
+    it.effect("uses a separate directory and discards ambient credentials for a new account", () =>
+      Effect.gen(function* () {
+        const path = yield* Path.Path;
+        const managedAccountId = "9aa44b53-3c36-497d-85da-6615362b77f3";
+        const config = newClaudeAccountConfig(managedAccountId);
+        const inherited = {
+          HOME: NodeOS.homedir(),
+          CLAUDE_CONFIG_DIR: "/other-account",
+          ANTHROPIC_API_KEY: "ambient-key",
+          CLAUDE_CODE_OAUTH_TOKEN: "ambient-token",
+        };
+        expect(yield* makeClaudeEnvironment(config, inherited)).toEqual({
+          HOME: inherited.HOME,
+          CLAUDE_CONFIG_DIR: path.join(inherited.HOME, ".claude-t3/accounts", managedAccountId),
+        });
+        expect(yield* makeClaudeEnvironment({ homePath: "" }, inherited)).toEqual(inherited);
+        const custom = { ...config, homePath: "~/.claude-custom" };
+        expect(yield* makeClaudeEnvironment(custom, inherited)).toEqual({
+          ...inherited,
+          CLAUDE_CONFIG_DIR: path.join(inherited.HOME, ".claude-custom"),
+        });
+      }),
+    );
     it.effect("resolves configured Claude HOME and stamps continuation/cache keys with it", () =>
       Effect.gen(function* () {
         const path = yield* Path.Path;

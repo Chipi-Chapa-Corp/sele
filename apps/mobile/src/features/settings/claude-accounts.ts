@@ -6,6 +6,7 @@ import {
 import {
   defaultInstanceIdForDriver,
   isManagedSettingPath,
+  newClaudeAccountConfig,
   ProviderDriverKind,
   ProviderInstanceId,
   type ManagedPolicySummary,
@@ -40,12 +41,17 @@ export function planClaudeAccountSave(input: {
   readonly policy: ManagedPolicySummary | undefined;
   readonly instanceId: ProviderInstanceId | null;
   readonly draft: ClaudeAccountDraft;
+  readonly newAccountId?: string;
 }): { readonly mutation: ProviderInstanceMutation } | { readonly error: string } {
   const name = input.draft.name.trim();
   const configDir = input.draft.configDir.trim();
   const adding = input.instanceId === null;
   if (adding && name.length === 0) return { error: m(msg("Enter a name for this account.")) };
-  if (adding && configDir.length === 0) {
+  const accountConfig =
+    adding && !configDir && input.newAccountId
+      ? newClaudeAccountConfig(input.newAccountId)
+      : undefined;
+  if (adding && !configDir && !accountConfig) {
     return {
       error: m(
         msg("Enter the {provider} config folder this account is signed in with.", {
@@ -73,7 +79,7 @@ export function planClaudeAccountSave(input: {
     : { driver: CLAUDE_DRIVER };
   const { displayName: _displayName, config: _config, ...rest } = current;
   const { homePath: _homePath, ...config } = configRecord(current);
-  const nextConfig = configDir ? { ...config, homePath: configDir } : config;
+  const nextConfig = accountConfig ?? (configDir ? { ...config, homePath: configDir } : config);
   const instance: ProviderInstanceConfig = {
     ...rest,
     ...(adding ? { enabled: true } : {}),

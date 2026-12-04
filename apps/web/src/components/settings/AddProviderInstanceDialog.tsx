@@ -22,6 +22,7 @@ import {
   type ProviderInstanceConfig,
   type ProviderInstanceEnvironmentVariable,
   isManagedDriverAllowed,
+  newClaudeAccountConfig,
 } from "@t3tools/contracts";
 
 import {
@@ -29,7 +30,7 @@ import {
   usePersistEnvironmentProviderInstanceMutation,
 } from "../../hooks/useSettings";
 
-import { cn } from "../../lib/utils";
+import { cn, randomUUID } from "../../lib/utils";
 import { normalizeProviderAccentColor } from "../../providerInstances";
 import { managedInstanceLocks, useManagedPolicy } from "../../state/managedPolicy";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
@@ -48,6 +49,7 @@ import { SettingsRow } from "./settingsLayout";
 import { ProviderSettingsForm, deriveProviderSettingsFields } from "./ProviderSettingsForm";
 import { WizardPanel, WizardPopup, WizardHeader, WizardFooter } from "../ui/wizard";
 import {
+  ADD_ACCOUNT_WIZARD_STEPS,
   ADD_PROVIDER_WIZARD_STEPS,
   ACP_REGISTRY_WIZARD_STEPS,
   LOCAL_ACP_WIZARD_STEPS,
@@ -381,6 +383,11 @@ export function AddProviderInstanceDialog({
 
   // A policy that owns this driver's launch settings also rules out ChatGPT's own runtime.
   const driverLocks = managedInstanceLocks(managedPolicy, driver, m);
+  const signInToClaude =
+    driver === "claudeAgent" &&
+    !driverLocks?.configKeys.has("managedAccountId") &&
+    !driverLocks?.configKeys.has("homePath") &&
+    !(typeof configDraft.homePath === "string" && configDraft.homePath.trim());
 
   const handleSave = async () => {
     if (!readEnvironmentScope(environmentId, AuthProvidersManageScope)) return;
@@ -390,8 +397,10 @@ export function AddProviderInstanceDialog({
 
     const config =
       driver === "codex"
-        ? { ...configByDriver[driver], setupMode: "existing" }
-        : (configByDriver[driver] ?? {});
+        ? { ...configDraft, setupMode: "existing" }
+        : signInToClaude
+          ? { ...configDraft, ...newClaudeAccountConfig(randomUUID()) }
+          : configDraft;
     const hasConfig = Object.keys(config).length > 0;
     const normalizedAccentColor = normalizeProviderAccentColor(accentColor);
 
@@ -424,10 +433,10 @@ export function AddProviderInstanceDialog({
       return;
     }
     onCreated?.(brandedId, driver);
-    if (isAcpRegistry && !isLocalAcp) {
+    if ((isAcpRegistry && !isLocalAcp) || signInToClaude) {
       setCreatedInstanceId(brandedId);
       setIsSaving(false);
-      setWizardStep(2);
+      setWizardStep(signInToClaude ? 3 : 2);
       return;
     }
     toastManager.add({
@@ -478,8 +487,12 @@ export function AddProviderInstanceDialog({
               currentStep={wizardStep}
               summaries={wizardStepSummaries}
               instanceIdError={instanceIdError}
-              disabled={isSaving || isPreparingRegistryAgent}
-              onNavigation={applyWizardNavigation}
+              steps={signInToClaude ? ADD_ACCOUNT_WIZARD_STEPS : ADD_PROVIDER_WIZARD_STEPS}
+              disabled={isSaving || isPreparingRegistryAgent || createdInstanceId !== null}
+              onNavigation={(navigation) => {
+                if (navigation.kind === "navigate" && navigation.step === 3) void handleSave();
+                else applyWizardNavigation(navigation);
+              }}
             />
           )}
         </WizardHeader>
@@ -489,6 +502,7 @@ export function AddProviderInstanceDialog({
             environmentId={environmentId}
             environmentLabel={environmentLabel}
             instanceId={createdInstanceId}
+            autoStart={signInToClaude}
             onFinish={() => onOpenChange(false)}
           />
         ) : (
@@ -735,6 +749,13 @@ export function AddProviderInstanceDialog({
 
               {!isAcpRegistry && driverSettingsFields.length > 0 ? (
                 <SettingsGroup variant="plain" className={cn(wizardStep !== 2 && "hidden")}>
+                  {signInToClaude ? (
+                    <p className="text-sm text-muted-foreground">
+                      <T>
+                        Leave the config directory empty to sign in with a separate Claude account.
+                      </T>
+                    </p>
+                  ) : null}
                   <ProviderSettingsForm
                     definition={driverOption}
                     value={configDraft}
@@ -799,7 +820,7 @@ export function AddProviderInstanceDialog({
                 >
                   {isSaving
                     ? gt("Adding...")
-                    : isAcpRegistry && !isLocalAcp
+                    : (isAcpRegistry && !isLocalAcp) || signInToClaude
                       ? gt("Continue to sign-in")
                       : gt("Add instance")}
                 </Button>

@@ -14,6 +14,7 @@ import {
 import { useRef, useState } from "react";
 import { TextInput, View } from "react-native";
 import { m } from "../../i18n/messages";
+import { uuidv4 } from "../../lib/uuid";
 
 import * as Dialog from "../../components/ui/Dialog";
 import { AppText as Text } from "../../components/ui/AppText";
@@ -172,7 +173,13 @@ export function ClaudeAccount({
   );
 }
 
-export function AddClaudeAccount({ environment }: { readonly environment: SettingsTarget }) {
+export function AddClaudeAccount({
+  environment,
+  onSignIn,
+}: {
+  readonly environment: SettingsTarget;
+  readonly onSignIn: (instanceId: ProviderInstanceId) => void;
+}) {
   const gt = useGT();
   const [adding, setAdding] = useState(false);
   return (
@@ -183,15 +190,12 @@ export function AddClaudeAccount({ environment }: { readonly environment: Settin
           instanceId={null}
           initial={{ name: "", configDir: "" }}
           onDone={() => setAdding(false)}
+          onSignIn={onSignIn}
         />
       ) : (
         <ListActionRow
           icon="plus"
           label={gt("Add {provider} account", { provider: "Claude" })}
-          description={gt(
-            "Use a {provider} config folder that is already signed in on this server.",
-            { provider: "Claude" },
-          )}
           onPress={() => setAdding(true)}
         />
       )}
@@ -204,11 +208,13 @@ function ClaudeAccountForm({
   instanceId,
   initial,
   onDone,
+  onSignIn,
 }: {
   readonly environment: SettingsTarget;
   readonly instanceId: ProviderInstanceId | null;
   readonly initial: ClaudeAccountDraft;
   readonly onDone: () => void;
+  readonly onSignIn?: (instanceId: ProviderInstanceId) => void;
 }) {
   const gt = useGT();
   const [draft, setDraft] = useState(initial);
@@ -219,13 +225,16 @@ function ClaudeAccountForm({
       policy: environment.serverConfig.managedPolicy,
       instanceId,
       draft,
+      ...(instanceId === null && !draft.configDir.trim() ? { newAccountId: uuidv4() } : {}),
     });
     if ("error" in plan) {
       setError(plan.error);
       return;
     }
     void run(plan.mutation).then((saved) => {
-      if (saved) onDone();
+      if (!saved) return;
+      if (instanceId === null && !draft.configDir.trim()) onSignIn?.(plan.mutation.instanceId);
+      onDone();
     });
   }
   function field(key: keyof ClaudeAccountDraft, label: string, placeholder: string) {
@@ -246,15 +255,17 @@ function ClaudeAccountForm({
   return (
     <View className="gap-2 px-4 py-3">
       <Text textRole="footnote" className="text-foreground-muted">
-        {gt(
-          "Point at a {variable} folder on {environment} where {product} is already signed in. Sign in there with the {cli} first.",
-          {
-            variable: "CLAUDE_CONFIG_DIR",
-            environment: environment.label,
-            product: "Claude Code",
-            cli: "Claude CLI",
-          },
-        )}
+        {instanceId === null
+          ? gt("Leave the config directory empty to sign in with a separate Claude account.")
+          : gt(
+              "Point at a {variable} folder on {environment} where {product} is already signed in. Sign in there with the {cli} first.",
+              {
+                variable: "CLAUDE_CONFIG_DIR",
+                environment: environment.label,
+                product: "Claude Code",
+                cli: "Claude CLI",
+              },
+            )}
       </Text>
       {field("name", gt("Account name"), gt("Name, e.g. Work"))}
       {field(
@@ -271,7 +282,13 @@ function ClaudeAccountForm({
         <ControlPill variant="pill" label={gt("Cancel")} disabled={pending} onPress={onDone} />
         <ControlPill
           variant="primary"
-          label={instanceId === null ? gt("Add") : gt("Save")}
+          label={
+            instanceId === null
+              ? draft.configDir.trim()
+                ? gt("Add")
+                : gt("Continue to sign-in")
+              : gt("Save")
+          }
           disabled={pending}
           onPress={save}
         />

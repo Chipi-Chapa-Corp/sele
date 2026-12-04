@@ -3,6 +3,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import {
   acceptsSecretReference,
+  isManagedClaudeAccount,
   isSecretReference,
   isSecretSetting,
   type EnvironmentId,
@@ -267,6 +268,12 @@ export function deriveProviderSettingsFields(
   const isLocalAcp =
     definition.driverKind === "acpRegistry" &&
     readProviderConfigString(value, "source") === "local";
+  const hasManagedClaudeHome =
+    definition.driverKind === "claudeAgent" &&
+    isManagedClaudeAccount({
+      managedAccountId: readProviderConfigString(value, "managedAccountId"),
+      homePath: readProviderConfigString(value, "homePath"),
+    });
   const schemaAnnotation = readProviderSettingsFormSchemaAnnotation(definition);
   const orderedKeys = new Map(
     (schemaAnnotation.order ?? []).map((key, index) => [key, index] as const),
@@ -286,6 +293,7 @@ export function deriveProviderSettingsFields(
       const formAnnotation = readProviderSettingsFormAnnotation(fieldSchema);
       if (formAnnotation.hidden) return [];
       if (isLocalAcp && key !== "source" && key !== "commandPath") return [];
+      if (hasManagedClaudeHome && key === "homePath") return [];
 
       const annotatedTitle = readFieldAnnotationString(fieldSchema, "title");
       const annotatedDescription = readFieldAnnotationString(fieldSchema, "description");

@@ -815,6 +815,9 @@ const InstanceIdleCompaction = Schema.Literals(
 
 export const ClaudeSettings = makeProviderSettingsSchema(
   {
+    managedAccountId: Schema.optionalKey(Schema.String.check(Schema.isUUID(4))).pipe(
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
+    ),
     enabled: Schema.Boolean.pipe(
       Schema.withDecodingDefault(Effect.succeed(true)),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
@@ -883,6 +886,19 @@ export const ClaudeSettings = makeProviderSettingsSchema(
   },
 );
 export type ClaudeSettings = typeof ClaudeSettings.Type;
+
+export function newClaudeAccountConfig(managedAccountId: string) {
+  return { managedAccountId, homePath: `~/.claude-t3/accounts/${managedAccountId}` };
+}
+
+export function isManagedClaudeAccount(
+  config: Pick<ClaudeSettings, "homePath" | "managedAccountId">,
+) {
+  return (
+    !!config.managedAccountId &&
+    config.homePath === newClaudeAccountConfig(config.managedAccountId).homePath
+  );
+}
 
 export const ANTIGRAVITY_AUTH_METHODS = [
   { value: "oauth-personal", label: "Google account" },

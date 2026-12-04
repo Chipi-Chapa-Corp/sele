@@ -10,6 +10,7 @@ import { planClaudeAccountSave } from "./claude-accounts";
 
 const claude = ProviderDriverKind.make("claudeAgent");
 const work = ProviderInstanceId.make("claudeAgent_work");
+const accountId = "9aa44b53-3c36-497d-85da-6615362b77f3";
 
 describe("planClaudeAccountSave", () => {
   it("adds a signed-in config folder as a new Claude instance with a free id", () => {
@@ -22,6 +23,7 @@ describe("planClaudeAccountSave", () => {
         policy: undefined,
         instanceId: null,
         draft: { name, configDir },
+        newAccountId: accountId,
       });
 
     expect(plan(" Work ", " ~/.claude-willy ")).toEqual({
@@ -37,7 +39,12 @@ describe("planClaudeAccountSave", () => {
       },
     });
     expect(plan("", "~/.claude-willy")).toHaveProperty("error");
-    expect(plan("Willy", " ")).toHaveProperty("error");
+    expect(plan("Willy", " ")).toMatchObject({
+      mutation: {
+        operation: "create",
+        instance: { driver: claude, config: { managedAccountId: accountId } },
+      },
+    });
   });
 
   it("edits the name and folder without dropping the instance's other settings", () => {
