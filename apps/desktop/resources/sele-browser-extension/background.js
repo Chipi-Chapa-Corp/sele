@@ -461,29 +461,6 @@ async function perform(method, params) {
       const dataUrl = await chrome.tabs.captureTab(id, { format: "png" });
       return { dataUrl };
     }
-    if (method === "evaluateFirefox") {
-      if (!tab.url.startsWith("http:") && !tab.url.startsWith("https:"))
-        throw new Error("Navigate to an HTTP or HTTPS page first.");
-      const [result] = await chrome.scripting.executeScript({
-        target: { tabId: id },
-        world: "MAIN",
-        func: (expression, expectedUrl) => {
-          if (location.href !== expectedUrl) return { error: "The page navigated. Try again." };
-          try {
-            // oxlint-disable-next-line eslint/no-eval -- Executes the requested expression in the page world, without extension APIs.
-            const evaluated = (0, eval)(expression);
-            return Promise.resolve(evaluated).then(
-              (value) => ({ value: value === undefined ? null : value }),
-              (error) => ({ error: error instanceof Error ? error.message : String(error) }),
-            );
-          } catch (error) {
-            return { error: error instanceof Error ? error.message : String(error) };
-          }
-        },
-        args: [String(params.expression ?? ""), tab.url],
-      });
-      return firefoxResult(result);
-    }
     if (
       method !== "operateFirefox" ||
       ![

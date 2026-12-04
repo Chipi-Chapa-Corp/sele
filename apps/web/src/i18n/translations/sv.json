@@ -7476,8 +7476,8 @@
   "c062521c475d6cf9": "Lägg till miljö",
   "0d8947261822cc8b": "Leverantör",
   "0cb2f5759293d601": "Identitet",
-  "66fbd8449b692cbd": "Konfiguration",
   "f61e2c755b9f0409": "Logga in",
+  "66fbd8449b692cbd": "Konfiguration",
   "938f33718a9bf909": "Instans-ID krävs.",
   "3420908229acba15": "Instans-ID får vara högst 64 tecken.",
   "ff486e0f7aa61bc5": "Instans-ID måste börja med en bokstav och bara innehålla bokstäver, siffror, '-' eller '_'.",
@@ -8016,6 +8016,7 @@
   "c90a45a10db86af5": "Koda med ditt ChatGPT-abonnemang.",
   "d43976af7b997730": "ChatGPT-konto",
   "295f36f0566f198b": "Förbereder inloggning.",
+  "5bee53e8f73ed9c6": "Kunde inte kopiera inloggningslänken.",
   "f611919565de83ce": "Konfigurationen av Codex misslyckades. Försök igen.",
   "9cc9553abade2fb9": "ChatGPT-inloggningen kunde inte slutföras. Försök igen.",
   "65e94ac9510539b6": "ChatGPT-inloggningen i den primära miljön avbröts. Försök igen.",
@@ -8038,6 +8039,7 @@
   "54e19e5408c831c7": "Öppna ChatGPT-inloggning",
   "cf215059a6af6964": "Öppna inloggningssidan",
   "ded2c1b352def757": "Loggar in...",
+  "1dea42922c13841d": "Kopiera inloggningslänk",
   "ec921e74dbd3d95e": "Omdirigerings-URL för ChatGPT-inloggning",
   "eb7c76d051ea05f0": "Klistra in URL:en från inloggningsfliken",
   "9b5fbf1553719ccf": "Problem med att logga in?",
@@ -9118,6 +9120,7 @@
   "a6f0345697704afa": "Läser in meddelanden om öppen källkod…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
+  "27327cea2f808645": "Revealed {file} in your file manager.",
   "85e203cb5fd0b3a8": "Det gick inte att ändra skrivbordsdelningen.",
   "640cdabf8284ce89": "Skrivbordsdelning",
   "071f27f9c1a18e6e": "Låt agenter inspektera och automatisera flikar i din vanliga Chrome-, Opera- eller Firefox-profil, eller styra ditt delade Linux-skrivbord.",
@@ -9125,20 +9128,20 @@
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
   "fc3218b755579619": "Checking connection…",
-  "2f99329f5d5354b3": [
-    "In Firefox, open ",
+  "b7ec6af313de96c9": [
+    "Install ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " and select Load Temporary Add-on. Choose ",
+    " in Firefox or Zen by dragging it onto a browser window (or via ",
     {
       "i": 2,
       "k": "_gt_value_2",
       "v": "v"
     },
-    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+    " → Install Add-on From File), then open Sele Browser Connection and paste the pairing address."
   ],
   "0a17a587d9532b19": [
     "In ",
@@ -9150,6 +9153,7 @@
     ", enable Developer mode and load the bundled extension folder. Open Sele Browser Connection and paste the pairing address."
   ],
   "32ccd108a256663d": "Copy pairing address",
+  "038de5f67b131ed8": "Show add-on (.xpi)",
   "add06ac1ad25021b": "Open extension folder",
   "89fc10a6c3047682": [
     "Pair ",
@@ -9381,8 +9385,6 @@
   "edaebeea1915f9c1": "Konto",
   "249cfb7532e0b380": "Inloggningsmetod",
   "8e184b3520eac9bc": "Leverantörens standard",
-  "1dea42922c13841d": "Kopiera inloggningslänk",
-  "5bee53e8f73ed9c6": "Kunde inte kopiera inloggningslänken.",
   "31ec0bc3424717ae": "Avbryt inloggning",
   "99bb27b91bab1824": "Byt konto",
   "bab85ed5989ef4df": "Försök logga in igen",

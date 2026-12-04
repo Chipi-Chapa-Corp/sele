@@ -61,7 +61,7 @@ export const FirefoxTabTool = Tool.make("firefox_tab", {
   failure,
   dependencies,
   success: PairedBrowserResult,
-  description: `Use for work in the user's paired Firefox profile. ${pairedBrowserGuidance} Firefox uploads accept up to 8 MiB. diagnostics returns recent resource timings. Use desktop sharing for native dialogs.`,
+  description: `Use for work in the user's paired Firefox profile. ${pairedBrowserGuidance} Firefox uploads accept up to 8 MiB. diagnostics returns resource timings. evaluate is unsupported; use desktop sharing for dialogs.`,
 })
   .annotate(Tool.Title, "Control paired Firefox")
   .annotate(Tool.OpenWorld, true)

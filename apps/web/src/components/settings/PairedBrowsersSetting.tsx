@@ -72,6 +72,9 @@ function BrowserConnection({ browser }: { browser: PairedBrowser }) {
     }
     setState(next);
     if (action === "copyAddress") setNotice(gt("Pairing address copied."));
+    if (action === "showExtension" && browser === "firefox") {
+      setNotice(gt("Revealed {file} in your file manager.", { file: "sele-firefox-addon.xpi" }));
+    }
   };
 
   const status = state?.status;
@@ -98,10 +101,9 @@ function BrowserConnection({ browser }: { browser: PairedBrowser }) {
         <p className="text-xs text-muted-foreground">
           {browser === "firefox" ? (
             <T>
-              In Firefox, open <Var>{"about:debugging#/runtime/this-firefox"}</Var> and select Load
-              Temporary Add-on. Choose <Var>{"manifest.json"}</Var> in the extension folder, then
-              open Sele Browser Connection and paste the pairing address. Reload the add-on after
-              restarting Firefox.
+              Install <Var>{"sele-firefox-addon.xpi"}</Var> in Firefox or Zen by dragging it onto a
+              browser window (or via <Var>{"about:addons"}</Var> → Install Add-on From File), then
+              open Sele Browser Connection and paste the pairing address.
             </T>
           ) : (
             <T>
@@ -138,7 +140,7 @@ function BrowserConnection({ browser }: { browser: PairedBrowser }) {
               disabled={busy}
               onClick={() => void run("showExtension")}
             >
-              <T>Open extension folder</T>
+              {browser === "firefox" ? <T>Show add-on (.xpi)</T> : <T>Open extension folder</T>}
             </Button>
             <Button
               size="sm"

@@ -7436,8 +7436,8 @@
   "c062521c475d6cf9": "環境を追加",
   "0d8947261822cc8b": "プロバイダー",
   "0cb2f5759293d601": "ID",
-  "66fbd8449b692cbd": "構成",
   "f61e2c755b9f0409": "サインイン",
+  "66fbd8449b692cbd": "構成",
   "938f33718a9bf909": "インスタンス ID は必須です。",
   "3420908229acba15": "インスタンス ID は 64 文字以内にしてください。",
   "ff486e0f7aa61bc5": "インスタンス ID は英字で始め、英字、数字、'-'、'_' のみを使用してください。",
@@ -7972,6 +7972,7 @@
   "c90a45a10db86af5": "ChatGPT のサブスクリプションでコーディングします。",
   "d43976af7b997730": "ChatGPT アカウント",
   "295f36f0566f198b": "サインインを準備しています。",
+  "5bee53e8f73ed9c6": "サインインリンクをコピーできませんでした。",
   "f611919565de83ce": "Codex のセットアップに失敗しました。もう一度お試しください。",
   "9cc9553abade2fb9": "ChatGPT のサインインを完了できませんでした。もう一度お試しください。",
   "65e94ac9510539b6": "プライマリ環境での ChatGPT のサインインが中断されました。もう一度お試しください。",
@@ -7994,6 +7995,7 @@
   "54e19e5408c831c7": "ChatGPT のサインインを開く",
   "cf215059a6af6964": "サインインページを開く",
   "ded2c1b352def757": "サインインしています...",
+  "1dea42922c13841d": "サインインリンクをコピー",
   "ec921e74dbd3d95e": "ChatGPT のサインインのリダイレクト URL",
   "eb7c76d051ea05f0": "サインインタブの URL を貼り付けてください",
   "9b5fbf1553719ccf": "サインインで問題が発生していますか？",
@@ -9067,6 +9069,7 @@
   "a6f0345697704afa": "オープンソースの通知を読み込んでいます…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
+  "27327cea2f808645": "Revealed {file} in your file manager.",
   "85e203cb5fd0b3a8": "デスクトップ共有を変更できませんでした。",
   "640cdabf8284ce89": "デスクトップ共有",
   "071f27f9c1a18e6e": "エージェントが通常の Chrome、Opera、または Firefox プロファイルのタブを調査・操作したり、共有された Linux デスクトップを操作したりできるようにします。",
@@ -9074,20 +9077,20 @@
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
   "fc3218b755579619": "Checking connection…",
-  "2f99329f5d5354b3": [
-    "In Firefox, open ",
+  "b7ec6af313de96c9": [
+    "Install ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " and select Load Temporary Add-on. Choose ",
+    " in Firefox or Zen by dragging it onto a browser window (or via ",
     {
       "i": 2,
       "k": "_gt_value_2",
       "v": "v"
     },
-    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+    " → Install Add-on From File), then open Sele Browser Connection and paste the pairing address."
   ],
   "0a17a587d9532b19": [
     "In ",
@@ -9099,6 +9102,7 @@
     ", enable Developer mode and load the bundled extension folder. Open Sele Browser Connection and paste the pairing address."
   ],
   "32ccd108a256663d": "Copy pairing address",
+  "038de5f67b131ed8": "Show add-on (.xpi)",
   "add06ac1ad25021b": "Open extension folder",
   "89fc10a6c3047682": [
     "Pair ",
@@ -9331,8 +9335,6 @@
   "edaebeea1915f9c1": "アカウント",
   "249cfb7532e0b380": "サインイン方法",
   "8e184b3520eac9bc": "プロバイダーのデフォルト",
-  "1dea42922c13841d": "サインインリンクをコピー",
-  "5bee53e8f73ed9c6": "サインインリンクをコピーできませんでした。",
   "31ec0bc3424717ae": "サインインをキャンセル",
   "99bb27b91bab1824": "アカウントを変更",
   "bab85ed5989ef4df": "サインインを再試行",

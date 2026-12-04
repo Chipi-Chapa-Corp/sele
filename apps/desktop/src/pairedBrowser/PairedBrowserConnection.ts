@@ -576,16 +576,9 @@ export class PairedBrowserConnection {
       );
     }
     if (action.type === "evaluate") {
-      const result = await request<{ value?: unknown }>("evaluateFirefox", {
-        owner,
-        tabId,
-        expression: action.expression,
-      });
-      return {
-        tabId,
-        description: `Evaluated script in Firefox tab ${tabId}.`,
-        value: result?.value ?? null,
-      };
+      throw new Error(
+        "Firefox add-ons cannot evaluate arbitrary JavaScript expressions. Use snapshot, click, fill, type, or the built-in browser instead.",
+      );
     }
     if (action.type === "wait_for") {
       await waitForCondition(this.name, action.timeoutMs ?? 15_000, async () => {

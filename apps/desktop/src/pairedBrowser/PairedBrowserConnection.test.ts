@@ -82,11 +82,6 @@ async function extension(address: string, origin = extensionOrigin) {
         operated.push(method);
         result = { dataUrl: `data:image/png;base64,${SAMPLE_PNG_BASE64}` };
         break;
-      case "evaluateFirefox":
-        expect(tab?.owner === undefined || tab.owner === params.owner).toBe(true);
-        operated.push(method);
-        result = { value: 42 };
-        break;
       case "operateFirefox":
         expect(tab?.owner === undefined || tab.owner === params.owner).toBe(true);
         operated.push(params.action.eventType ?? params.action.type);
@@ -245,7 +240,7 @@ describe("paired browser tabs", () => {
     expect(operaExtension.tabs.has(tabId!)).toBe(false);
   });
 
-  it("supports Firefox snapshots with screenshots, evaluate, wait_for, and isolates foreign chats", async () => {
+  it("supports Firefox snapshots with screenshots, wait_for, rejects evaluate, and isolates foreign chats", async () => {
     const firefox = browser("Firefox");
     await firefox.pair();
     const rejected = new WebSocket(firefox.pairingAddress!, { origin: extensionOrigin });
@@ -279,9 +274,9 @@ describe("paired browser tabs", () => {
     await firefox.invoke("chat-a", { type: "hover", tabId: tabId!, x: 10, y: 20 });
     await firefox.invoke("chat-a", { type: "scroll", tabId: tabId!, deltaY: 120 });
     await firefox.invoke("chat-a", { type: "type", tabId: tabId!, text: "abc" });
-    expect(
-      await firefox.invoke("chat-a", { type: "evaluate", tabId: tabId!, expression: "40 + 2" }),
-    ).toMatchObject({ value: 42 });
+    await expect(
+      firefox.invoke("chat-a", { type: "evaluate", tabId: tabId!, expression: "40 + 2" }),
+    ).rejects.toThrow("Firefox add-ons cannot evaluate arbitrary JavaScript");
     await firefox.invoke("chat-a", { type: "wait_for", tabId: tabId!, text: "ok", timeoutMs: 500 });
     await firefox.invoke("chat-a", { type: "press", tabId: tabId!, key: "Enter" });
     await firefox.invoke("chat-a", { type: "close", tabId: tabId! });
@@ -293,7 +288,6 @@ describe("paired browser tabs", () => {
       "hover",
       "scroll",
       "type",
-      "evaluateFirefox",
       "wait_check",
       "keyDown",
       "keyUp",

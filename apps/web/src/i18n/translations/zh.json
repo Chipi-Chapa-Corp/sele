@@ -7483,8 +7483,8 @@
   "c062521c475d6cf9": "添加环境",
   "0d8947261822cc8b": "提供方",
   "0cb2f5759293d601": "标识",
-  "66fbd8449b692cbd": "配置",
   "f61e2c755b9f0409": "登录",
+  "66fbd8449b692cbd": "配置",
   "938f33718a9bf909": "请输入实例 ID。",
   "3420908229acba15": "实例 ID 不能超过 64 个字符。",
   "ff486e0f7aa61bc5": "实例 ID 必须以字母开头，只能包含字母、数字、“-”或“_”。",
@@ -8026,6 +8026,7 @@
   "c90a45a10db86af5": "使用你的 ChatGPT 订阅编程。",
   "d43976af7b997730": "ChatGPT 账户",
   "295f36f0566f198b": "正在准备登录。",
+  "5bee53e8f73ed9c6": "无法复制登录链接。",
   "f611919565de83ce": "Codex 设置失败。请重试。",
   "9cc9553abade2fb9": "无法完成 ChatGPT 登录。请重试。",
   "65e94ac9510539b6": "主环境上的 ChatGPT 登录已中断。请重试。",
@@ -8048,6 +8049,7 @@
   "54e19e5408c831c7": "打开 ChatGPT 登录页面",
   "cf215059a6af6964": "打开登录页面",
   "ded2c1b352def757": "正在登录…",
+  "1dea42922c13841d": "复制登录链接",
   "ec921e74dbd3d95e": "ChatGPT 登录重定向 URL",
   "eb7c76d051ea05f0": "粘贴登录标签页中的 URL",
   "9b5fbf1553719ccf": "登录遇到问题？",
@@ -9126,6 +9128,7 @@
   "a6f0345697704afa": "正在加载开源声明…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
+  "27327cea2f808645": "Revealed {file} in your file manager.",
   "85e203cb5fd0b3a8": "无法更改桌面共享状态。",
   "640cdabf8284ce89": "桌面共享",
   "071f27f9c1a18e6e": "允许智能体查看并自动化你日常 Chrome、Opera 或 Firefox 配置文件中的标签页，或控制共享的 Linux 桌面。",
@@ -9133,20 +9136,20 @@
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
   "fc3218b755579619": "Checking connection…",
-  "2f99329f5d5354b3": [
-    "In Firefox, open ",
+  "b7ec6af313de96c9": [
+    "Install ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " and select Load Temporary Add-on. Choose ",
+    " in Firefox or Zen by dragging it onto a browser window (or via ",
     {
       "i": 2,
       "k": "_gt_value_2",
       "v": "v"
     },
-    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+    " → Install Add-on From File), then open Sele Browser Connection and paste the pairing address."
   ],
   "0a17a587d9532b19": [
     "In ",
@@ -9158,6 +9161,7 @@
     ", enable Developer mode and load the bundled extension folder. Open Sele Browser Connection and paste the pairing address."
   ],
   "32ccd108a256663d": "Copy pairing address",
+  "038de5f67b131ed8": "Show add-on (.xpi)",
   "add06ac1ad25021b": "Open extension folder",
   "89fc10a6c3047682": [
     "Pair ",
@@ -9390,8 +9394,6 @@
   "edaebeea1915f9c1": "账户",
   "249cfb7532e0b380": "登录方式",
   "8e184b3520eac9bc": "提供方默认",
-  "1dea42922c13841d": "复制登录链接",
-  "5bee53e8f73ed9c6": "无法复制登录链接。",
   "31ec0bc3424717ae": "取消登录",
   "99bb27b91bab1824": "切换账户",
   "bab85ed5989ef4df": "重试登录",

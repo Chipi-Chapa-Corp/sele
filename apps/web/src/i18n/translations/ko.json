@@ -7439,8 +7439,8 @@
   "c062521c475d6cf9": "환경 추가",
   "0d8947261822cc8b": "제공자",
   "0cb2f5759293d601": "ID",
-  "66fbd8449b692cbd": "구성",
   "f61e2c755b9f0409": "로그인",
+  "66fbd8449b692cbd": "구성",
   "938f33718a9bf909": "인스턴스 ID는 필수입니다.",
   "3420908229acba15": "인스턴스 ID는 64자 이하여야 합니다.",
   "ff486e0f7aa61bc5": "인스턴스 ID는 문자로 시작해야 하며 문자, 숫자, '-', '_'만 사용할 수 있습니다.",
@@ -7974,6 +7974,7 @@
   "c90a45a10db86af5": "ChatGPT 구독으로 코딩하세요.",
   "d43976af7b997730": "ChatGPT 계정",
   "295f36f0566f198b": "로그인을 준비하는 중입니다.",
+  "5bee53e8f73ed9c6": "로그인 링크를 복사할 수 없습니다.",
   "f611919565de83ce": "Codex 설정에 실패했습니다. 다시 시도하세요.",
   "9cc9553abade2fb9": "ChatGPT 로그인을 완료할 수 없습니다. 다시 시도하세요.",
   "65e94ac9510539b6": "기본 환경의 ChatGPT 로그인이 중단되었습니다. 다시 시도하세요.",
@@ -7996,6 +7997,7 @@
   "54e19e5408c831c7": "ChatGPT 로그인 열기",
   "cf215059a6af6964": "로그인 페이지 열기",
   "ded2c1b352def757": "로그인하는 중...",
+  "1dea42922c13841d": "로그인 링크 복사",
   "ec921e74dbd3d95e": "ChatGPT 로그인 리디렉션 URL",
   "eb7c76d051ea05f0": "로그인 탭의 URL 붙여 넣기",
   "9b5fbf1553719ccf": "로그인에 문제가 있나요?",
@@ -9070,6 +9072,7 @@
   "a6f0345697704afa": "오픈 소스 고지 불러오는 중…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
+  "27327cea2f808645": "Revealed {file} in your file manager.",
   "85e203cb5fd0b3a8": "데스크톱 공유를 변경할 수 없습니다.",
   "640cdabf8284ce89": "데스크톱 공유",
   "071f27f9c1a18e6e": "에이전트가 기본 Chrome, Opera 또는 Firefox 프로필의 탭을 확인하고 자동화하거나 공유된 Linux 데스크톱을 제어할 수 있도록 허용합니다.",
@@ -9077,20 +9080,20 @@
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
   "fc3218b755579619": "Checking connection…",
-  "2f99329f5d5354b3": [
-    "In Firefox, open ",
+  "b7ec6af313de96c9": [
+    "Install ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " and select Load Temporary Add-on. Choose ",
+    " in Firefox or Zen by dragging it onto a browser window (or via ",
     {
       "i": 2,
       "k": "_gt_value_2",
       "v": "v"
     },
-    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+    " → Install Add-on From File), then open Sele Browser Connection and paste the pairing address."
   ],
   "0a17a587d9532b19": [
     "In ",
@@ -9102,6 +9105,7 @@
     ", enable Developer mode and load the bundled extension folder. Open Sele Browser Connection and paste the pairing address."
   ],
   "32ccd108a256663d": "Copy pairing address",
+  "038de5f67b131ed8": "Show add-on (.xpi)",
   "add06ac1ad25021b": "Open extension folder",
   "89fc10a6c3047682": [
     "Pair ",
@@ -9333,8 +9337,6 @@
   "edaebeea1915f9c1": "계정",
   "249cfb7532e0b380": "로그인 방법",
   "8e184b3520eac9bc": "제공자 기본값",
-  "1dea42922c13841d": "로그인 링크 복사",
-  "5bee53e8f73ed9c6": "로그인 링크를 복사할 수 없습니다.",
   "31ec0bc3424717ae": "로그인 취소",
   "99bb27b91bab1824": "계정 변경",
   "bab85ed5989ef4df": "로그인 다시 시도",

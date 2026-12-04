@@ -17,6 +17,11 @@ import * as Schema from "effect/Schema";
 
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 import * as ElectronSafeStorage from "../electron/ElectronSafeStorage.ts";
+import {
+  FIREFOX_ADDON_FILENAME,
+  SHARED_EXTENSION_FILES,
+  materializeFirefoxAddonXpi,
+} from "./FirefoxAddonPackage.ts";
 import { PairedBrowserConnection } from "./PairedBrowserConnection.ts";
 
 class PairingSecretStoreUnavailable extends Schema.TaggedError<
@@ -148,32 +153,25 @@ const make = Effect.gen(function* () {
               break;
             }
             case "showExtension": {
-              const targetName = browser === "firefox" ? "firefox-extension" : "chromium-extension";
-              const directory = environment.path.join(folder, targetName);
-              await NodeFSP.mkdir(directory, { recursive: true, mode: 0o700 });
-              const sharedFiles = ["background.js", "popup.js", "popup.html", "popup.css"];
               if (browser === "firefox") {
-                await Promise.all([
-                  NodeFSP.cp(environment.path.join(extension, "firefox"), directory, {
-                    recursive: true,
-                  }),
-                  ...sharedFiles.map((file) =>
-                    NodeFSP.copyFile(
-                      environment.path.join(extension, file),
-                      environment.path.join(directory, file),
-                    ),
-                  ),
-                ]);
-              } else {
-                await Promise.all(
-                  ["manifest.json", ...sharedFiles].map((file) =>
-                    NodeFSP.copyFile(
-                      environment.path.join(extension, file),
-                      environment.path.join(directory, file),
-                    ),
-                  ),
-                );
+                const xpiPath = environment.path.join(folder, FIREFOX_ADDON_FILENAME);
+                await materializeFirefoxAddonXpi(extension, xpiPath);
+                shell.showItemInFolder(xpiPath);
+                break;
               }
+              const directory = environment.path.join(folder, "chromium-extension");
+              await NodeFSP.mkdir(environment.path.join(directory, "icons"), {
+                recursive: true,
+                mode: 0o700,
+              });
+              await Promise.all(
+                ["manifest.json", ...SHARED_EXTENSION_FILES].map((file) =>
+                  NodeFSP.copyFile(
+                    environment.path.join(extension, file),
+                    environment.path.join(directory, file),
+                  ),
+                ),
+              );
               const error = await shell.openPath(directory);
               if (error) throw new Error("Unable to open the bundled browser extension folder.");
               break;

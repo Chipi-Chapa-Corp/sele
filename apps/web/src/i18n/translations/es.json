@@ -7470,8 +7470,8 @@
   "c062521c475d6cf9": "Añadir entorno",
   "0d8947261822cc8b": "Proveedor",
   "0cb2f5759293d601": "Identidad",
-  "66fbd8449b692cbd": "Configuración",
   "f61e2c755b9f0409": "Iniciar sesión",
+  "66fbd8449b692cbd": "Configuración",
   "938f33718a9bf909": "El ID de instancia es obligatorio.",
   "3420908229acba15": "El ID de instancia debe tener 64 caracteres o menos.",
   "ff486e0f7aa61bc5": "El ID de instancia debe empezar por una letra y usar solo letras, dígitos, '-' o '_'.",
@@ -8010,6 +8010,7 @@
   "c90a45a10db86af5": "Programa con tu suscripción de ChatGPT.",
   "d43976af7b997730": "Cuenta de ChatGPT",
   "295f36f0566f198b": "Preparando el inicio de sesión.",
+  "5bee53e8f73ed9c6": "No se pudo copiar el enlace de inicio de sesión.",
   "f611919565de83ce": "Falló la configuración de Codex. Vuelve a intentarlo.",
   "9cc9553abade2fb9": "No se pudo completar el inicio de sesión en ChatGPT. Vuelve a intentarlo.",
   "65e94ac9510539b6": "Se interrumpió el inicio de sesión en ChatGPT en el entorno principal. Vuelve a intentarlo.",
@@ -8032,6 +8033,7 @@
   "54e19e5408c831c7": "Abrir el inicio de sesión de ChatGPT",
   "cf215059a6af6964": "Abrir la página de inicio de sesión",
   "ded2c1b352def757": "Iniciando sesión...",
+  "1dea42922c13841d": "Copiar enlace de inicio de sesión",
   "ec921e74dbd3d95e": "URL de redirección del inicio de sesión de ChatGPT",
   "eb7c76d051ea05f0": "Pega la URL de la pestaña de inicio de sesión",
   "9b5fbf1553719ccf": "¿Problemas para iniciar sesión?",
@@ -9110,6 +9112,7 @@
   "a6f0345697704afa": "Cargando avisos de código abierto…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
+  "27327cea2f808645": "Revealed {file} in your file manager.",
   "85e203cb5fd0b3a8": "No se pudo cambiar la compartición de escritorio.",
   "640cdabf8284ce89": "Compartición de escritorio",
   "071f27f9c1a18e6e": "Permite a los agentes inspeccionar y automatizar pestañas en tu perfil habitual de Chrome, Opera o Firefox, o controlar tu escritorio Linux compartido.",
@@ -9117,20 +9120,20 @@
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
   "fc3218b755579619": "Checking connection…",
-  "2f99329f5d5354b3": [
-    "In Firefox, open ",
+  "b7ec6af313de96c9": [
+    "Install ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " and select Load Temporary Add-on. Choose ",
+    " in Firefox or Zen by dragging it onto a browser window (or via ",
     {
       "i": 2,
       "k": "_gt_value_2",
       "v": "v"
     },
-    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+    " → Install Add-on From File), then open Sele Browser Connection and paste the pairing address."
   ],
   "0a17a587d9532b19": [
     "In ",
@@ -9142,6 +9145,7 @@
     ", enable Developer mode and load the bundled extension folder. Open Sele Browser Connection and paste the pairing address."
   ],
   "32ccd108a256663d": "Copy pairing address",
+  "038de5f67b131ed8": "Show add-on (.xpi)",
   "add06ac1ad25021b": "Open extension folder",
   "89fc10a6c3047682": [
     "Pair ",
@@ -9373,8 +9377,6 @@
   "edaebeea1915f9c1": "Cuenta",
   "249cfb7532e0b380": "Método de inicio de sesión",
   "8e184b3520eac9bc": "Predeterminado del proveedor",
-  "1dea42922c13841d": "Copiar enlace de inicio de sesión",
-  "5bee53e8f73ed9c6": "No se pudo copiar el enlace de inicio de sesión.",
   "31ec0bc3424717ae": "Cancelar inicio de sesión",
   "99bb27b91bab1824": "Cambiar de cuenta",
   "bab85ed5989ef4df": "Reintentar inicio de sesión",

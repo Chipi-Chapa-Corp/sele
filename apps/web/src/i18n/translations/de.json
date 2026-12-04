@@ -7469,8 +7469,8 @@
   "c062521c475d6cf9": "Umgebung hinzufügen",
   "0d8947261822cc8b": "Anbieter",
   "0cb2f5759293d601": "Identität",
-  "66fbd8449b692cbd": "Konfiguration",
   "f61e2c755b9f0409": "Anmelden",
+  "66fbd8449b692cbd": "Konfiguration",
   "938f33718a9bf909": "Instanz-ID ist erforderlich.",
   "3420908229acba15": "Die Instanz-ID darf höchstens 64 Zeichen lang sein.",
   "ff486e0f7aa61bc5": "Die Instanz-ID muss mit einem Buchstaben beginnen und darf nur Buchstaben, Ziffern, '-' oder '_' enthalten.",
@@ -8011,6 +8011,7 @@
   "c90a45a10db86af5": "Programmiere mit deinem ChatGPT-Abo.",
   "d43976af7b997730": "ChatGPT-Konto",
   "295f36f0566f198b": "Anmeldung wird vorbereitet.",
+  "5bee53e8f73ed9c6": "Der Anmeldelink konnte nicht kopiert werden.",
   "f611919565de83ce": "Codex-Einrichtung fehlgeschlagen. Versuche es erneut.",
   "9cc9553abade2fb9": "Die ChatGPT-Anmeldung konnte nicht abgeschlossen werden. Versuche es erneut.",
   "65e94ac9510539b6": "Die ChatGPT-Anmeldung in der primären Umgebung wurde unterbrochen. Versuche es erneut.",
@@ -8033,6 +8034,7 @@
   "54e19e5408c831c7": "ChatGPT-Anmeldung öffnen",
   "cf215059a6af6964": "Anmeldeseite öffnen",
   "ded2c1b352def757": "Wird angemeldet...",
+  "1dea42922c13841d": "Anmeldelink kopieren",
   "ec921e74dbd3d95e": "Weiterleitungs-URL der ChatGPT-Anmeldung",
   "eb7c76d051ea05f0": "Füge die URL aus dem Anmelde-Tab ein",
   "9b5fbf1553719ccf": "Probleme bei der Anmeldung?",
@@ -9112,6 +9114,7 @@
   "a6f0345697704afa": "Open-Source-Hinweise werden geladen…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
+  "27327cea2f808645": "Revealed {file} in your file manager.",
   "85e203cb5fd0b3a8": "Desktopfreigabe konnte nicht geändert werden.",
   "640cdabf8284ce89": "Desktopfreigabe",
   "071f27f9c1a18e6e": "Ermöglicht Agenten, Tabs in deinem regulären Chrome-, Opera- oder Firefox-Profil anzusehen und zu automatisieren oder deinen freigegebenen Linux-Desktop zu steuern.",
@@ -9119,20 +9122,20 @@
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
   "fc3218b755579619": "Checking connection…",
-  "2f99329f5d5354b3": [
-    "In Firefox, open ",
+  "b7ec6af313de96c9": [
+    "Install ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " and select Load Temporary Add-on. Choose ",
+    " in Firefox or Zen by dragging it onto a browser window (or via ",
     {
       "i": 2,
       "k": "_gt_value_2",
       "v": "v"
     },
-    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+    " → Install Add-on From File), then open Sele Browser Connection and paste the pairing address."
   ],
   "0a17a587d9532b19": [
     "In ",
@@ -9144,6 +9147,7 @@
     ", enable Developer mode and load the bundled extension folder. Open Sele Browser Connection and paste the pairing address."
   ],
   "32ccd108a256663d": "Copy pairing address",
+  "038de5f67b131ed8": "Show add-on (.xpi)",
   "add06ac1ad25021b": "Open extension folder",
   "89fc10a6c3047682": [
     "Pair ",
@@ -9375,8 +9379,6 @@
   "edaebeea1915f9c1": "Konto",
   "249cfb7532e0b380": "Anmeldemethode",
   "8e184b3520eac9bc": "Anbieterstandard",
-  "1dea42922c13841d": "Anmeldelink kopieren",
-  "5bee53e8f73ed9c6": "Der Anmeldelink konnte nicht kopiert werden.",
   "31ec0bc3424717ae": "Anmeldung abbrechen",
   "99bb27b91bab1824": "Konto wechseln",
   "bab85ed5989ef4df": "Anmeldung wiederholen",

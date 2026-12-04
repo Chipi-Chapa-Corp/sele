@@ -7470,8 +7470,8 @@
   "c062521c475d6cf9": "Adicionar ambiente",
   "0d8947261822cc8b": "Provedor",
   "0cb2f5759293d601": "Identidade",
-  "66fbd8449b692cbd": "Configuração",
   "f61e2c755b9f0409": "Login",
+  "66fbd8449b692cbd": "Configuração",
   "938f33718a9bf909": "O ID da instância é obrigatório.",
   "3420908229acba15": "O ID da instância precisa ter até 64 caracteres.",
   "ff486e0f7aa61bc5": "O ID da instância precisa começar com uma letra e usar só letras, dígitos, '-' ou '_'.",
@@ -8010,6 +8010,7 @@
   "c90a45a10db86af5": "Programe com sua assinatura do ChatGPT.",
   "d43976af7b997730": "Conta do ChatGPT",
   "295f36f0566f198b": "Preparando o login.",
+  "5bee53e8f73ed9c6": "Não foi possível copiar o link de login.",
   "f611919565de83ce": "Falha na configuração do Codex. Tente novamente.",
   "9cc9553abade2fb9": "Não foi possível concluir o login no ChatGPT. Tente novamente.",
   "65e94ac9510539b6": "O login no ChatGPT no ambiente principal foi interrompido. Tente novamente.",
@@ -8032,6 +8033,7 @@
   "54e19e5408c831c7": "Abrir o login do ChatGPT",
   "cf215059a6af6964": "Abrir a página de login",
   "ded2c1b352def757": "Entrando...",
+  "1dea42922c13841d": "Copiar link de login",
   "ec921e74dbd3d95e": "URL de redirecionamento do login do ChatGPT",
   "eb7c76d051ea05f0": "Cole a URL da aba de login",
   "9b5fbf1553719ccf": "Problemas para entrar?",
@@ -9111,6 +9113,7 @@
   "a6f0345697704afa": "Carregando avisos de código aberto…",
   "e28fe81d66bc260f": "Could not change the browser connection.",
   "9f0cd54169b57887": "Pairing address copied.",
+  "27327cea2f808645": "Revealed {file} in your file manager.",
   "85e203cb5fd0b3a8": "Não foi possível alterar o compartilhamento da área de trabalho.",
   "640cdabf8284ce89": "Compartilhamento da área de trabalho",
   "071f27f9c1a18e6e": "Permite que agentes inspecionem e automatizem abas no seu perfil normal do Chrome, Opera ou Firefox, ou controlem sua área de trabalho Linux compartilhada.",
@@ -9118,20 +9121,20 @@
   "c0a07a5632df9ce6": "Disconnected",
   "9137b57c8f1b7e81": "Connection needs attention",
   "fc3218b755579619": "Checking connection…",
-  "2f99329f5d5354b3": [
-    "In Firefox, open ",
+  "b7ec6af313de96c9": [
+    "Install ",
     {
       "i": 1,
       "k": "_gt_value_1",
       "v": "v"
     },
-    " and select Load Temporary Add-on. Choose ",
+    " in Firefox or Zen by dragging it onto a browser window (or via ",
     {
       "i": 2,
       "k": "_gt_value_2",
       "v": "v"
     },
-    " in the extension folder, then open Sele Browser Connection and paste the pairing address. Reload the add-on after restarting Firefox."
+    " → Install Add-on From File), then open Sele Browser Connection and paste the pairing address."
   ],
   "0a17a587d9532b19": [
     "In ",
@@ -9143,6 +9146,7 @@
     ", enable Developer mode and load the bundled extension folder. Open Sele Browser Connection and paste the pairing address."
   ],
   "32ccd108a256663d": "Copy pairing address",
+  "038de5f67b131ed8": "Show add-on (.xpi)",
   "add06ac1ad25021b": "Open extension folder",
   "89fc10a6c3047682": [
     "Pair ",
@@ -9375,8 +9379,6 @@
   "edaebeea1915f9c1": "Conta",
   "249cfb7532e0b380": "Método de login",
   "8e184b3520eac9bc": "Padrão do provedor",
-  "1dea42922c13841d": "Copiar link de login",
-  "5bee53e8f73ed9c6": "Não foi possível copiar o link de login.",
   "31ec0bc3424717ae": "Cancelar login",
   "99bb27b91bab1824": "Trocar de conta",
   "bab85ed5989ef4df": "Tentar entrar novamente",
