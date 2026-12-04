@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.3.0" date="2026-12-04">
+      <description>
+        <p>Bundled a Mozilla-signed Firefox add-on (.xpi) for permanent installation in Firefox and Zen without temporary add-on reloads, and added in-app sign-in for separate Claude accounts.</p>
+      </description>
+    </release>
     <release version="4.2.1" date="2026-12-01">
       <description>
         <p>Mounted host /tmp in Flatpak builds so images, previews, and other temporary files written by host coding agents render in Sele.</p>
