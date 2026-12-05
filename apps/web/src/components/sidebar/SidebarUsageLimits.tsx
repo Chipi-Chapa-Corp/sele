@@ -76,7 +76,7 @@ function SidebarUsagePieceItem({
           <Link
             to="/usage"
             onClick={onOpenUsage}
-            aria-label={gt("{label}: {left}% left", { label: entry.window.label, left })}
+            aria-label={gt`${{ label: entry.window.label }}: ${{ left }}% left`}
             data-sidebar-usage-piece={piece.slot}
             className={cn(
               "group flex h-5 min-w-0 cursor-pointer items-center rounded-md px-1 outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-sidebar-row-active data-popup-open:bg-sidebar-row-hover",
@@ -104,7 +104,7 @@ function SidebarUsagePieceItem({
           ) : (
             <LimitWindowTooltip window={entry.window} now={now} accountLabel={entry.accountLabel} />
           )}
-          <span className="text-muted-foreground">{gt("Open usage")}</span>
+          <span className="text-muted-foreground">{gt`Open usage`}</span>
         </div>
       </TooltipPopup>
     </Tooltip>
@@ -125,7 +125,7 @@ export function SidebarUsageLimits({
   const m = useMessages();
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
-  const defaultTitle = gt("Usage limits");
+  const defaultTitle = gt`Usage limits`;
   const resolved = resolveSidebarUsageModel(
     { providerInstanceId, model, providers, sources, now, defaultTitle },
     m,
@@ -185,10 +185,7 @@ export function SidebarUsageLimits({
               <Link
                 to="/usage"
                 onClick={onOpenUsage}
-                aria-label={gt("{label}: {value}", {
-                  label: unavailableTitle,
-                  value: gt("Unavailable"),
-                })}
+                aria-label={gt`${{ label: unavailableTitle }}: ${{ value: gt`Unavailable` }}`}
                 className="group flex h-6 cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 text-xs outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-sidebar-row-active data-popup-open:bg-sidebar-row-hover"
               />
             }
@@ -197,13 +194,13 @@ export function SidebarUsageLimits({
               {unavailableTitle}
             </span>
             <span className="shrink-0 font-medium text-sidebar-muted-foreground">
-              {gt("Unavailable")}
+              {gt`Unavailable`}
             </span>
           </TooltipTrigger>
           <TooltipPopup side="top" sideOffset={8}>
             <div className="flex flex-col gap-0.5">
               <span className="text-foreground">{resolved.notice}</span>
-              <span className="text-muted-foreground">{gt("Open usage")}</span>
+              <span className="text-muted-foreground">{gt`Open usage`}</span>
             </div>
           </TooltipPopup>
         </Tooltip>

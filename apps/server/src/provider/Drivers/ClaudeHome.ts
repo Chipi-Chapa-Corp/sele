@@ -12,6 +12,7 @@ import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
+import { parseGitfileTarget } from "../../project/worktreeContainer.ts";
 import { readClaudeSettingsEnv } from "./ClaudeSkills.ts";
 
 const quotePath = Schema.encodeSync(Schema.fromJsonString(Schema.String));
@@ -92,7 +93,7 @@ const CLAUDE_HOST_SESSION_VARIABLES = [
  * Claude Code reads its entrypoint from the process env, not its settings `env`, so T3 Code applies that override itself.
  */
 export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnvironment")(function* (
-  config: ClaudeHomeSettings,
+  config: ClaudeHomeSettings & { readonly enabled?: boolean },
   instanceEnvironment: ProviderInstanceEnvironment | undefined,
   hostEnvironment: NodeJS.ProcessEnv,
 ) {
@@ -108,6 +109,8 @@ export const mergeClaudeProcessEnvironment = Effect.fn("mergeClaudeProcessEnviro
   const accountEnvironment = isManagedClaudeAccount(config)
     ? yield* makeClaudeEnvironment(config, environment)
     : environment;
+  // A turned-off Claude never runs, so its settings stay unread.
+  if (config.enabled === false) return accountEnvironment;
   const settingsEntrypoint = (yield* readClaudeSettingsEnv(config, undefined, accountEnvironment))
     .CLAUDE_CODE_ENTRYPOINT;
   return settingsEntrypoint
@@ -136,7 +139,7 @@ const mainCheckoutRoot = Effect.fnUntraced(function* (checkout: string) {
   const path = yield* Path.Path;
   return yield* fileSystem.readFileString(path.join(checkout, ".git")).pipe(
     Effect.flatMap((pointer) => {
-      const gitDir = /^gitdir:\s*(.+)$/m.exec(pointer)?.[1]?.trim();
+      const gitDir = parseGitfileTarget(pointer);
       if (gitDir === undefined) return Effect.succeed(checkout);
       const worktreeGitDir = path.resolve(checkout, gitDir);
       return fileSystem.readFileString(path.join(worktreeGitDir, "commondir")).pipe(

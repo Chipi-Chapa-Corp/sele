@@ -87,7 +87,7 @@ export function FilePopupHost(props: {
   const workspaceReady = props.projectName !== null && Boolean(props.workspaceRoot);
   const open = surface !== null && (attachment !== undefined || workspaceReady);
   const relativePath = surface?.kind === "file" ? surface.relativePath : null;
-  const title = relativePath?.split(/[\\/]/).at(-1) || props.projectName || gt("Files");
+  const title = relativePath?.split(/[\\/]/).at(-1) || props.projectName || gt`Files`;
 
   const popupStyle: CSSProperties | undefined =
     expanded || savedSize === null
@@ -100,19 +100,19 @@ export function FilePopupHost(props: {
   const headerActions = (
     <div className="flex shrink-0 items-center gap-0.5">
       <PopupHeaderButton
-        label={gt("Open in right sidebar")}
+        label={gt`Open in right sidebar`}
         onClick={() => useRightPanelStore.getState().moveFilePopupToSidebar()}
       >
         <PanelRightIcon className="size-3.5" />
       </PopupHeaderButton>
       <PopupHeaderButton
-        label={expanded ? gt("Restore size") : gt("Maximize")}
+        label={expanded ? gt`Restore size` : gt`Maximize`}
         onClick={() => setExpanded((current) => !current)}
       >
         {expanded ? <Minimize2Icon className="size-3.5" /> : <Maximize2Icon className="size-3.5" />}
       </PopupHeaderButton>
       <PopupHeaderButton
-        label={gt("Close")}
+        label={gt`Close`}
         onClick={() => useRightPanelStore.getState().closeFilePopup()}
       >
         <XIcon className="size-3.5" />
@@ -193,7 +193,7 @@ export function FilePopupHost(props: {
                 popupRef={popupRef}
                 savedSize={savedSize}
                 onResize={setSavedSize}
-                label={gt("Resize file popup")}
+                label={gt`Resize file popup`}
                 dataSlot="file-popup-resize-handle"
               />
             ) : null}

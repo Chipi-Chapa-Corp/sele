@@ -15,7 +15,7 @@ import {
   type RunId,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -80,6 +80,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     setThreadError,
   } = input;
   const navigate = useNavigate();
+  const router = useRouter();
   const createAttachmentAssetUrl = useAtomQueryRunner(assetEnvironment.createUrl, {
     reportFailure: false,
     refresh: true,
@@ -114,9 +115,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
       setThreadError(
         activeThread.id,
         m(
-          msg("Reconnect {environment} before reverting checkpoints.", {
-            environment: activeEnvironmentUnavailableLabel,
-          }),
+          msg`Reconnect ${{ environment: activeEnvironmentUnavailableLabel }} before reverting checkpoints.`,
         ),
       );
       return;
@@ -166,6 +165,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
     readonly runId: RunId;
   }) => {
     if (!activeThread || activeEnvironmentUnavailable) return;
+    const sourcePathname = (router.state.resolvedLocation ?? router.state.location).pathname;
     const targetThreadId = newThreadId();
     const targetThreadRef = scopeThreadRef(environmentId, targetThreadId);
     const result = await forkThreadFromRun({
@@ -174,7 +174,7 @@ export function useTimelineRewind(input: TimelineRewindInput) {
         sourceThreadId: input.sourceThreadId,
         targetThreadId,
         runId: input.runId,
-        title: `${activeThread.title} fork`,
+        title: m(msg`${{ title: activeThread.title }} fork`),
       },
     });
     if (result._tag === "Failure") {
@@ -199,6 +199,8 @@ export function useTimelineRewind(input: TimelineRewindInput) {
       );
       return;
     }
+    // The source is the chat on screen; latestLocation also holds a pending navigation away from it.
+    if (router.latestLocation.pathname !== sourcePathname) return;
     await navigate({
       to: "/$environmentId/$threadId",
       params: buildThreadRouteParams(targetThreadRef),

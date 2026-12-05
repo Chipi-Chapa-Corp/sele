@@ -144,13 +144,7 @@ function LocalReminder({ environmentId }: { environmentId: EnvironmentId }) {
           </AlertDialogTitle>
           <AlertDialogDescription>
             {offer &&
-              gt(
-                "The reset credit for {account} expires soon. It will be used in {seconds} seconds if you do nothing.",
-                {
-                  account: offer.label,
-                  seconds: Math.ceil(offer.waitMs / 1_000),
-                },
-              )}
+              gt`The reset credit for ${{ account: offer.label }} expires soon. It will be used in ${{ seconds: Math.ceil(offer.waitMs / 1_000) }} seconds if you do nothing.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

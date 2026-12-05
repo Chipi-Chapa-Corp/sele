@@ -5,7 +5,7 @@ import { memo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { cn } from "../../lib/utils";
-import { SidebarTrigger, useSidebar } from "../ui/sidebar";
+import { SidebarTrigger, useSidebarMobile } from "../ui/sidebar";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
@@ -17,7 +17,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
 }) {
   const navigate = useNavigate();
   const gt = useGT();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebarMobile();
 
   const closeMobileSidebar = () => {
     if (isMobile) {
@@ -46,20 +46,20 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
         <SidebarTrigger
           variant="ghost"
           className="relative top-auto translate-y-0"
-          aria-label={gt("Toggle main sidebar")}
+          aria-label={gt`Toggle main sidebar`}
         />
       </div>
       <div className="relative z-10 flex h-8 min-w-0 flex-1 items-center justify-between gap-2 md:ml-[calc(var(--workspace-controls-left)+1px+var(--workspace-titlebar-control-size)+0.125rem)]">
         <div className="flex shrink-0 items-center gap-0.5">
           <SidebarHeaderIconButton
-            label={gt("Settings")}
+            label={gt`Settings`}
             className="[-webkit-app-region:no-drag]"
             onClick={handleSettingsClick}
           >
             <SettingsIcon />
           </SidebarHeaderIconButton>
           <SidebarHeaderIconButton
-            label={gt("Usage")}
+            label={gt`Usage`}
             className="[-webkit-app-region:no-drag]"
             onClick={handleUsageClick}
           >

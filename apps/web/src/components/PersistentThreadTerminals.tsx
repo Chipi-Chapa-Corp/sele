@@ -3,12 +3,12 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@t3tools/shared/projectScripts";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useMessages } from "gt-react";
-import { memo } from "react";
+import { memo, useEffect } from "react";
 import { useComposerDraftStore } from "../composerDraftStore";
 import type { TerminalContextSelection } from "../lib/terminalContext";
-import type { RightPanelSurface } from "../rightPanelStore";
+import { useRightPanelStore, type RightPanelSurface } from "../rightPanelStore";
 import { useProject, useQuietThreadShell } from "../state/entities";
-import { useKnownTerminalSessions } from "../state/terminalSessions";
+import { useKnownTerminalSessions, useTerminalDrawerSessions } from "../state/terminalSessions";
 import ThreadTerminalDrawer from "./ThreadTerminalDrawer";
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
 
@@ -157,3 +157,23 @@ export const PersistentThreadTerminalPanel = memo(function PersistentThreadTermi
     />
   );
 });
+
+/**
+ * Panel terminals behind another tab have no viewport to see their session end,
+ * so this drops the ones the server stops listing, as the drawer's reconcile does.
+ */
+export function RightPanelTerminalReconciler({ threadRef }: { threadRef: ScopedThreadRef }) {
+  const metadata = useTerminalDrawerSessions(threadRef.environmentId, threadRef.threadId);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- feeds the server's terminal list into the right panel store, which drops panel terminals it no longer lists
+  useEffect(() => {
+    if (!metadata) return;
+    useRightPanelStore.getState().reconcileTerminalSurfaces(
+      threadRef,
+      metadata.sessions.map((session) => session.target.terminalId),
+      metadata.snapshotId,
+    );
+  }, [metadata, threadRef]);
+
+  return null;
+}

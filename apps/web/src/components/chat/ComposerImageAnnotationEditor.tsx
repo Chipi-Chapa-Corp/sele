@@ -80,10 +80,10 @@ export function ComposerImageAnnotationEditor({
   }, [file]);
 
   const tools = [
-    ["brush", gt("Draw with brush"), Brush],
-    ["arrow", gt("Draw arrows"), MoveUp],
-    ["numbered-arrow", gt("Draw numbered arrows"), ArrowUp10],
-    ["number", gt("Draw numbers"), ListOrdered],
+    ["brush", gt`Draw with brush`, Brush],
+    ["arrow", gt`Draw arrows`, MoveUp],
+    ["numbered-arrow", gt`Draw numbered arrows`, ArrowUp10],
+    ["number", gt`Draw numbers`, ListOrdered],
   ] as const;
 
   const point = (event: { clientX: number; clientY: number }, bounds: DOMRect) => ({
@@ -140,13 +140,13 @@ export function ComposerImageAnnotationEditor({
     saving.current = false;
     setBusy(false);
     if (!png) {
-      setError(gt("Could not save the edited image."));
+      setError(gt`Could not save the edited image.`);
     } else if (png.size > PROVIDER_SEND_TURN_MAX_IMAGE_BYTES) {
-      setError(gt("The edited image exceeds the attachment size limit."));
+      setError(gt`The edited image exceeds the attachment size limit.`);
     } else if (
       !onApply(new File([png], file.name.replace(/\.[^.]+$/, "") + ".png", { type: "image/png" }))
     ) {
-      setError(gt("This attachment is no longer in the draft."));
+      setError(gt`This attachment is no longer in the draft.`);
     } else {
       return true;
     }
@@ -175,8 +175,8 @@ export function ComposerImageAnnotationEditor({
         <Button
           size="icon-sm"
           variant="ghost"
-          aria-label={gt("Undo annotation")}
-          title={gt("Undo annotation")}
+          aria-label={gt`Undo annotation`}
+          title={gt`Undo annotation`}
           disabled={busy || annotations.length === 0}
           onClick={undo}
         >
@@ -200,7 +200,7 @@ export function ComposerImageAnnotationEditor({
               height: event.currentTarget.naturalHeight,
             })
           }
-          onError={() => setError(gt("This image could not be loaded."))}
+          onError={() => setError(gt`This image could not be loaded.`)}
         />
         {dimensions.width > 0 ? (
           <svg

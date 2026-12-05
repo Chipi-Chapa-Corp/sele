@@ -15,6 +15,7 @@ const GROUP_BY_KIND: Record<RightPanelKind, RightPanelGroup> = {
   "pull-request": "git",
   "pull-requests": "git",
   issue: "git",
+  "workflow-run": "git",
   files: "files",
   file: "files",
   terminal: "terminal",

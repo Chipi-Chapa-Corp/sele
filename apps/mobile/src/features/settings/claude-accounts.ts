@@ -54,9 +54,7 @@ export function planClaudeAccountSave(input: {
   if (adding && !configDir && !accountConfig) {
     return {
       error: m(
-        msg("Enter the {provider} config folder this account is signed in with.", {
-          provider: "Claude",
-        }),
+        msg`Enter the ${{ provider: "Claude" }} config folder this account is signed in with.`,
       ),
     };
   }
@@ -71,7 +69,7 @@ export function planClaudeAccountSave(input: {
     );
   if (input.policy && isManagedSettingPath(input.policy, `providerInstances.${instanceId}`)) {
     return {
-      error: m(msg("Managed by {organization}.", { organization: input.policy.organization })),
+      error: m(msg`Managed by ${{ organization: input.policy.organization }}.`),
     };
   }
   const current: ProviderInstanceConfig = Object.hasOwn(input.providerInstances, instanceId)

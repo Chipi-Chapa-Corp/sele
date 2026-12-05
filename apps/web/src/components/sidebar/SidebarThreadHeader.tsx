@@ -1,5 +1,11 @@
 import { useGT } from "gt-react";
-import { MessageSquareDashedIcon, SearchIcon, SquarePenIcon, XIcon } from "lucide-react";
+import {
+  HistoryIcon,
+  MessageSquareDashedIcon,
+  SearchIcon,
+  SquarePenIcon,
+  XIcon,
+} from "lucide-react";
 import {
   type ComponentProps,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -10,7 +16,9 @@ import {
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuSeparator } from "../ui/menu";
+import { useSearchQueryHistoryStore } from "../../searchQueryHistoryStore";
 
 export interface SidebarHeaderActionsProps {
   searchOpen: boolean;
@@ -35,17 +43,17 @@ export function SidebarHeaderActions({
 }: SidebarHeaderActionsProps) {
   const gt = useGT();
   const newWithoutProjectLabel = newWithoutProjectShortcutLabel
-    ? gt("New chat without project ({shortcut})", { shortcut: newWithoutProjectShortcutLabel })
-    : gt("New chat without project");
+    ? gt`New chat without project (${{ shortcut: newWithoutProjectShortcutLabel }})`
+    : gt`New chat without project`;
   const newThreadLabel = newThreadShortcutLabel
-    ? gt("New thread ({shortcut})", { shortcut: newThreadShortcutLabel })
-    : gt("New thread");
+    ? gt`New thread (${{ shortcut: newThreadShortcutLabel }})`
+    : gt`New thread`;
 
   return (
     <>
       <SidebarHeaderIconButton
-        label={gt("Search threads")}
-        tooltip={gt("Search", { $context: "search field placeholder" })}
+        label={gt`Search threads`}
+        tooltip={gt({ context: "search field placeholder" })`Search`}
         active={searchOpen}
         aria-expanded={searchOpen}
         className="[-webkit-app-region:no-drag]"
@@ -54,7 +62,7 @@ export function SidebarHeaderActions({
         <SearchIcon />
       </SidebarHeaderIconButton>
       <SidebarHeaderIconButton
-        label={gt("New chat without project")}
+        label={gt`New chat without project`}
         tooltip={newWithoutProjectLabel}
         className="[-webkit-app-region:no-drag]"
         disabled={newWithoutProjectDisabled}
@@ -63,7 +71,7 @@ export function SidebarHeaderActions({
         <MessageSquareDashedIcon />
       </SidebarHeaderIconButton>
       <SidebarHeaderIconButton
-        label={gt("New thread")}
+        label={gt`New thread`}
         tooltip={newThreadLabel}
         className="[-webkit-app-region:no-drag]"
         disabled={newThreadDisabled}
@@ -99,6 +107,7 @@ export function SidebarThreadSearchPanel({
   onClearSearch,
 }: SidebarThreadSearchPanelProps) {
   const gt = useGT();
+  const history = useSearchQueryHistoryStore();
   const resultsVisible = open && isSearching && searchResultCount > 0;
   // Shrinking results can remove the active option; never leave aria-activedescendant pointing at it.
   const activeResultExists = resultsVisible && activeSearchResultIndex < searchResultCount;
@@ -130,8 +139,8 @@ export function SidebarThreadSearchPanel({
               value={searchQuery}
               onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
               onKeyDown={onSearchKeyDown}
-              placeholder={gt("Search", { $context: "search field placeholder" })}
-              aria-label={gt("Search threads")}
+              placeholder={gt({ context: "search field placeholder" })`Search`}
+              aria-label={gt`Search threads`}
               role="combobox"
               aria-autocomplete="list"
               aria-expanded={resultsVisible}
@@ -143,6 +152,38 @@ export function SidebarThreadSearchPanel({
               }
               className="min-w-0 flex-1"
             />
+            {history.queries.length > 0 ? (
+              <Menu>
+                <MenuTrigger
+                  render={
+                    <Button
+                      size="icon-micro"
+                      variant="ghost-muted"
+                      tabIndex={open ? 0 : -1}
+                      aria-label={gt`Recent searches`}
+                    />
+                  }
+                >
+                  <HistoryIcon className="size-3" />
+                </MenuTrigger>
+                <MenuPopup align="end" finalFocus={searchInputRef}>
+                  {history.queries.map((query) => (
+                    <MenuItem key={query} onClick={() => onSearchQueryChange(query)}>
+                      <MenuItemLabel>{query}</MenuItemLabel>
+                    </MenuItem>
+                  ))}
+                  <MenuSeparator />
+                  <MenuItem
+                    onClick={() => {
+                      onSearchQueryChange("");
+                      history.clear();
+                    }}
+                  >
+                    <MenuItemLabel>{gt`Clear search history`}</MenuItemLabel>
+                  </MenuItem>
+                </MenuPopup>
+              </Menu>
+            ) : null}
             {isSearching ? (
               <Button
                 type="button"
@@ -150,7 +191,7 @@ export function SidebarThreadSearchPanel({
                 variant="ghost-muted"
                 className="shrink-0"
                 tabIndex={open ? 0 : -1}
-                aria-label={gt("Clear thread search")}
+                aria-label={gt`Clear thread search`}
                 onClick={() => {
                   onClearSearch();
                   searchInputRef.current?.focus();
@@ -186,26 +227,25 @@ export function SidebarHeaderIconButton({
   "children" | "className" | "tooltip" | "isActive" | "aria-label"
 >) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <SidebarMenuButton
-            size="icon"
-            type="button"
-            aria-label={label}
-            isActive={active}
-            {...rest}
-            className={cn("relative size-7 shrink-0", className)}
-          />
-        }
-      >
-        {children}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute left-1/2 top-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
+    <SharedTooltipTrigger
+      render={
+        <SidebarMenuButton
+          size="icon"
+          type="button"
+          aria-label={label}
+          isActive={active}
+          {...rest}
+          className={cn("relative size-7 shrink-0", className)}
         />
-      </TooltipTrigger>
-      <TooltipPopup side={tooltipSide}>{tooltip}</TooltipPopup>
-    </Tooltip>
+      }
+      label={tooltip}
+      side={tooltipSide}
+    >
+      {children}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
+      />
+    </SharedTooltipTrigger>
   );
 }

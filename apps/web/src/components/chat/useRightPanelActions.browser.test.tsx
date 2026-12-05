@@ -67,7 +67,6 @@ async function mountActions(overrides: Partial<Parameters<typeof useRightPanelAc
       gitCwd: "/repo",
       activeProjectCwd: "/repo",
       onDiffPanelOpen: undefined,
-      closeRightPanelSurface: () => {},
       ...overrides,
     });
     return null;

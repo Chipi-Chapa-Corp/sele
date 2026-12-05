@@ -59,7 +59,7 @@ function BrowserConnection({ browser }: { browser: PairedBrowser }) {
     setBusy(true);
     setNotice("");
     setError("");
-    const failed = gt("Could not change the browser connection.");
+    const failed = gt`Could not change the browser connection.`;
     const next = await bridge({ browser, action }).catch((): PairedBrowserSettingsState => ({
       status: "error",
       message: failed,
@@ -71,9 +71,9 @@ function BrowserConnection({ browser }: { browser: PairedBrowser }) {
       return;
     }
     setState(next);
-    if (action === "copyAddress") setNotice(gt("Pairing address copied."));
+    if (action === "copyAddress") setNotice(gt`Pairing address copied.`);
     if (action === "showExtension" && browser === "firefox") {
-      setNotice(gt("Revealed {file} in your file manager.", { file: "sele-firefox-addon.xpi" }));
+      setNotice(gt`Revealed ${{ file: "sele-firefox-addon.xpi" }} in your file manager.`);
     }
   };
 
@@ -214,7 +214,7 @@ function DesktopSharingConnection() {
     revision.current += 1;
     setBusy(true);
     setError("");
-    const failed = gt("Could not change desktop sharing.");
+    const failed = gt`Could not change desktop sharing.`;
     const next = await bridge({ action }).catch((): ComputerUseSettingsState => ({
       status: "error",
       message: failed,
@@ -231,7 +231,7 @@ function DesktopSharingConnection() {
 
   const status = state?.status;
   return (
-    <div role="group" aria-label={gt("Desktop sharing")} className="space-y-2 px-3 py-3">
+    <div role="group" aria-label={gt`Desktop sharing`} className="space-y-2 px-3 py-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <span className="font-medium">
           <T>Desktop sharing</T>
@@ -292,9 +292,7 @@ export function PairedBrowsersSetting() {
   return (
     <SettingsRow
       {...searchableSetting("paired-browsers")}
-      description={gt(
-        "Let agents inspect and automate tabs in your regular Chrome, Opera, or Firefox profile, or control your shared Linux desktop.",
-      )}
+      description={gt`Let agents inspect and automate tabs in your regular Chrome, Opera, or Firefox profile, or control your shared Linux desktop.`}
     >
       <div className="divide-y overflow-hidden rounded-lg border">
         <BrowserConnection browser="chrome" />

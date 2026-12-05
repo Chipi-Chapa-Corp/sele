@@ -35,11 +35,14 @@ import {
   ScriptIcon,
   type NewProjectScriptInput,
   type ProjectScriptActionResult,
+  type ProjectScriptSubmit,
   type ProjectScriptEditorRequest,
 } from "./projectScriptEditor";
 import { Button } from "./ui/button";
 import {
   Menu,
+  MenuGroup,
+  MenuGroupLabel,
   MenuItem,
   MenuItemLabel,
   MenuPopup,
@@ -51,7 +54,7 @@ import {
   MenuSubPopup,
 } from "./ui/menu";
 import { stackedThreadToast, toastManager } from "./ui/toast";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
+import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { cn } from "~/lib/utils";
 import {
   THREAD_DETAILS_PANEL_CHEVRON_CLASS,
@@ -75,10 +78,14 @@ interface ProjectScriptsControlProps {
   onActionsMenuOpen?: () => void;
   preferredScriptId?: string | null;
   onRunScript?: ((script: ProjectScript) => void) | undefined;
-  onAddScript: (input: NewProjectScriptInput) => Promise<ProjectScriptActionResult>;
+  onAddScript: (
+    input: NewProjectScriptInput,
+    onActionCreated?: (scriptId: string) => void,
+  ) => Promise<ProjectScriptActionResult>;
   onUpdateScript: (
     scriptId: string,
     input: NewProjectScriptInput,
+    retryingCreation?: boolean,
   ) => Promise<ProjectScriptActionResult>;
   onDeleteScript: (scriptId: string) => Promise<ProjectScriptActionResult>;
 }
@@ -166,8 +173,10 @@ export default function ProjectScriptsControl({
     setEditorRequest(editorRequestForScript(script, keybindings));
   };
 
-  const submitScript = (scriptId: string | null, input: NewProjectScriptInput) =>
-    scriptId === null ? onAddScript(input) : onUpdateScript(scriptId, input);
+  const submitScript: ProjectScriptSubmit = (scriptId, input, onActionCreated, retryingCreation) =>
+    scriptId === null
+      ? onAddScript(input, onActionCreated)
+      : onUpdateScript(scriptId, input, retryingCreation);
 
   const importFileScript = async (fileScript: T3ProjectFileScript) => {
     const requestId = ++editorRequestIdRef.current;
@@ -204,7 +213,7 @@ export default function ProjectScriptsControl({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt("Failed to import {name}.", { name: fileScript.name }),
+          title: gt`Failed to import ${{ name: fileScript.name }}.`,
           ...(message ? { description: message } : {}),
         }),
       );
@@ -213,7 +222,7 @@ export default function ProjectScriptsControl({
     setEditorRequest({
       scriptId: null,
       initial: payload,
-      error: message ?? gt("Failed to import action."),
+      error: message ?? gt`Failed to import action.`,
     });
   };
 
@@ -230,22 +239,29 @@ export default function ProjectScriptsControl({
   const importMenuItems = importableScripts.length > 0 && (
     <>
       {scripts.length > 0 && <MenuSeparator />}
-      {importableScripts.map((fileScript) => (
-        <MenuItem
-          density={presentation === "menu" ? "touch" : "default"}
-          key={`${fileScript.name} ${fileScript.command}`}
-          onClick={() => void importFileScript(fileScript)}
-        >
-          <ScriptIcon icon={fileScript.icon ?? "play"} className="size-4" />
-          <MenuItemLabel>{fileScript.name}</MenuItemLabel>
-          <MenuShortcut>
-            <DownloadIcon
-              className="size-3.5"
-              aria-label={gt("Import", { $context: "verb, import an action from t3.json" })}
-            />
-          </MenuShortcut>
-        </MenuItem>
-      ))}
+      <MenuGroup>
+        <MenuGroupLabel>
+          <T>
+            From <Var>t3.json</Var>
+          </T>
+        </MenuGroupLabel>
+        {importableScripts.map((fileScript) => (
+          <MenuItem
+            density={presentation === "menu" ? "touch" : "default"}
+            key={`${fileScript.name} ${fileScript.command}`}
+            onClick={() => void importFileScript(fileScript)}
+          >
+            <ScriptIcon icon={fileScript.icon ?? "play"} className="size-4" />
+            <MenuItemLabel>{fileScript.name}</MenuItemLabel>
+            <MenuShortcut>
+              <DownloadIcon
+                className="size-3.5"
+                aria-label={gt({ context: "verb, import an action from t3.json" })`Import`}
+              />
+            </MenuShortcut>
+          </MenuItem>
+        ))}
+      </MenuGroup>
     </>
   );
 
@@ -283,7 +299,7 @@ export default function ProjectScriptsControl({
                   variant="ghost"
                   size="icon-xs"
                   className="size-6"
-                  aria-label={gt("Edit {name}", { name: script.name })}
+                  aria-label={gt`Edit ${{ name: script.name }}`}
                   onPointerDown={(event) => {
                     event.preventDefault();
                     event.stopPropagation();
@@ -304,7 +320,7 @@ export default function ProjectScriptsControl({
       {importMenuItems}
       <MenuItem density={presentation === "menu" ? "touch" : "default"} onClick={openAddDialog}>
         <PlusIcon className="size-4" />
-        <MenuItemLabel>{isPanel ? gt("Add project script") : gt("Add action")}</MenuItemLabel>
+        <MenuItemLabel>{isPanel ? gt`Add project script` : gt`Add action`}</MenuItemLabel>
       </MenuItem>
     </>
   );
@@ -361,65 +377,65 @@ export default function ProjectScriptsControl({
         isPanel ? (
           <div
             role="group"
-            aria-label={gt("Project scripts")}
+            aria-label={gt`Project scripts`}
             ref={groupAnchorRef}
             className={THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS}
           >
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <ThreadDetailsControl
-                    size="xs"
-                    variant="ghost"
-                    part="primary"
-                    panel
-                    aria-label={gt("Run {name}", { name: primaryAction.name })}
-                    // Tooltip replaces the button data-slot, so toolbar theming needs a separate hook.
-                    data-toolbar-control=""
-                    aria-disabled={!onRunScript || undefined}
-                    onClick={runPrimaryAction}
-                  />
-                }
-              >
-                <ScriptIcon icon={primaryAction.icon} className={THREAD_DETAILS_PANEL_ICON_CLASS} />
-                <span className={cn("min-w-0 truncate", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                  {primaryAction.name}
-                </span>
-              </TooltipTrigger>
-              <TooltipPopup side="top">
-                {onRunScript
-                  ? gt("Run {name}", { name: primaryAction.name })
-                  : gt("Pair this client again with permission to run terminal commands.")}
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <ThreadDetailsControl
+                  size="xs"
+                  variant="ghost"
+                  part="primary"
+                  panel
+                  aria-label={gt`Run ${{ name: primaryAction.name }}`}
+                  // Tooltip replaces the button data-slot, so toolbar theming needs a separate hook.
+                  data-toolbar-control=""
+                  aria-disabled={!onRunScript || undefined}
+                  onClick={runPrimaryAction}
+                />
+              }
+              label={
+                onRunScript
+                  ? gt`Run ${{ name: primaryAction.name }}`
+                  : gt`Pair this client again with permission to run terminal commands.`
+              }
+              side="top"
+            >
+              <ScriptIcon icon={primaryAction.icon} className={THREAD_DETAILS_PANEL_ICON_CLASS} />
+              <span className={cn("min-w-0 truncate", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+                {primaryAction.name}
+              </span>
+            </SharedTooltipTrigger>
             <span aria-hidden="true" className={THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS} />
             <Menu
               open={actionsMenuOpen.scripts}
               onOpenChange={(open) => openActionsMenu({ scripts: open, imports: false })}
             >
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <MenuTrigger
-                      render={
-                        <ThreadDetailsControl
-                          size="sm"
-                          variant="ghost"
-                          part="secondary"
-                          panel
-                          aria-label={gt("Script actions")}
-                          data-toolbar-control=""
-                        />
-                      }
-                    />
-                  }
-                >
-                  <ChevronDownIcon className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
-                </TooltipTrigger>
-                <TooltipPopup side="top">
-                  <T>Script actions</T>
-                </TooltipPopup>
-              </Tooltip>
+              <SharedTooltipTrigger
+                render={
+                  <MenuTrigger
+                    render={
+                      <ThreadDetailsControl
+                        size="sm"
+                        variant="ghost"
+                        part="secondary"
+                        panel
+                        aria-label={gt`Script actions`}
+                        data-toolbar-control=""
+                      />
+                    }
+                  />
+                }
+                label={
+                  <>
+                    <T>Script actions</T>
+                  </>
+                }
+                side="top"
+              >
+                <ChevronDownIcon className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
+              </SharedTooltipTrigger>
               <MenuPopup
                 align="end"
                 anchor={groupAnchorRef}
@@ -433,57 +449,57 @@ export default function ProjectScriptsControl({
         ) : (
           <div
             role="group"
-            aria-label={gt("Project scripts")}
+            aria-label={gt`Project scripts`}
             ref={groupAnchorRef}
             className="inline-flex h-8 shrink-0 items-center overflow-hidden rounded-(--control-radius) border border-border bg-transparent sm:h-7"
           >
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <ComposerControl
-                    size="sm"
-                    className="h-full w-8 rounded-none border-0 px-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-100 sm:w-7"
-                    aria-label={gt("Run {name}", { name: primaryAction.name })}
-                    data-toolbar-control=""
-                    aria-disabled={!onRunScript || undefined}
-                    onClick={runPrimaryAction}
-                  />
-                }
-              >
-                <ScriptIcon icon={primaryAction.icon} className="size-4 sm:size-3.5" />
-              </TooltipTrigger>
-              <TooltipPopup side="top">
-                {onRunScript
-                  ? gt("Run {name}", { name: primaryAction.name })
-                  : gt("Pair this client again with permission to run terminal commands.")}
-              </TooltipPopup>
-            </Tooltip>
+            <SharedTooltipTrigger
+              render={
+                <ComposerControl
+                  size="sm"
+                  className="h-full w-8 rounded-none border-0 px-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-100 sm:w-7"
+                  aria-label={gt`Run ${{ name: primaryAction.name }}`}
+                  data-toolbar-control=""
+                  aria-disabled={!onRunScript || undefined}
+                  onClick={runPrimaryAction}
+                />
+              }
+              label={
+                onRunScript
+                  ? gt`Run ${{ name: primaryAction.name }}`
+                  : gt`Pair this client again with permission to run terminal commands.`
+              }
+              side="top"
+            >
+              <ScriptIcon icon={primaryAction.icon} className="size-4 sm:size-3.5" />
+            </SharedTooltipTrigger>
             <span aria-hidden="true" className="h-full w-px shrink-0 bg-border" />
             <Menu
               open={actionsMenuOpen.scripts}
               onOpenChange={(open) => openActionsMenu({ scripts: open, imports: false })}
             >
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <MenuTrigger
-                      render={
-                        <ComposerControl
-                          size="sm"
-                          className="h-full w-6 rounded-none border-0 px-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-100 data-popup-open:bg-accent data-popup-open:text-foreground sm:w-5.5"
-                          aria-label={gt("Script actions")}
-                          data-toolbar-control=""
-                        />
-                      }
-                    />
-                  }
-                >
-                  <ChevronDownIcon className="size-3.5" />
-                </TooltipTrigger>
-                <TooltipPopup side="top">
-                  <T>Script actions</T>
-                </TooltipPopup>
-              </Tooltip>
+              <SharedTooltipTrigger
+                render={
+                  <MenuTrigger
+                    render={
+                      <ComposerControl
+                        size="sm"
+                        className="h-full w-6 rounded-none border-0 px-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:scale-100 data-popup-open:bg-accent data-popup-open:text-foreground sm:w-5.5"
+                        aria-label={gt`Script actions`}
+                        data-toolbar-control=""
+                      />
+                    }
+                  />
+                }
+                label={
+                  <>
+                    <T>Script actions</T>
+                  </>
+                }
+                side="top"
+              >
+                <ChevronDownIcon className="size-3.5" />
+              </SharedTooltipTrigger>
               <MenuPopup align="start" anchor={groupAnchorRef} finalFocus={handleMenuFinalFocus}>
                 {scriptItems}
               </MenuPopup>
@@ -494,7 +510,7 @@ export default function ProjectScriptsControl({
         isPanel ? (
           <div
             role="group"
-            aria-label={gt("Project actions")}
+            aria-label={gt`Project actions`}
             className={THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS}
             ref={groupAnchorRef}
           >
@@ -502,7 +518,7 @@ export default function ProjectScriptsControl({
               size="sm"
               variant="ghost"
               part="primary"
-              aria-label={gt("Project actions")}
+              aria-label={gt`Project actions`}
               onClick={() => openActionsMenu({ scripts: false, imports: true })}
             >
               <WrenchIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} />
@@ -522,7 +538,7 @@ export default function ProjectScriptsControl({
                     size="sm"
                     variant="ghost"
                     part="secondary"
-                    aria-label={gt("Choose project action")}
+                    aria-label={gt`Choose project action`}
                   />
                 }
               >
@@ -549,7 +565,7 @@ export default function ProjectScriptsControl({
                 <ComposerControl
                   size="sm"
                   className="h-8 gap-1 border-border px-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground data-popup-open:bg-accent data-popup-open:text-foreground sm:h-7"
-                  aria-label={gt("Project actions")}
+                  aria-label={gt`Project actions`}
                 />
               }
             >
@@ -562,44 +578,42 @@ export default function ProjectScriptsControl({
           </Menu>
         )
       ) : isPanel ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <ThreadDetailsControl
-                size="xs"
-                variant="ghost"
-                part="row"
-                panel
-                aria-label={gt("Add project script")}
-                data-toolbar-control=""
-                onClick={openAddDialog}
-              />
-            }
-          >
-            <PlusIcon className="size-4 sm:size-3.5" />
-            <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-              {gt("Add project script")}
-            </span>
-          </TooltipTrigger>
-          <TooltipPopup side="top">{gt("Add project script")}</TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <ThreadDetailsControl
+              size="xs"
+              variant="ghost"
+              part="row"
+              panel
+              aria-label={gt`Add project script`}
+              data-toolbar-control=""
+              onClick={openAddDialog}
+            />
+          }
+          label={gt`Add project script`}
+          side="top"
+        >
+          <PlusIcon className="size-4 sm:size-3.5" />
+          <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+            {gt`Add project script`}
+          </span>
+        </SharedTooltipTrigger>
       ) : (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <ComposerControl
-                size="sm"
-                className="h-8 w-8 border-border px-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:h-7 sm:w-7"
-                aria-label={gt("Add action")}
-                data-toolbar-control=""
-                onClick={openAddDialog}
-              />
-            }
-          >
-            <PlusIcon className="size-4 sm:size-3.5" />
-          </TooltipTrigger>
-          <TooltipPopup side="top">{gt("Add action")}</TooltipPopup>
-        </Tooltip>
+        <SharedTooltipTrigger
+          render={
+            <ComposerControl
+              size="sm"
+              className="h-8 w-8 border-border px-0 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:h-7 sm:w-7"
+              aria-label={gt`Add action`}
+              data-toolbar-control=""
+              onClick={openAddDialog}
+            />
+          }
+          label={gt`Add action`}
+          side="top"
+        >
+          <PlusIcon className="size-4 sm:size-3.5" />
+        </SharedTooltipTrigger>
       )}
 
       <ProjectScriptEditorDialog

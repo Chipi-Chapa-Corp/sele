@@ -216,7 +216,7 @@ export function DiffFilePopup({
                           size="icon-sm"
                           variant="ghost"
                           aria-label={
-                            treeSidebarOpen ? gt("Hide changed files") : gt("Show changed files")
+                            treeSidebarOpen ? gt`Hide changed files` : gt`Show changed files`
                           }
                           aria-expanded={treeSidebarOpen}
                           onClick={() => setTreeSidebarOpen(!treeSidebarOpen)}
@@ -230,7 +230,7 @@ export function DiffFilePopup({
                       )}
                     </TooltipTrigger>
                     <TooltipPopup side="bottom">
-                      {treeSidebarOpen ? gt("Hide changed files") : gt("Show changed files")}
+                      {treeSidebarOpen ? gt`Hide changed files` : gt`Show changed files`}
                     </TooltipPopup>
                   </Tooltip>
                 ) : null}
@@ -243,9 +243,7 @@ export function DiffFilePopup({
                           size="icon-sm"
                           variant="ghost"
                           aria-label={
-                            allFoldersExpanded
-                              ? gt("Collapse all folders")
-                              : gt("Expand all folders")
+                            allFoldersExpanded ? gt`Collapse all folders` : gt`Expand all folders`
                           }
                           onClick={() =>
                             popupTreeRef.current?.setAllDirectoriesExpanded(!allFoldersExpanded)
@@ -260,7 +258,7 @@ export function DiffFilePopup({
                       )}
                     </TooltipTrigger>
                     <TooltipPopup side="bottom">
-                      {allFoldersExpanded ? gt("Collapse all folders") : gt("Expand all folders")}
+                      {allFoldersExpanded ? gt`Collapse all folders` : gt`Expand all folders`}
                     </TooltipPopup>
                   </Tooltip>
                 ) : null}
@@ -286,7 +284,6 @@ export function DiffFilePopup({
                   {displayPath && fileStat !== undefined ? (
                     <DiffFileStatus
                       error={fileState?.error ?? false}
-                      truncated={fileState?.truncated ?? false}
                       retry={() => onRetry(displayPath)}
                     />
                   ) : null}
@@ -304,7 +301,7 @@ export function DiffFilePopup({
                 ) : null}
                 <span className="hidden sm:contents">
                   <ToggleGroup
-                    aria-label={gt("Diff layout")}
+                    aria-label={gt`Diff layout`}
                     variant="segmented"
                     value={[diffLayout]}
                     onValueChange={(value) => {
@@ -314,10 +311,10 @@ export function DiffFilePopup({
                       }
                     }}
                   >
-                    <Toggle aria-label={gt("Stacked diff view")} value="stacked">
+                    <Toggle aria-label={gt`Stacked diff view`} value="stacked">
                       <Rows3Icon className="size-3.5" />
                     </Toggle>
-                    <Toggle aria-label={gt("Split diff view")} value="split">
+                    <Toggle aria-label={gt`Split diff view`} value="split">
                       <Columns2Icon className="size-3.5" />
                     </Toggle>
                   </ToggleGroup>
@@ -327,9 +324,7 @@ export function DiffFilePopup({
                     render={
                       <Toggle
                         aria-label={
-                          wordWrap
-                            ? gt("Disable diff line wrapping")
-                            : gt("Enable diff line wrapping")
+                          wordWrap ? gt`Disable diff line wrapping` : gt`Enable diff line wrapping`
                         }
                         variant="ghost"
                         size="sm"
@@ -341,7 +336,7 @@ export function DiffFilePopup({
                     <TextWrapIcon className="size-3.5" />
                   </TooltipTrigger>
                   <TooltipPopup side="bottom">
-                    {wordWrap ? gt("Disable line wrapping") : gt("Enable line wrapping")}
+                    {wordWrap ? gt`Disable line wrapping` : gt`Enable line wrapping`}
                   </TooltipPopup>
                 </Tooltip>
                 <Tooltip>
@@ -350,8 +345,8 @@ export function DiffFilePopup({
                       <Toggle
                         aria-label={
                           ignoreWhitespace
-                            ? gt("Show whitespace changes")
-                            : gt("Hide whitespace changes")
+                            ? gt`Show whitespace changes`
+                            : gt`Hide whitespace changes`
                         }
                         variant="ghost"
                         size="sm"
@@ -363,9 +358,7 @@ export function DiffFilePopup({
                     <PilcrowIcon className="size-3.5" />
                   </TooltipTrigger>
                   <TooltipPopup side="bottom">
-                    {ignoreWhitespace
-                      ? gt("Show whitespace changes")
-                      : gt("Hide whitespace changes")}
+                    {ignoreWhitespace ? gt`Show whitespace changes` : gt`Hide whitespace changes`}
                   </TooltipPopup>
                 </Tooltip>
                 <Tooltip>
@@ -376,7 +369,7 @@ export function DiffFilePopup({
                         size="icon-sm"
                         variant="ghost"
                         aria-label={
-                          expanded ? gt("Restore diff popup size") : gt("Maximize diff popup")
+                          expanded ? gt`Restore diff popup size` : gt`Maximize diff popup`
                         }
                         onClick={() => setExpanded((current) => !current)}
                       />
@@ -389,11 +382,11 @@ export function DiffFilePopup({
                     )}
                   </TooltipTrigger>
                   <TooltipPopup side="bottom">
-                    {expanded ? gt("Restore size") : gt("Maximize")}
+                    {expanded ? gt`Restore size` : gt`Maximize`}
                   </TooltipPopup>
                 </Tooltip>
                 <DialogPrimitive.Close
-                  aria-label={gt("Close diff popup")}
+                  aria-label={gt`Close diff popup`}
                   render={<Button type="button" size="icon-sm" variant="ghost" />}
                 >
                   <XIcon className="size-3.5" />
@@ -404,7 +397,7 @@ export function DiffFilePopup({
             <div className="flex min-h-0 flex-1 overflow-hidden bg-background">
               {showTreeSidebar ? (
                 <aside
-                  aria-label={gt("Changed files")}
+                  aria-label={gt`Changed files`}
                   className="relative hidden min-h-0 min-w-0 shrink-0 border-r border-border/60 bg-background sm:flex"
                   style={
                     {
@@ -414,7 +407,7 @@ export function DiffFilePopup({
                   }
                 >
                   <DiffFileTree
-                    ariaLabel={gt("Changed files")}
+                    ariaLabel={gt`Changed files`}
                     entries={entries}
                     selectedPath={filePath}
                     onSelectFile={onSelectFile}
@@ -424,7 +417,7 @@ export function DiffFilePopup({
                   />
                   <div
                     role="separator"
-                    aria-label={gt("Resize changed files sidebar")}
+                    aria-label={gt`Resize changed files sidebar`}
                     aria-orientation="vertical"
                     aria-valuenow={treeWidth}
                     aria-valuemin={POPUP_TREE_MIN_WIDTH}
@@ -466,7 +459,7 @@ export function DiffFilePopup({
 
               <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
                 {isLoading ? (
-                  <DiffPanelLoadingState label={gt("Loading diff...")} />
+                  <DiffPanelLoadingState label={gt`Loading diff...`} />
                 ) : fileState?.error ? (
                   <div className="flex flex-1 flex-col items-center justify-center gap-2 px-5 text-center text-xs text-muted-foreground">
                     <p>
@@ -524,7 +517,7 @@ export function DiffFilePopup({
                 popupRef={popupRef}
                 savedSize={savedSize}
                 onResize={setSavedSize}
-                label={gt("Resize diff popup")}
+                label={gt`Resize diff popup`}
                 dataSlot="diff-popup-resize-handle"
               />
             ) : null}

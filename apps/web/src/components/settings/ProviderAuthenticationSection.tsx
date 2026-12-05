@@ -25,9 +25,9 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SettingsRow } from "./settingsLayout";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const ProviderAuthTerminal = lazy(() => import("./ProviderAuthTerminal"));
 
@@ -85,27 +85,27 @@ export function ProviderAuthenticationSection({
     (provider.auth.type === "gemini-api-key" || provider.auth.type === "agent-platform");
   const accountDescription = active
     ? auth?.phase === "starting"
-      ? (auth.message ?? (usesCredentials ? gt("Connecting…") : gt("Starting sign-in…")))
+      ? (auth.message ?? (usesCredentials ? gt`Connecting…` : gt`Starting sign-in…`))
       : auth?.phase === "verifying"
         ? usesCredentials
-          ? gt("Checking credentials and loading models…")
-          : gt("Checking your account…")
+          ? gt`Checking credentials and loading models…`
+          : gt`Checking your account…`
         : interaction?.type === "terminal"
-          ? gt("Complete sign-in in the terminal below.")
+          ? gt`Complete sign-in in the terminal below.`
           : interaction?.type === "credentials"
             ? interaction.url
-              ? gt("Open the sign-in page and paste the authorization code here.")
-              : gt("Enter your credentials below.")
-            : gt("Finish signing in in your browser.")
+              ? gt`Open the sign-in page and paste the authorization code here.`
+              : gt`Enter your credentials below.`
+            : gt`Finish signing in in your browser.`
     : signedIn
-      ? gt("Signed in.")
+      ? gt`Signed in.`
       : isDiscovering
-        ? gt("Discovering sign-in methods…")
+        ? gt`Discovering sign-in methods…`
         : needsExternalSetup
-          ? gt("No in-app sign-in advertised. Follow the provider's docs to finish setup.")
+          ? gt`No in-app sign-in advertised. Follow the provider's docs to finish setup.`
           : usesCredentials
-            ? gt("Connect on {environment} to load models.", { environment: environmentLabel })
-            : gt("Sign in on {environment}.", { environment: environmentLabel });
+            ? gt`Connect on ${{ environment: environmentLabel }} to load models.`
+            : gt`Sign in on ${{ environment: environmentLabel }}.`;
   const statusMessage = auth?.phase === "failed" ? auth.message : null;
   const disabled = readOnly || pending || query.error !== null || isDiscovering;
   const draftId = `${auth?.flowId ?? ""}:${interaction?.id ?? ""}`;
@@ -129,11 +129,11 @@ export function ProviderAuthenticationSection({
         setError(
           failure instanceof Error
             ? (thrownErrorMessage(failure, m) ?? failure.message)
-            : gt("Provider sign-in failed. Try again."),
+            : gt`Provider sign-in failed. Try again.`,
         );
       }
     } catch {
-      setError(gt("Provider sign-in failed. Try again."));
+      setError(gt`Provider sign-in failed. Try again.`);
     }
     pendingRef.current = false;
     setPending(false);
@@ -183,7 +183,7 @@ export function ProviderAuthenticationSection({
   async function openBrowser() {
     if (!url || readOnly) return;
     if (!isWebUrl(url)) {
-      setError(gt("This sign-in link is not a web address, so it was not opened."));
+      setError(gt`This sign-in link is not a web address, so it was not opened.`);
       return;
     }
     const requiresConsent = interaction?.type === "browser" && interaction.requiresConsent;
@@ -200,7 +200,7 @@ export function ProviderAuthenticationSection({
       setError(null);
     } catch {
       pending?.close();
-      setError(gt("Could not open the sign-in page. Copy the link and open it in your browser."));
+      setError(gt`Could not open the sign-in page. Copy the link and open it in your browser.`);
     }
   }
 
@@ -210,7 +210,7 @@ export function ProviderAuthenticationSection({
 
   return (
     <SettingsRow
-      title={gt("Account")}
+      title={gt`Account`}
       description={
         signedIn && !active && provider.auth.email?.trim() ? (
           <span>
@@ -219,9 +219,9 @@ export function ProviderAuthenticationSection({
               <RedactedSensitiveText
                 key={provider.auth.email}
                 value={provider.auth.email}
-                ariaLabel={gt("Toggle account email visibility")}
-                revealTooltip={gt("Click to reveal email")}
-                hideTooltip={gt("Click to hide email")}
+                ariaLabel={gt`Toggle account email visibility`}
+                revealTooltip={gt`Click to reveal email`}
+                hideTooltip={gt`Click to hide email`}
                 className="max-w-full truncate"
               />
             </T>
@@ -245,10 +245,10 @@ export function ProviderAuthenticationSection({
               disabled={disabled}
               onValueChange={(value) => setMethodId(value ?? "")}
             >
-              <SelectTrigger size="sm" aria-label={gt("Sign-in method")} className="w-44">
+              <SelectTrigger size="sm" aria-label={gt`Sign-in method`} className="w-44">
                 <SelectValue>
                   {auth?.methods?.find((method) => method.id === methodId)?.name ??
-                    gt("Provider default")}
+                    gt`Provider default`}
                 </SelectValue>
               </SelectTrigger>
               <SelectPopup>
@@ -273,41 +273,41 @@ export function ProviderAuthenticationSection({
               >
                 <T>Open browser</T>
               </Button>
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      aria-label={gt("Copy sign-in link")}
-                      size="icon-sm"
-                      variant="ghost-muted"
-                      disabled={disabled}
-                      onClick={() => {
-                        // Copy during the click to retain clipboard activation; consent must still be
-                        // recorded before use.
-                        const copied = writeTextToClipboard(url, {
-                          target: "Provider sign-in link",
-                          unavailableMessage: msg(
-                            "Clipboard API is unavailable while copying Provider sign-in link.",
-                          ),
-                          failureMessage: msg(
-                            "Failed to copy Provider sign-in link to the clipboard.",
-                          ),
-                        });
-                        void (async () => {
-                          await copied;
-                          if (interaction?.type === "browser" && interaction.requiresConsent)
-                            await send({ type: "browser", action: "accept" });
-                        })().catch(() => setError(gt("Could not copy the sign-in link.")));
-                      }}
-                    >
-                      <CopyIcon />
-                    </Button>
-                  }
-                />
-                <TooltipPopup>
-                  <T>Copy sign-in link</T>
-                </TooltipPopup>
-              </Tooltip>
+              <SharedTooltipTrigger
+                render={
+                  <Button
+                    aria-label={gt`Copy sign-in link`}
+                    size="icon-sm"
+                    variant="ghost-muted"
+                    disabled={disabled}
+                    onClick={() => {
+                      // Copy during the click to retain clipboard activation; consent must still be
+                      // recorded before use.
+                      const copied = writeTextToClipboard(url, {
+                        target: "Provider sign-in link",
+                        unavailableMessage: msg(
+                          "Clipboard API is unavailable while copying Provider sign-in link.",
+                        ),
+                        failureMessage: msg(
+                          "Failed to copy Provider sign-in link to the clipboard.",
+                        ),
+                      });
+                      void (async () => {
+                        await copied;
+                        if (interaction?.type === "browser" && interaction.requiresConsent)
+                          await send({ type: "browser", action: "accept" });
+                      })().catch(() => setError(gt`Could not copy the sign-in link.`));
+                    }}
+                  >
+                    <CopyIcon />
+                  </Button>
+                }
+                label={
+                  <>
+                    <T>Copy sign-in link</T>
+                  </>
+                }
+              />
             </>
           ) : null}
           <>
@@ -325,7 +325,7 @@ export function ProviderAuthenticationSection({
               <Button
                 size="sm"
                 variant="ghost-muted"
-                aria-label={gt("Cancel sign-in")}
+                aria-label={gt`Cancel sign-in`}
                 disabled={disabled}
                 onClick={() =>
                   void run(() =>
@@ -343,14 +343,14 @@ export function ProviderAuthenticationSection({
                 onClick={() => void startSignIn()}
               >
                 {signedIn
-                  ? gt("Change account")
+                  ? gt`Change account`
                   : auth?.phase === "failed" || auth?.phase === "cancelled"
                     ? usesCredentials
-                      ? gt("Retry connection")
-                      : gt("Retry sign-in")
+                      ? gt`Retry connection`
+                      : gt`Retry sign-in`
                     : usesCredentials
-                      ? gt("Connect")
-                      : gt("Sign in")}
+                      ? gt`Connect`
+                      : gt`Sign in`}
               </Button>
             ) : null}
             {!active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) ? (
@@ -361,13 +361,7 @@ export function ProviderAuthenticationSection({
                 onClick={() => {
                   void ensureLocalApi()
                     .dialogs.confirm(
-                      gt(
-                        "Sign out of {provider} on {environment}? This stops running threads that share this sign-in. Thread history is kept.",
-                        {
-                          provider: provider.displayName ?? provider.driver,
-                          environment: environmentLabel,
-                        },
-                      ),
+                      gt`Sign out of ${{ provider: provider.displayName ?? provider.driver }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`,
                     )
                     .then((confirmed) => {
                       if (confirmed) void run(() => logout(target));
@@ -438,14 +432,14 @@ export function ProviderAuthenticationSection({
                         if (result._tag !== "Success") {
                           terminalQueue.current = [];
                           if (!isAtomCommandInterrupted(result))
-                            setError(gt("The provider sign-in terminal is no longer available."));
+                            setError(gt`The provider sign-in terminal is no longer available.`);
                           break;
                         }
                       }
                     })()
                       .catch(() => {
                         terminalQueue.current = [];
-                        setError(gt("Could not send input to the provider sign-in terminal."));
+                        setError(gt`Could not send input to the provider sign-in terminal.`);
                       })
                       .finally(() => {
                         terminalSending.current = false;
@@ -467,9 +461,7 @@ export function ProviderAuthenticationSection({
             >
               {interaction.fields.map((field) => (
                 <label key={field.name} className="grid gap-1">
-                  {interaction.url && field.name === "code"
-                    ? gt("Authorization code")
-                    : field.label}
+                  {interaction.url && field.name === "code" ? gt`Authorization code` : field.label}
                   <Input
                     size="sm"
                     type={field.secret ? "password" : "text"}
@@ -488,7 +480,7 @@ export function ProviderAuthenticationSection({
                 className="w-fit"
                 disabled={disabled}
               >
-                {interaction.url ? gt("Finish sign-in") : gt("Connect")}
+                {interaction.url ? gt`Finish sign-in` : gt`Connect`}
               </Button>
             </form>
           ) : null}
