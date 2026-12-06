@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.4.0" date="2026-12-06">
+      <description>
+        <p>Synced with upstream T3 Code (bringing Effect 4.2, workflows, Linear and Jira issue trackers, Antigravity provider updates, and broad UI and reliability improvements) while preserving all Sele customizations, and fixed Windows installer packaging with bundled browser extensions.</p>
+      </description>
+    </release>
     <release version="4.3.0" date="2026-12-04">
       <description>
         <p>Bundled a Mozilla-signed Firefox add-on (.xpi) for permanent installation in Firefox and Zen without temporary add-on reloads, and added in-app sign-in for separate Claude accounts.</p>
