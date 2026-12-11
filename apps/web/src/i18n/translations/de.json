@@ -9018,7 +9018,6 @@
   "8911e168161fd65e": "Der WSL-Status des Desktops ist nicht verfügbar.",
   "540fd44cfe628730": "Der WSL-Status konnte nicht geladen werden.",
   "857a246a038cdef7": "Das Projekt ist nicht in der Desktop-App erschienen.",
-  "408c27891222a45e": [["organization"], " hat Produktnutzungsdaten deaktiviert."],
   "004b2b37fbbf025e": ["Verwaltet von ", ["organization"], "."],
   "32fc030f2962f0cf": "Verbinde dich mit diesem Server, um nach Releases zu suchen.",
   "14cba9a2080ebbc9": "Dieser Server unterstützt keine Registry-Abfragen. Aktualisiere ihn, bevor du den Kanal wechselst.",
@@ -13054,26 +13053,6 @@
   ],
   "216ab7514aea1d61": "Ohne Agenten starten",
   "501ce2d99da8bfd1": "Richte einen Agenten ein, um zu starten.",
-  "b089e0792d542bed": [
-    "T3 Code erfasst pseudonyme Produktnutzungsdaten, um die App zu verbessern. Wie du widersprichst, steht in der",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Datenschutzerklärung"
-    },
-    "."
-  ],
-  "b33f35083757b42c": [
-    "Siehe",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "Datenschutzerklärung"
-    },
-    "."
-  ],
   "f77d000c0710f066": "Aktivieren",
   "4ed27bf946e504db": "Einrichten",
   "d45aa3e45e1f98e3": [
@@ -19013,8 +18992,6 @@
   ],
   "f21837892a7c1322": "Sieh deine Agenten, importiere Projekte und richte dein Smartphone ein.",
   "4caaafb5bd6e5556": "Rechtliches",
-  "3f03f3e80b3c8c28": "Wie wir mit deinen Daten umgehen, einschließlich der pseudonymen Produktnutzungsdaten, die T3 Code erfasst.",
-  "839480a750be0623": ["Wie wir mit deinen Daten umgehen. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Hinweise zu Abhängigkeiten, Assets und optionalen Tools, die T3 Code verwendet.",
   "e39a57514be028e9": "Prüfen",
   "7c0512387c3a42ea": "Stable",
@@ -20002,58 +19979,6 @@
   "a899361f5deb3476": "Beliebige lokale Dateien",
   "8c92f29a2b29adb5": "Nicht committete Änderungen",
   "deb572d6e83f3818": "Bearbeitete versionierte Dateien",
-  "d359c0e820b71a1f": "Traces-Endpunkt",
-  "e3c9ceb7fbf1f7e7": "Metriken-Endpunkt",
-  "92331a279d905231": "Logs-Endpunkt",
-  "a6fb4a7a5e002875": "Durch Umgebung festgelegt",
-  "f0381bc9a7b934d9": "Durch Desktop festgelegt",
-  "af08214326726066": "Aus",
-  "c27287920a7628e6": ["Verbunden · ", ["ms"], " ms"],
-  "a93110dedc086b1c": ["Abgelehnt · HTTP ", ["status"]],
-  "1471c1a627424816": "Zeitüberschreitung",
-  "ae8232a856c7a755": "OpenTelemetry-Export",
-  "56658a30ce5e5c0a": "Wähle eine Umgebung, um ihre Telemetrie-Exporte zu konfigurieren.",
-  "94c6908fba9b107a": "Gespeichert. Starte den Server neu, um es anzuwenden.",
-  "9025be40db4cc87f": [
-    "Dieser Verbindung fehlt die Berechtigung, Einstellungen auf ",
-    ["environment"],
-    " zu ändern."
-  ],
-  "cf24fc99165c6b36": "Gib einen HTTP- oder HTTPS-Endpunkt ein oder lass das Feld leer, um den Export zu deaktivieren.",
-  "87fb0a5eaba4f3c3": ["Aktiv: ", ["url"]],
-  "e5de18ea241cee1e": "Laufend: Deaktiviert",
-  "6d0831556a517821": "Traces, Metriken und Logs an einen OTLP-HTTP-Empfänger senden. Starte den Server neu, um es anzuwenden. Umgebungsvariablen überschreiben diese Einstellungen.",
-  "f7c3ae7a79ede728": "Testen",
-  "32714b603fb8d007": [
-    "Aktiv: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " aus",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    }
-  ],
-  "8fb3727695864f33": [
-    "Laufend: Deaktiviert über",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
-  "97585565390197f6": "Verwerfen",
   "9d751177d2dfe094": "Verbinden",
   "1be0173cb31a7f78": "Verwenden",
   "55691ca2a2110600": "Thread-Titel und andere generierte Texte",
@@ -20140,6 +20065,7 @@
     " hat geantwortet. Es funktioniert."
   ],
   "74718b8533319acb": "Folgt dem Modell für Textgenerierung",
+  "f7c3ae7a79ede728": "Testen",
   "b2ae5ae37b088f1b": "Keine passenden Modelle.",
   "726e44c1a56e4a44": "Hintergrund",
   "89d6e86f80c8fc6b": "Hintergrund der Werkzeugleiste",
@@ -20989,7 +20915,6 @@
   "52cc0414cbdbfbcf": "onboarding einrichtung erster start erste schritte agenten import projekte",
   "c3bdc69d53bbc007": "Datenschutzerklärung",
   "0c46d104588a93ed": "telemetrie analyse nutzungsdaten tracking rechtliches deaktivieren",
-  "4a235d1b7925d25e": "OTel OTLP telemetrie export endpunkte logs traces metriken Grafana",
   "ed563ada609c0b4a": "logs traces prozesse ressourcenverlauf fehler spans cpu speicher",
   "6d39b0ef101b8992": "bericht fehler problem t3 team senden feedback agenten tools automatisch wenn ich darum bitte",
   "5201b8c26ff58c79": "tastenkürzel hotkeys befehle tastenzuweisungen json",

@@ -9,7 +9,11 @@ import { expect, it } from "vite-plus/test";
 it("rejects invalid setup credentials before installing anything and never prints the token", async () => {
   const home = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "task-cache-setup-"));
   const token = "private-credential-that-must-not-appear-in-output";
-  const server = NodeHttp.createServer((_request, response) => response.writeHead(401).end());
+  const paths: Array<string | undefined> = [];
+  const server = NodeHttp.createServer((request, response) => {
+    paths.push(request.url);
+    response.writeHead(401).end();
+  });
   try {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
@@ -42,6 +46,7 @@ it("rejects invalid setup credentials before installing anything and never print
     expect(result.code).not.toBe(0);
     expect(result.output).toContain("Credential verification failed (401)");
     expect(result.output).not.toContain(token);
+    expect(paths).toEqual([expect.stringMatching(/^\/projects\/test\/blob\/[0-9a-f-]{36}$/)]);
     expect(await NodeFSP.readdir(home)).toEqual([]);
   } finally {
     await new Promise<void>((resolve, reject) =>

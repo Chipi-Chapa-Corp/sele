@@ -8939,7 +8939,6 @@
   "8911e168161fd65e": "El estado de WSL del escritorio no está disponible.",
   "540fd44cfe628730": "No se pudo cargar el estado de WSL.",
   "857a246a038cdef7": "El proyecto no apareció en la app de escritorio.",
-  "408c27891222a45e": [["organization"], " desactivó los datos de uso del producto."],
   "004b2b37fbbf025e": ["Gestionado por ", ["organization"], "."],
   "32fc030f2962f0cf": "Conéctate a este servidor para comprobar las versiones.",
   "14cba9a2080ebbc9": "Este servidor no permite consultas al registro. Actualízalo antes de cambiar de canal.",
@@ -12930,26 +12929,6 @@
   ],
   "216ab7514aea1d61": "Empezar sin agente",
   "501ce2d99da8bfd1": "Configura un agente para empezar.",
-  "b089e0792d542bed": [
-    "T3 Code recopila datos de uso del producto seudonimizados para mejorar la app. Para desactivarlo, consulta la",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "política de privacidad"
-    },
-    "."
-  ],
-  "b33f35083757b42c": [
-    "Consulta la",
-    " ",
-    {
-      "t": "a",
-      "i": 1,
-      "c": "política de privacidad"
-    },
-    "."
-  ],
   "f77d000c0710f066": "Activar",
   "4ed27bf946e504db": "Configurar",
   "d45aa3e45e1f98e3": [
@@ -18965,8 +18944,6 @@
   ],
   "f21837892a7c1322": "Consulta tus agentes, importa proyectos y configura tu teléfono.",
   "4caaafb5bd6e5556": "Legal",
-  "3f03f3e80b3c8c28": "Cómo tratamos tus datos, incluidos los datos de uso del producto seudonimizados que recopila T3 Code.",
-  "839480a750be0623": ["Cómo tratamos tus datos. ", ["telemetryOff"]],
   "54519fa37a8ba2b2": "Avisos de las dependencias, recursos y herramientas opcionales que usa T3 Code.",
   "e39a57514be028e9": "Revisar",
   "7c0512387c3a42ea": "Estable",
@@ -19947,58 +19924,6 @@
   "a899361f5deb3476": "Cualquier archivo local",
   "8c92f29a2b29adb5": "Cambios sin commit",
   "deb572d6e83f3818": "Archivos con seguimiento editados",
-  "d359c0e820b71a1f": "Endpoint de trazas",
-  "e3c9ceb7fbf1f7e7": "Endpoint de métricas",
-  "92331a279d905231": "Endpoint de registros",
-  "a6fb4a7a5e002875": "Definido por el entorno",
-  "f0381bc9a7b934d9": "Definido por el escritorio",
-  "af08214326726066": "Desactivado",
-  "c27287920a7628e6": ["Conectado · ", ["ms"], " ms"],
-  "a93110dedc086b1c": ["Rechazado · HTTP ", ["status"]],
-  "1471c1a627424816": "Tiempo de espera agotado",
-  "ae8232a856c7a755": "Exportación de OpenTelemetry",
-  "56658a30ce5e5c0a": "Elige un entorno para configurar sus exportaciones de telemetría.",
-  "94c6908fba9b107a": "Guardado. Reinicia el servidor para aplicarlo.",
-  "9025be40db4cc87f": [
-    "Esta conexión no tiene permiso para cambiar los ajustes de ",
-    ["environment"],
-    "."
-  ],
-  "cf24fc99165c6b36": "Introduce un endpoint HTTP o HTTPS, o déjalo vacío para desactivar la exportación.",
-  "87fb0a5eaba4f3c3": ["En ejecución: ", ["url"]],
-  "e5de18ea241cee1e": "En ejecución: desactivado",
-  "6d0831556a517821": "Envía trazas, métricas y registros a un receptor OTLP HTTP. Reinicia el servidor para aplicarlo. Las variables de entorno anulan estos ajustes.",
-  "f7c3ae7a79ede728": "Probar",
-  "32714b603fb8d007": [
-    "En ejecución: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " desde",
-    " ",
-    {
-      "t": "code",
-      "i": 2,
-      "c": {
-        "i": 3,
-        "v": "v"
-      }
-    }
-  ],
-  "8fb3727695864f33": [
-    "En ejecución: desactivado desde",
-    " ",
-    {
-      "t": "code",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    }
-  ],
-  "97585565390197f6": "Descartar",
   "9d751177d2dfe094": "Conectar",
   "1be0173cb31a7f78": "Usarlo",
   "55691ca2a2110600": "Títulos de hilos y otros textos generados",
@@ -20086,6 +20011,7 @@
     " respondió. Funciona."
   ],
   "74718b8533319acb": "Sigue al modelo de generación de texto",
+  "f7c3ae7a79ede728": "Probar",
   "b2ae5ae37b088f1b": "Ningún modelo coincide.",
   "726e44c1a56e4a44": "Fondo",
   "89d6e86f80c8fc6b": "Fondo de la barra de herramientas",
@@ -20918,7 +20844,6 @@
   "52cc0414cbdbfbcf": "bienvenida configuración primer inicio primeros pasos agentes importar proyectos",
   "c3bdc69d53bbc007": "Política de privacidad",
   "0c46d104588a93ed": "telemetría analítica datos de uso seguimiento legal desactivar",
-  "4a235d1b7925d25e": "OTel OTLP telemetría exportar endpoints registros trazas métricas Grafana",
   "ed563ada609c0b4a": "registros trazas procesos historial de recursos fallos spans cpu memoria",
   "6d39b0ef101b8992": "informe error problema t3 equipo enviar comentarios agentes herramientas automático cuando lo pida",
   "5201b8c26ff58c79": "atajos de teclado teclas rápidas comandos combinaciones json",

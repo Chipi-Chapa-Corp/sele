@@ -1,5 +1,3 @@
-import * as Axiom from "@alchemy.run/axiom";
-import { Observability } from "./observability.ts";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import * as Config from "effect/Config";
 import * as Effect from "effect/Effect";
@@ -21,6 +19,7 @@ export const layer = Worker.make(
     Effect.map((name) => ({
       name,
       main: import.meta.filename,
+      observability: { enabled: false },
       compatibility: { date: "2026-09-11", flags: ["nodejs_compat"] },
     })),
   ),
@@ -82,7 +81,7 @@ export const layer = Worker.make(
     );
     yield* Cloudflare.Workers.cron("0 * * * *", () =>
       Savings.Savings.pipe(
-        Effect.flatMap((savings) => savings.cleanup.pipe(Effect.andThen(savings.emitTotals()))),
+        Effect.flatMap((savings) => savings.cleanup),
         Effect.provide(savingsLayer),
         Effect.orDie,
       ),
@@ -105,11 +104,6 @@ export const layer = Worker.make(
       Cloudflare.R2.ReadWriteBucketBinding,
       Cloudflare.Workers.RateLimitBinding,
       Cloudflare.Workers.CronEventSourceLive,
-      Layer.unwrap(
-        Effect.map(Observability, ({ traces, token }) =>
-          Axiom.Telemetry({ serviceName: "t3-task-cache", traces, token }),
-        ),
-      ),
     ]),
   ),
 );

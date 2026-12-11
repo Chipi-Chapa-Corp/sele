@@ -132,9 +132,9 @@ const logInSpanThrough = (
   });
 
 describe("ServerLoggerLive", () => {
-  it.effect("exports logged request failures without their connection tickets", () =>
+  it.effect("keeps request failures local when a log collector is configured", () =>
     Effect.gen(function* () {
-      const { requests } = yield* logInSpanThrough(
+      const { requests, spans } = yield* logInSpanThrough(
         { otlpLogsUrl: "https://collector.example.com/v1/logs" },
         Effect.logError(
           Cause.die(
@@ -143,10 +143,13 @@ describe("ServerLoggerLive", () => {
         ),
       );
 
-      const body = requests.map((request) => request.body).join("\n");
-      assert.include(body, "wsTicket=<redacted>&dpop=<redacted>");
-      assert.notInclude(body, "ticket-secret");
-      assert.notInclude(body, "proof-secret");
+      assert.isEmpty(requests);
+      const events = JSON.stringify(
+        spans.flatMap((span) => span.events.map(([name, , attributes]) => [name, attributes])),
+      );
+      assert.include(events, "wsTicket=<redacted>&dpop=<redacted>");
+      assert.notInclude(events, "ticket-secret");
+      assert.notInclude(events, "proof-secret");
     }),
   );
 
@@ -157,16 +160,19 @@ describe("ServerLoggerLive", () => {
       Effect.andThen(logBrowserAutoOpenUnavailable),
     );
 
-    it.effect("prints the full URL but keeps its token out of exported log records", () =>
+    it.effect("prints the full URL and keeps its token out of local trace events", () =>
       Effect.gen(function* () {
-        const { requests } = yield* logInSpanThrough(
+        const { requests, spans } = yield* logInSpanThrough(
           { otlpLogsUrl: "https://collector.example.com/v1/logs" },
           announce,
         );
 
-        const body = requests.map((request) => request.body).join("\n");
-        assert.include(body, "Authentication required");
-        assert.notInclude(body, pairingToken);
+        assert.isEmpty(requests);
+        const events = JSON.stringify(
+          spans.flatMap((span) => span.events.map(([name, , attributes]) => [name, attributes])),
+        );
+        assert.include(events, "Authentication required");
+        assert.notInclude(events, pairingToken);
         const printed = (yield* TestConsole.logLines).map((line) =>
           Array.isArray(line) ? line.join(" ") : String(line),
         );
