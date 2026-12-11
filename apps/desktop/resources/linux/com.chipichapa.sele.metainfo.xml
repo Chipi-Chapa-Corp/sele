@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.4.1" date="2026-12-11">
+      <description>
+        <p>Removed outbound usage analytics, crash reports, and diagnostic exports. Local diagnostics remain available.</p>
+      </description>
+    </release>
     <release version="4.4.0" date="2026-12-06">
       <description>
         <p>Synced with upstream T3 Code (bringing Effect 4.2, workflows, Linear and Jira issue trackers, Antigravity provider updates, and broad UI and reliability improvements) while preserving all Sele customizations, and fixed Windows installer packaging with bundled browser extensions.</p>
