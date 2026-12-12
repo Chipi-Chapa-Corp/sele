@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.5.0" date="2026-12-12">
+      <description>
+        <p>Customize time and status in the sidebar row editor. Existing compact rows migrate automatically. Project folders now follow the usual thread order and support drag and drop.</p>
+      </description>
+    </release>
     <release version="4.4.1" date="2026-12-11">
       <description>
         <p>Removed outbound usage analytics, crash reports, and diagnostic exports. Local diagnostics remain available.</p>
