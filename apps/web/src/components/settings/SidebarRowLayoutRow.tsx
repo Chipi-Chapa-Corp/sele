@@ -418,8 +418,8 @@ function SidebarRowLayoutEditor({
         </section>
         <p className="-mt-3 text-muted-foreground text-xs">
           <T>
-            A thread's status, such as Working or Done, shows in place of its time. With the time
-            hidden, the status stays at the end of the top line.
+            Choose how to show time and status from the item's menu. Moving it to Hidden keeps
+            status at the end of the top line.
           </T>
         </p>
         <RowHeightChoice layout={layout} />
@@ -547,14 +547,26 @@ function DraggableChip(props: {
 /** What each form is called, for the chip and its menu. */
 function useFormLabel() {
   const gt = useGT();
-  return (form: SidebarRowItemForm) =>
-    form === "compact"
-      ? gt`Icon only`
-      : form === "wide"
-        ? gt`Icon and name`
-        : form === "truncate"
-          ? gt({ context: "thread title stays on one line" })`One line`
-          : gt({ context: "thread title may wrap" })`Wrap to two lines`;
+  return (form: SidebarRowItemForm) => {
+    switch (form) {
+      case "compact":
+        return gt`Icon only`;
+      case "wide":
+        return gt`Icon and name`;
+      case "truncate":
+        return gt({ context: "thread title stays on one line" })`One line`;
+      case "wrap":
+        return gt({ context: "thread title may wrap" })`Wrap to two lines`;
+      case "auto":
+        return gt`Time and status`;
+      case "icon":
+        return gt`Status icon only`;
+      case "label":
+        return gt`Status label only`;
+      case "time":
+        return gt`Time only`;
+    }
+  };
 }
 
 /** Icon only keeps a name, such as a computer's, off the sidebar; hover still shows it. */
@@ -865,8 +877,12 @@ function ItemFace(props: { token: SidebarRowToken }) {
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <Icon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 truncate">{label(props.token.id)}</span>
-      {props.token.form ? (
+      <span className="min-w-0 truncate">
+        {props.token.id === "time" && props.token.form
+          ? formLabel(props.token.form)
+          : label(props.token.id)}
+      </span>
+      {props.token.form && props.token.id !== "time" ? (
         <span className="shrink-0 text-muted-foreground/70">{formLabel(props.token.form)}</span>
       ) : null}
     </span>

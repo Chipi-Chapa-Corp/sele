@@ -568,10 +568,6 @@ export const ClientSettingsSchema = Schema.Struct({
   proactivePanelsEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   showSkillsInSlashMenu: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   boringSidebarEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  boringSidebarMultilineRows: Schema.Boolean.pipe(
-    Schema.withDecodingDefault(Effect.succeed(false)),
-  ),
-  sidebarCompactRows: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   toolCallVisibility: ToolCallVisibility.pipe(
     Schema.withDecodingDefault(Effect.succeed("showAll" as const)),
   ),
@@ -653,6 +649,38 @@ export const ClientSettingsSchema = Schema.Struct({
   mathRenderingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
 });
 export type ClientSettings = typeof ClientSettingsSchema.Type;
+
+export const PersistedClientSettings = Schema.Struct({
+  ...ClientSettingsSchema.fields,
+  sidebarCompactRows: Schema.optionalKey(Schema.Boolean),
+}).pipe(
+  Schema.decodeTo(
+    Schema.toType(ClientSettingsSchema),
+    SchemaTransformation.transform({
+      decode: ({ sidebarCompactRows, ...settings }) =>
+        sidebarCompactRows
+          ? {
+              ...settings,
+              sidebarRowLayout: {
+                top: ["time:icon", "title"],
+                hidden: [
+                  "projectIcon",
+                  "projectName",
+                  "environment",
+                  "branch",
+                  "terminals",
+                  "subagents",
+                  "pullRequest",
+                  "issues",
+                  "agents",
+                ],
+              },
+            }
+          : settings,
+      encode: (settings) => settings,
+    }),
+  ),
+);
 
 export const DEFAULT_CLIENT_SETTINGS: ClientSettings = Schema.decodeSync(ClientSettingsSchema)({});
 
@@ -2271,8 +2299,6 @@ export const ClientSettingsPatch = Schema.Struct({
   proactivePanelsEnabled: Schema.optionalKey(Schema.Boolean),
   showSkillsInSlashMenu: Schema.optionalKey(Schema.Boolean),
   boringSidebarEnabled: Schema.optionalKey(Schema.Boolean),
-  boringSidebarMultilineRows: Schema.optionalKey(Schema.Boolean),
-  sidebarCompactRows: Schema.optionalKey(Schema.Boolean),
   toolCallVisibility: Schema.optionalKey(ToolCallVisibility),
   screenReaderAnnouncements: Schema.optionalKey(ScreenReaderAnnouncements),
   screenReaderWindowTitle: Schema.optionalKey(Schema.Boolean),

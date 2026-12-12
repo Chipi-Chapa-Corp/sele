@@ -1,6 +1,21 @@
-import type { SidebarRowToken } from "@t3tools/client-runtime/thread-row-layout";
+import type { SidebarRowLayout, SidebarRowToken } from "@t3tools/client-runtime/thread-row-layout";
 
 export * from "@t3tools/client-runtime/thread-row-layout";
+
+export function shelfRowLayout(layout: SidebarRowLayout): SidebarRowLayout {
+  if (layout.middle.length === 0 && layout.bottom.length === 0 && layout.keepLines.length === 0)
+    return layout;
+  const visible = [...layout.top, ...layout.middle, ...layout.bottom];
+  return {
+    ...layout,
+    top: ["projectIcon", "title", "terminals", "issues", "time"].flatMap((id) =>
+      visible.filter((token) => token.id === id),
+    ),
+    middle: [],
+    bottom: [],
+    keepLines: [],
+  };
+}
 
 const SHARED_TEXT_CLASS_NAME = "min-w-0 max-w-max basis-0 grow-[100]";
 

@@ -555,9 +555,6 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sidebarProjectSortOrder !== DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder
       ? [gt`Project order`]
       : []),
-    ...(settings.sidebarCompactRows !== DEFAULT_UNIFIED_SETTINGS.sidebarCompactRows
-      ? [gt`Compact chat rows`]
-      : []),
     ...(settings.boringSidebarEnabled !== DEFAULT_UNIFIED_SETTINGS.boringSidebarEnabled
       ? [gt`Group chats by project`]
       : []),
@@ -760,7 +757,6 @@ export function useSettingsRestore(onRestored?: () => void) {
       panelAnimationDurationMs: DEFAULT_UNIFIED_SETTINGS.panelAnimationDurationMs,
       sidebarProjectGroupingMode: DEFAULT_UNIFIED_SETTINGS.sidebarProjectGroupingMode,
       sidebarProjectSortOrder: DEFAULT_UNIFIED_SETTINGS.sidebarProjectSortOrder,
-      sidebarCompactRows: DEFAULT_UNIFIED_SETTINGS.sidebarCompactRows,
       boringSidebarEnabled: DEFAULT_UNIFIED_SETTINGS.boringSidebarEnabled,
       sidebarWorkingShelfEnabled: DEFAULT_UNIFIED_SETTINGS.sidebarWorkingShelfEnabled,
       sidebarAutoSettleAfterDays: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleAfterDays,
@@ -908,36 +904,6 @@ export function GeneralSettingsPanel() {
 
       <SettingsSection id="sidebar" title={gt`Sidebar`}>
         <SidebarNavigationSettings />
-        <SettingsRow
-          {...setting("compact-rows")}
-          description={
-            <T>
-              Show each chat on a single line with its status indicator and title. Snooze and settle
-              appear on hover.
-            </T>
-          }
-          resetAction={
-            settings.sidebarCompactRows !== DEFAULT_UNIFIED_SETTINGS.sidebarCompactRows ? (
-              <SettingResetButton
-                ariaLabel={gt`Reset compact chat rows to default`}
-                onClick={() =>
-                  updateSettings({
-                    sidebarCompactRows: DEFAULT_UNIFIED_SETTINGS.sidebarCompactRows,
-                  })
-                }
-              />
-            ) : null
-          }
-          control={
-            <Switch
-              checked={settings.sidebarCompactRows}
-              onCheckedChange={(checked) =>
-                updateSettings({ sidebarCompactRows: Boolean(checked) })
-              }
-              aria-label={gt`Compact chat rows`}
-            />
-          }
-        />
         <SettingsRow
           {...setting("boring-sidebar")}
           description={

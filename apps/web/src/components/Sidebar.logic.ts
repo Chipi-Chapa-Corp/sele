@@ -252,6 +252,7 @@ export function resolveSidebarDropTarget(
   items: readonly SidebarListItem[],
   activeKey: string,
   overId: string,
+  grouped?: { readonly activeKeys: readonly string[]; readonly folderKeys: ReadonlySet<string> },
 ): SidebarDropTarget | null {
   const activeIndex = items.findIndex((item) => sidebarListItemId(item) === activeKey);
   const overIndex = items.findIndex((item) => sidebarListItemId(item) === overId);
@@ -274,6 +275,18 @@ export function resolveSidebarDropTarget(
         break;
     } else if (currentSection === "pinned") pinnedOrder.push(item.key);
     else activeOrder.push(item.key);
+  }
+  if (grouped && section === "active") {
+    const over = items[overIndex]!;
+    if (over.kind === "thread" && over.section === "active" && !grouped.folderKeys.has(overId))
+      return null;
+    if (over.kind === "marker" && grouped.activeKeys.includes(activeKey)) return null;
+    // Visible folders omit collapsed rows and interleave projects differently from persisted order.
+    const order = grouped.activeKeys.filter((key) => key !== activeKey);
+    const anchor = order.indexOf(overId);
+    const index = anchor < 0 ? 0 : anchor + Number(activeIndex < overIndex);
+    order.splice(index, 0, activeKey);
+    return { section, pinnedOrder, activeOrder: activeKey === overId ? grouped.activeKeys : order };
   }
   return { section, pinnedOrder, activeOrder };
 }

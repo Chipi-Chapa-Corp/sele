@@ -30,23 +30,27 @@ export const SIDEBAR_ROW_ITEMS = [
 ] as const;
 
 export type SidebarRowItemId = (typeof SIDEBAR_ROW_ITEMS)[number]["id"];
-export type SidebarRowItemForm = "wide" | "compact" | "truncate" | "wrap";
+export type MobileSidebarRowItemForm = "wide" | "compact" | "truncate" | "wrap";
+export type SidebarRowItemForm = MobileSidebarRowItemForm | "auto" | "icon" | "label" | "time";
 
-/**
- * Items with more than one look; the first form is the default. Environment and branch show as
- * icon and name ("wide") or icon only ("compact"); the title stays on one line ("truncate") or
- * wraps onto a second ("wrap").
- */
-const SIDEBAR_ROW_ITEM_FORMS: Partial<Record<SidebarRowItemId, ReadonlyArray<SidebarRowItemForm>>> =
-  {
-    environment: ["wide", "compact"],
-    branch: ["wide", "compact"],
-    title: ["truncate", "wrap"],
-  };
+const SIDEBAR_ROW_ITEM_FORMS: Partial<
+  Record<SidebarRowItemId, ReadonlyArray<MobileSidebarRowItemForm>>
+> = {
+  environment: ["wide", "compact"],
+  branch: ["wide", "compact"],
+  title: ["truncate", "wrap"],
+};
 
-/** The forms an item can take, in their default-first order; empty for items with one look. */
-export function sidebarRowItemForms(id: SidebarRowItemId): ReadonlyArray<SidebarRowItemForm> {
+export function mobileSidebarRowItemForms(
+  id: SidebarRowItemId,
+): ReadonlyArray<MobileSidebarRowItemForm> {
   return SIDEBAR_ROW_ITEM_FORMS[id] ?? [];
+}
+
+const TIME_FORMS = ["auto", "icon", "label", "time"] as const;
+
+export function sidebarRowItemForms(id: SidebarRowItemId): ReadonlyArray<SidebarRowItemForm> {
+  return id === "time" ? TIME_FORMS : mobileSidebarRowItemForms(id);
 }
 
 export interface SidebarRowToken {
@@ -71,12 +75,14 @@ type MutableLayout = Record<SidebarRowLine, SidebarRowToken[]> & {
 export type StoredSidebarRowLayout = Readonly<Record<string, ReadonlyArray<string>>>;
 type DefaultStoredLayout = Readonly<Record<SidebarRowLine, ReadonlyArray<string>>> & {
   readonly keep?: ReadonlyArray<SidebarRowCollapsibleLine>;
+  readonly formsFor: typeof sidebarRowItemForms;
 };
 
 // Stored as "id" or "id:form". Spacers may repeat; every other item appears once.
 // The card as it looked before rows could be arranged, so nobody's sidebar changes until they edit
 // it. Running subagents is new; it only shows while a thread runs some.
 const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
+  formsFor: sidebarRowItemForms,
   top: ["projectIcon", "projectName", "spacer", "time"],
   middle: ["title"],
   bottom: [
@@ -93,18 +99,22 @@ const DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
 
 const ITEM_IDS = new Set<string>(SIDEBAR_ROW_ITEMS.map((item) => item.id));
 
-function parseToken(stored: string): Omit<SidebarRowToken, "key"> | null {
+function parseToken(
+  stored: string,
+  defaults: DefaultStoredLayout,
+): Omit<SidebarRowToken, "key"> | null {
   const [id, form] = stored.split(":");
   if (id === undefined || !ITEM_IDS.has(id)) return null;
-  const forms = SIDEBAR_ROW_ITEM_FORMS[id as SidebarRowItemId];
+  const forms = defaults.formsFor(id as SidebarRowItemId);
   return {
     id: id as SidebarRowItemId,
-    form: forms ? (forms.find((candidate) => candidate === form) ?? forms[0] ?? null) : null,
+    form: forms.find((candidate) => candidate === form) ?? forms[0] ?? null,
   };
 }
 
 /** Mobile's thread list keeps its two-line look until someone edits the layout. */
 export const MOBILE_DEFAULT_STORED_LAYOUT: DefaultStoredLayout = {
+  formsFor: mobileSidebarRowItemForms,
   top: ["projectIcon", "title:wrap", "time"],
   middle: [],
   bottom: ["environment:wide", "spacer", "pullRequest", "agents"],
@@ -147,14 +157,14 @@ export function resolveSidebarRowLayout(
     : [];
   for (const line of SIDEBAR_ROW_LINES) {
     for (const value of (hasStored ? stored[line] : defaults[line]) ?? []) {
-      const token = parseToken(value);
+      const token = parseToken(value, defaults);
       if (token) place(line, token);
     }
   }
   // Items a saved layout never mentions, such as ones added later, take their default line.
   for (const line of SIDEBAR_ROW_LINES) {
     for (const value of defaults[line]) {
-      const token = parseToken(value);
+      const token = parseToken(value, defaults);
       if (token && token.id !== "spacer") place(line, token);
     }
   }
@@ -247,7 +257,7 @@ export function setSidebarRowTokenForm(
 ): SidebarRowLayout {
   return mapLines(layout, (tokens) =>
     tokens.map((token) =>
-      token.key === key && sidebarRowItemForms(token.id).includes(form)
+      token.key === key && token.form !== null && sidebarRowItemForms(token.id).includes(form)
         ? { ...token, form }
         : token,
     ),

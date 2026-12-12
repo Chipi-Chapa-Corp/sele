@@ -425,6 +425,7 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Sidebar thread rows"),
     to: "/settings/appearance",
     searchTerms: [
+      msg("compact one line single line dense sidebar rows threads chats"),
       msg(
         "customize layout sidebar thread row card line branch worktree environment machine project pull request issues terminals agents hide move",
       ),
@@ -545,12 +546,6 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Working section"),
     to: "/settings/general",
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
-  },
-  {
-    id: "compact-rows",
-    title: msg("Compact chat rows"),
-    to: "/settings/general",
-    searchTerms: [msg("compact one line single line dense sidebar rows threads chats")],
   },
   {
     id: "boring-sidebar",

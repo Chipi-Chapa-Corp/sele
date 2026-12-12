@@ -1,4 +1,5 @@
 import appCss from "../index.css?inline";
+import * as Schema from "effect/Schema";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -17,6 +18,7 @@ import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   DEFAULT_CLIENT_SETTINGS,
+  PersistedClientSettings,
   EnvironmentId,
   IssueTrackerKind,
   ProjectId,
@@ -687,7 +689,7 @@ describe("sidebar thread card layout", () => {
         bottom: [],
         hidden: ["environment"],
       },
-      heights: [40, 40, 40, 40, 40],
+      heights: [32, 32, 32, 32, 32],
     },
     {
       name: "fixed height",
@@ -798,7 +800,7 @@ describe("sidebar thread card layout", () => {
         bottom: ["branch", "agents"],
         hidden: ["projectName", "terminals", "pullRequest", "issues", "environment"],
       },
-      heights: [40, 58, 58, 58, 58],
+      heights: [32, 58, 58, 58, 58],
     },
     {
       name: "compact forms",
@@ -851,7 +853,7 @@ describe("sidebar thread card layout", () => {
         middle: [],
         bottom: ["branch", "spacer", "pullRequest", "agents"],
       },
-      heights: [40, 58, 58, 58, 58],
+      heights: [32, 58, 58, 58, 58],
       environments: 2,
     },
   ])("$name: every card fits the height it reserves", async (row) => {
@@ -1036,92 +1038,102 @@ describe("sidebar thread card layout", () => {
   });
 });
 
+const decodeStoredSettings = Schema.decodeSync(PersistedClientSettings);
+
 describe("sidebar compact rows and project grouping", () => {
-  it("renders single-line compact rows with status indicator and hover snooze/settle actions", async () => {
+  const compact = decodeStoredSettings({ sidebarCompactRows: true });
+  it.each(["icon", "label", "time", "auto"])(
+    "renders single-line rows in %s mode with hover actions",
+    async (mode) => {
+      using stack = new DisposableStack();
+      const previousSettings = getClientSettings();
+      stack.defer(() => __setClientSettingsForTests(previousSettings));
+      __setClientSettingsForTests({
+        ...compact,
+        sidebarRowLayout: { ...compact.sidebarRowLayout, top: [`time:${mode}`, "title"] },
+        sidebarWorkingShelfEnabled: false,
+      });
+      const activeProject = project("alpha");
+      const workingThread = makeThreadFixture({
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+        id: ThreadId.make("compact-working"),
+        title: "Working thread with a very long title that trims on hover",
+        runtime: {
+          status: "running",
+          activeRunId: null,
+          providerInstanceId: ProviderInstanceId.make("codex"),
+          providerName: "codex",
+          lastError: null,
+          updatedAt: "2026-01-01T00:00:00.000Z",
+        },
+      });
+      const idleThread = makeThreadFixture({
+        environmentId: activeProject.environmentId,
+        projectId: activeProject.id,
+        id: ThreadId.make("compact-idle"),
+        title: "Idle thread",
+        lastVisitedAt: "2026-01-02T00:00:00.000Z",
+      });
+      vi.mocked(useProjects).mockReturnValue([activeProject]);
+      vi.mocked(useQuietThreadShells).mockReturnValue([workingThread, idleThread]);
+      vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+      vi.mocked(useHandleNewThread).mockReturnValue({
+        activeDraftThread: null,
+        activeThread: null,
+        defaultProjectRef: scopeProjectRef(activeProject.environmentId, activeProject.id),
+        defaultProjectFallbackReady: true,
+        handleNewThread: vi.fn().mockResolvedValue(null),
+        routeDraftId: null,
+        routeThreadRef: null,
+      });
+      vi.mocked(useServerConfigs).mockReturnValue(
+        new Map([
+          [
+            activeProject.environmentId,
+            {
+              scratchWorkspaceRoot: null,
+              shellThreadFamilies: false,
+            } as unknown as EnvironmentServerConfig,
+          ],
+        ]),
+      );
+
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+
+      const compactRows = screen.container.querySelectorAll('[data-testid="sidebar-row-card"]');
+      expect(compactRows).toHaveLength(2);
+
+      const workingRow = Array.from(compactRows).find((row) =>
+        row.textContent?.includes("Working thread"),
+      )!;
+      const idleRow = Array.from(compactRows).find((row) =>
+        row.textContent?.includes("Idle thread"),
+      )!;
+      const indicator = workingRow.querySelector(".tabular-nums")!;
+      expect(indicator.textContent?.includes("Working")).toBe(mode !== "time");
+      expect(indicator.querySelector(".sr-only")?.textContent === "Working").toBe(mode === "icon");
+      expect(indicator.querySelector("svg") !== null).toBe(mode === "auto" || mode === "icon");
+      expect(Boolean(idleRow.querySelector(".tabular-nums")?.textContent)).toBe(
+        mode === "auto" || mode === "time",
+      );
+      expect(idleRow.querySelector('button[aria-label="Snooze thread"]')).not.toBeNull();
+      expect(idleRow.querySelector('button[aria-label="Settle thread"]')).not.toBeNull();
+    },
+  );
+
+  it("keeps manual order within collapsible project folders regardless of send time", async () => {
     using stack = new DisposableStack();
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({
-      ...DEFAULT_CLIENT_SETTINGS,
-      sidebarCompactRows: true,
-      sidebarWorkingShelfEnabled: false,
-    });
-    const activeProject = project("alpha");
-    const workingThread = makeThreadFixture({
-      environmentId: activeProject.environmentId,
-      projectId: activeProject.id,
-      id: ThreadId.make("compact-working"),
-      title: "Working thread with a very long title that trims on hover",
-      runtime: {
-        status: "running",
-        activeRunId: null,
-        providerInstanceId: ProviderInstanceId.make("codex"),
-        providerName: "codex",
-        lastError: null,
-        updatedAt: "2026-01-01T00:00:00.000Z",
-      },
-    });
-    const idleThread = makeThreadFixture({
-      environmentId: activeProject.environmentId,
-      projectId: activeProject.id,
-      id: ThreadId.make("compact-idle"),
-      title: "Idle thread",
-      lastVisitedAt: "2026-01-02T00:00:00.000Z",
-    });
-    vi.mocked(useProjects).mockReturnValue([activeProject]);
-    vi.mocked(useQuietThreadShells).mockReturnValue([workingThread, idleThread]);
-    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
-    vi.mocked(useHandleNewThread).mockReturnValue({
-      activeDraftThread: null,
-      activeThread: null,
-      defaultProjectRef: scopeProjectRef(activeProject.environmentId, activeProject.id),
-      defaultProjectFallbackReady: true,
-      handleNewThread: vi.fn().mockResolvedValue(null),
-      routeDraftId: null,
-      routeThreadRef: null,
-    });
-    vi.mocked(useServerConfigs).mockReturnValue(
-      new Map([
-        [
-          activeProject.environmentId,
-          {
-            scratchWorkspaceRoot: null,
-            shellThreadFamilies: false,
-          } as unknown as EnvironmentServerConfig,
-        ],
-      ]),
-    );
-
-    await using screen = await render(
-      <SidebarProvider>
-        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
-      </SidebarProvider>,
-    );
-
-    const compactRows = screen.container.querySelectorAll('[data-testid="sidebar-row-compact"]');
-    expect(compactRows).toHaveLength(2);
-    expect(screen.container.querySelector('[data-testid="sidebar-row-card"]')).toBeNull();
-
-    const workingRow = Array.from(compactRows).find((row) =>
-      row.textContent?.includes("Working thread"),
-    )!;
-    const idleRow = Array.from(compactRows).find((row) =>
-      row.textContent?.includes("Idle thread"),
-    )!;
-    expect(workingRow.querySelector('[data-testid="sidebar-row-compact-status"]')).not.toBeNull();
-    expect(idleRow.querySelector('[data-testid="sidebar-row-compact-status"]')).toBeNull();
-    expect(idleRow.querySelector('button[aria-label="Snooze thread"]')).not.toBeNull();
-    expect(idleRow.querySelector('button[aria-label="Settle thread"]')).not.toBeNull();
-  });
-
-  it("groups compact chat rows inside collapsible project dropdowns", async () => {
-    using stack = new DisposableStack();
-    const previousSettings = getClientSettings();
-    stack.defer(() => __setClientSettingsForTests(previousSettings));
-    __setClientSettingsForTests({
-      ...DEFAULT_CLIENT_SETTINGS,
-      sidebarCompactRows: true,
+      ...compact,
       boringSidebarEnabled: true,
+      sidebarWorkingShelfEnabled: false,
     });
     const alpha = project("alpha");
     const beta = project("beta");
@@ -1130,7 +1142,16 @@ describe("sidebar compact rows and project grouping", () => {
       projectId: alpha.id,
       id: ThreadId.make("alpha-thread"),
       title: "Alpha compact chat",
+      activeOrderKey: "ba",
+      latestUserAuthoredMessageAt: "2026-03-01T00:00:00.000Z",
     });
+    const earlier = {
+      ...alphaThread,
+      id: ThreadId.make("earlier"),
+      title: "Earlier chat",
+      activeOrderKey: "aa",
+      latestUserAuthoredMessageAt: "2026-02-01T00:00:00.000Z",
+    };
     const betaThread = makeThreadFixture({
       environmentId: beta.environmentId,
       projectId: beta.id,
@@ -1138,7 +1159,7 @@ describe("sidebar compact rows and project grouping", () => {
       title: "Beta compact chat",
     });
     vi.mocked(useProjects).mockReturnValue([alpha, beta]);
-    vi.mocked(useQuietThreadShells).mockReturnValue([alphaThread, betaThread]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([alphaThread, betaThread, earlier]);
     vi.mocked(useThreadRouteTarget).mockReturnValue(null);
     vi.mocked(useHandleNewThread).mockReturnValue({
       activeDraftThread: null,
@@ -1158,9 +1179,12 @@ describe("sidebar compact rows and project grouping", () => {
 
     const folders = screen.container.querySelectorAll('[data-testid="sidebar-project-folder"]');
     expect(folders).toHaveLength(2);
-    expect(screen.container.querySelectorAll('[data-testid="sidebar-row-compact"]')).toHaveLength(
-      2,
+    const alphaRows = screen.container.querySelectorAll(
+      '[data-sidebar-parent="folder:local:/projects/alpha"]',
     );
+    expect(alphaRows).toHaveLength(2);
+    expect(alphaRows[0]?.textContent).toContain("Earlier chat");
+    expect(alphaRows[1]?.textContent).toContain("Alpha compact chat");
 
     const alphaToggle = screen.container.querySelector<HTMLButtonElement>(
       '[data-sidebar-row="folder:local:/projects/alpha"]',
@@ -1229,8 +1253,7 @@ describe("sidebar compact rows and project grouping", () => {
     const previousSettings = getClientSettings();
     stack.defer(() => __setClientSettingsForTests(previousSettings));
     __setClientSettingsForTests({
-      ...DEFAULT_CLIENT_SETTINGS,
-      sidebarCompactRows: true,
+      ...compact,
       boringSidebarEnabled: true,
       sidebarWorkingShelfEnabled: true,
     });

@@ -9,10 +9,10 @@ import {
   setSidebarRowLineKept,
   setSidebarRowTokenForm,
   SIDEBAR_ROW_ITEMS,
-  sidebarRowItemForms,
+  mobileSidebarRowItemForms,
   storedSidebarRowLayout,
   withoutSidebarRowItem,
-  type SidebarRowItemForm,
+  type MobileSidebarRowItemForm,
   type SidebarRowLayout,
   type SidebarRowLine,
   type SidebarRowToken,
@@ -47,7 +47,7 @@ const SKETCH_LINE_SLOTS = [
   { name: "details", width: 60 },
 ] as const;
 
-function formLabel(form: SidebarRowItemForm, m: MessageResolver): string {
+function formLabel(form: MobileSidebarRowItemForm, m: MessageResolver): string {
   switch (form) {
     case "truncate":
       return m(msg("One line"));
@@ -277,7 +277,7 @@ export function ThreadRowsScreen() {
     lineTokens: ReadonlyArray<SidebarRowToken>,
   ): MenuItem[] => {
     const items: MenuItem[] = [];
-    const forms = sidebarRowItemForms(token.id);
+    const forms = mobileSidebarRowItemForms(token.id);
     if (forms.length > 1) {
       for (const form of forms) {
         items.push({
@@ -325,7 +325,7 @@ export function ThreadRowsScreen() {
 
   const handleChipAction = (line: SidebarRowLine, token: SidebarRowToken, actionId: string) => {
     if (actionId.startsWith("form:")) {
-      const form = actionId.slice(5) as SidebarRowItemForm;
+      const form = actionId.slice(5) as MobileSidebarRowItemForm;
       edit((current) => setSidebarRowTokenForm(current, token.key, form));
       return;
     }

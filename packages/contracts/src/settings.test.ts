@@ -9,6 +9,7 @@ import {
 } from "./providerInstance.ts";
 import {
   ClientSettingsSchema,
+  PersistedClientSettings,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
   requiredScopesForProjectMutation,
@@ -21,6 +22,7 @@ import {
 } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
+const decodePersistedSettings = Schema.decodeSync(PersistedClientSettings);
 const encodeClientSettings = Schema.encodeSync(ClientSettingsSchema);
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const encodeProviderInstanceEnvironment = Schema.encodeSync(ProviderInstanceEnvironment);
@@ -168,6 +170,18 @@ describe("resolveIdleCompaction", () => {
       expect(encoded.idleCompaction).toBe(mode);
     }
   });
+});
+
+it("migrates only enabled compact rows and never restores the old toggle on save", () => {
+  const sidebarRowLayout = { top: ["title", "time:label"] };
+  const compact = decodePersistedSettings({ sidebarRowLayout, sidebarCompactRows: true });
+  expect(compact.sidebarRowLayout.top).toEqual(["time:icon", "title"]);
+  const saved = encodeClientSettings({ ...compact, sidebarRowLayout });
+  expect(saved).not.toHaveProperty("sidebarCompactRows");
+  expect(decodePersistedSettings(saved).sidebarRowLayout).toEqual(sidebarRowLayout);
+  expect(
+    decodePersistedSettings({ sidebarRowLayout, sidebarCompactRows: false }).sidebarRowLayout,
+  ).toEqual(sidebarRowLayout);
 });
 
 describe("ClientSettings quit confirmation", () => {

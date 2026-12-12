@@ -10,7 +10,8 @@ import {
   resolveSidebarRowLayout,
   setSidebarRowLineKept,
   setSidebarRowTokenForm,
-  sidebarRowItemForms,
+  mobileSidebarRowItemForms,
+  type MobileSidebarRowItemForm,
   storedSidebarRowLayout,
   withoutSidebarRowItem,
   type SidebarRowItemForm,
@@ -496,7 +497,7 @@ export function SettingsThreadRowsRouteScreen() {
 }
 
 // Icon only comes first, as it is the reason to open the sheet.
-const FORM_ORDER: ReadonlyArray<SidebarRowItemForm> = ["compact", "wide", "truncate", "wrap"];
+const FORM_ORDER: ReadonlyArray<MobileSidebarRowItemForm> = ["compact", "wide", "truncate", "wrap"];
 
 /** Icon only keeps a name, such as a computer's, off the thread list; Title can wrap or not. */
 function ItemFormSheet(props: {
@@ -511,8 +512,10 @@ function ItemFormSheet(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
-  const forms = FORM_ORDER.filter((form) => sidebarRowItemForms(props.token.id).includes(form));
-  const formLabel = (form: SidebarRowItemForm) => {
+  const forms = FORM_ORDER.filter((form) =>
+    mobileSidebarRowItemForms(props.token.id).includes(form),
+  );
+  const formLabel = (form: MobileSidebarRowItemForm) => {
     switch (form) {
       case "compact":
         return gt`Icon only`;

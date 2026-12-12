@@ -30,12 +30,13 @@ vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (i
   return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
 });
 
-it("keeps the search query and results after opening a result", async () => {
+it("returns to the grouped sidebar after opening a result and remembers the search", async () => {
   const first = threadWithHistory("search-first", 1);
   const second = threadWithHistory("search-second", 1);
   using _environment = installFakeEnvironment([first, second]);
   __setClientSettingsForTests({
     ...DEFAULT_CLIENT_SETTINGS,
+    boringSidebarEnabled: true,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
   using _auth = vi
@@ -49,10 +50,12 @@ it("keeps the search query and results after opening a result", async () => {
   // AppRoot owns the application router.
   await using screen = await render(<AppRoot router={router} />, { router: false });
   const search = screen.getByRole("combobox", { name: "Search threads" });
+  const toggle = screen.getByRole("button", { name: "Search threads" });
   const results = screen.getByRole("listbox", { name: "Thread search results" });
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${second.id}`);
   });
+  await toggle.click();
   await userEvent.fill(search, "search-");
   await expect.element(results.getByRole("option")).toHaveLength(2);
 
@@ -60,8 +63,10 @@ it("keeps the search query and results after opening a result", async () => {
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${first.id}`);
   });
-  await expect.element(search).toHaveValue("search-");
-  await expect.element(results.getByRole("option")).toHaveLength(2);
+  await expect.element(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect.element(screen.getByTestId("sidebar-project-folder")).toBeVisible();
+  await toggle.click();
+  await expect.element(search).toHaveValue("");
 
   await userEvent.fill(search, "no matching thread");
   await search.click();
@@ -87,6 +92,7 @@ it("keeps the search query and results after opening a result", async () => {
   await expect.element(search).toHaveValue("");
   await search.click();
   await userEvent.keyboard("{Escape}");
+  await toggle.click();
   await expect.element(recent).not.toBeInTheDocument();
 
   const storageKey = "t3code:thread-search-history:v1";
@@ -119,6 +125,7 @@ it("keeps the search query and results after opening a result", async () => {
   await vi.waitFor(() => {
     expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${second.id}`);
   });
+  await toggle.click();
   await userEvent.fill(search, "session only");
   await userEvent.keyboard("{Escape}");
   await expect.element(search).toHaveValue("");

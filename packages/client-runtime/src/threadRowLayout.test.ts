@@ -62,7 +62,21 @@ describe.each([
         const index = pick([0, 1, 3, Number.POSITIVE_INFINITY]);
         layout = pick([
           () => moveSidebarRowToken(layout, pick(keys), pick(LINES), index),
-          () => setSidebarRowTokenForm(layout, pick(keys), pick(["wide", "compact"] as const)),
+          () =>
+            setSidebarRowTokenForm(
+              layout,
+              pick(keys),
+              pick([
+                "wide",
+                "compact",
+                "wrap",
+                "truncate",
+                "auto",
+                "icon",
+                "label",
+                "time",
+              ] as const),
+            ),
           () => {
             // Both settings screens toggle both lines together.
             const kept = next() < 0.5;

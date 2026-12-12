@@ -37,7 +37,7 @@ function layout(
   const rects = items.map((item) => {
     const height =
       item.kind === "thread"
-        ? (item.section === "pinned" || item.section === "active" ? cardHeight : 36) * scale
+        ? (item.section === "pinned" || item.section === "active" ? cardHeight : 32) * scale
         : item.marker === "pinned-header" || item.marker === "pinned-divider"
           ? 0
           : (item.marker.endsWith("placeholder") ? 0 : 32) * scale;
@@ -279,9 +279,9 @@ describe("sidebar drag projection", () => {
       "a",
       "s2",
     );
-    expect(result.get(sidebarMarkerId("settled-header"))?.y).toBe(-46);
-    expect(result.get("s1")?.y).toBe(-46);
-    expect(result.get("s2")?.y).toBe(-9);
+    expect(result.get(sidebarMarkerId("settled-header"))?.y).toBe(-50);
+    expect(result.get("s1")?.y).toBe(-50);
+    expect(result.get("s2")?.y).toBe(-17);
   });
 
   it.each([["a1", 83]] as const)(
@@ -326,7 +326,14 @@ describe("lifted card clearance", () => {
     right: 260,
     width: 260,
   });
-  const apply = (cardTop: number, cardHeight: number, y: number, listTop = 136, offset = 32) =>
+  const apply = (
+    cardTop: number,
+    cardHeight: number,
+    y: number,
+    listTop = 136,
+    offset = 32,
+    origin: number | null = null,
+  ) =>
     restrictBelowSidebarLabel(
       {
         transform: { ...stationary, y },
@@ -342,7 +349,17 @@ describe("lifted card clearance", () => {
         windowRect: null,
       },
       offset,
+      origin,
     );
+
+  it("keeps a grouped row under the pointer when the drop labels open", () => {
+    const origin = 100;
+    for (const shift of [0, 24, 48]) {
+      const top = origin + shift;
+      expect(top + apply(top, 32, -10, 0, 24, origin).y).toBe(90);
+      expect(top + apply(top, 32, -100, 0, 24, origin).y).toBe(24);
+    }
+  });
 
   // regression: #10453 the label clamp must not swallow drags that are already below it
   it("preserves pointer movement below the label", () => {

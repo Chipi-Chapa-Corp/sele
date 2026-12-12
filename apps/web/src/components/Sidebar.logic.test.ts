@@ -593,6 +593,21 @@ describe("Working shelf (beta)", () => {
       expect(resolveSidebarDropVerb("active", "working")).toBeNull();
     });
 
+    it("reorders within a folder without losing hidden rows or reordering another project", () => {
+      const grouped = {
+        activeKeys: ["a1", "hidden", "b", "a2", "tail"],
+        folderKeys: new Set(["a1", "a2"]),
+      };
+      const visible = [...items.slice(0, 5), row("b", "active"), ...items.slice(5)];
+      const target = (from: string, to: string) =>
+        resolveSidebarDropTarget(visible, from, to, grouped);
+      expect(target("a2", "a1")?.activeOrder).toEqual(["a2", "a1", "hidden", "b", "tail"]);
+      expect(target("a1", "a2")?.activeOrder).toEqual(["hidden", "b", "a2", "a1", "tail"]);
+      expect(target("a1", "b")).toBeNull();
+      expect(target("a1", "p1")?.section).toBe("pinned");
+      expect(target("s1", "a2")?.section).toBe("active");
+    });
+
     describe("reordering with cached offline configuration", () => {
       const onlineEnvironmentId = EnvironmentId.make("online");
       const offlineEnvironmentId = EnvironmentId.make("offline");

@@ -22,10 +22,13 @@ const isShelfHeader = (item: SidebarListItem | undefined) =>
 export function restrictBelowSidebarLabel(
   { transform, containerNodeRect, draggingNodeRect }: Parameters<Modifier>[0],
   offset: number,
+  groupedOrigin: number | null = null,
 ) {
   if (!containerNodeRect || !draggingNodeRect) return transform;
-  const minimumY = containerNodeRect.top + offset - draggingNodeRect.top;
-  return transform.y < minimumY ? { ...transform, y: minimumY } : transform;
+  const top = draggingNodeRect.top - containerNodeRect.top;
+  const shift = groupedOrigin === null ? 0 : top - groupedOrigin;
+  const y = Math.max(offset - top, transform.y - shift);
+  return y === transform.y ? transform : { ...transform, y };
 }
 
 export function createSidebarCollisionDetection(
@@ -92,6 +95,7 @@ export function createSidebarCollisionDetection(
 export function createSidebarSortingStrategy(input: {
   items: readonly SidebarListItem[];
   enabled?: boolean;
+  grouped?: boolean;
   settledOrder: readonly string[];
   activeOrder?: readonly string[];
   settledExpanded: boolean;
@@ -104,6 +108,23 @@ export function createSidebarSortingStrategy(input: {
 }): SortingStrategy {
   if (input.enabled === false) return () => stationary;
   const { items } = input;
+  if (input.grouped) {
+    return ({ activeIndex, overIndex, index, activeNodeRect }) => {
+      const active = items[activeIndex];
+      const over = items[overIndex];
+      if (
+        !activeNodeRect ||
+        active?.kind !== "thread" ||
+        over?.kind !== "thread" ||
+        active.section !== over.section ||
+        index === activeIndex ||
+        index < Math.min(activeIndex, overIndex) ||
+        index > Math.max(activeIndex, overIndex)
+      )
+        return stationary;
+      return { ...stationary, y: Math.sign(activeIndex - overIndex) * (activeNodeRect.height + 1) };
+    };
+  }
   const indices = new Map(items.map((item, index) => [sidebarListItemId(item), index]));
   let previous: Pick<Layout, "rects" | "activeIndex" | "overIndex"> | undefined;
   let transforms: ReturnType<SortingStrategy>[] | null = [];
@@ -126,7 +147,7 @@ export function createSidebarSortingStrategy(input: {
     let headerScale: number | undefined;
     for (const [index, item] of items.entries()) {
       if (item.kind === "marker") {
-        if (isShelfHeader(item)) {
+        if (item.marker === "snoozed-header" || item.marker === "settled-header") {
           const height = rects[index]?.height;
           if (height) headerScale ??= height / 32;
         }
@@ -138,9 +159,9 @@ export function createSidebarSortingStrategy(input: {
       if (item.key !== active.key) groups[item.section].push(item);
     }
     const scale =
-      slimHeight !== undefined ? slimHeight / 36 : (headerScale ?? (cardHeight ?? 82) / 82);
+      slimHeight !== undefined ? slimHeight / 32 : (headerScale ?? (cardHeight ?? 82) / 82);
     cardHeight ??= 82 * scale;
-    slimHeight ??= 36 * scale;
+    slimHeight ??= 32 * scale;
     const labelHeight = (input.boundaryLabelHeight ?? 0) * scale;
     const group = groups[target.section];
     const order =

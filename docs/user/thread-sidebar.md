@@ -46,11 +46,11 @@ While enabled, Active is sorted by most recent return (manual reordering is paus
 
 ### Group threads by project (beta)
 
-Enable **Settings → General → Group chats by project** on web/desktop (per device) to group active threads into collapsible project folders. Pinned threads stay above; Snoozed and Settled stay below. In this mode, sidebar drag-reordering is disabled (dragging a thread onto the composer still works).
+Enable **Settings → General → Group chats by project** on web and desktop to put active threads in collapsible project folders. Each folder follows the same order as the ungrouped sidebar. With **Working section** off, drag to reorder threads within a folder. You can still drag between sections to pin, settle, or wake a thread. To change projects, use **Move to project…**.
 
 ### Compact chat rows
 
-Enable **Settings → General → Compact chat rows** on web/desktop to show each chat on one line with its status indicator and title; Snooze and Settle appear on hover.
+Open **Settings → Appearance → Sidebar thread rows → Customize** on web or desktop. Put **Time and status** first on the top line, choose **Status icon only** from its menu, and place **Thread title** beside it. Set the title to **One line** and move everything else to **Hidden**. Single-line rows automatically use tighter spacing.
 
 ## Settle, snooze, and archive
 
