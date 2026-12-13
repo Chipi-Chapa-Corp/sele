@@ -24,6 +24,7 @@ const BRANCH = "stable";
 const FINISH_ARGS = [
   "--socket=wayland",
   "--socket=fallback-x11",
+  "--socket=pulseaudio",
   "--share=ipc",
   "--device=dri",
   "--share=network",
