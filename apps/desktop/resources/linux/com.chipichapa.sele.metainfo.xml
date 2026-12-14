@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.5.1" date="2026-12-14">
+      <description>
+        <p>Enabled PulseAudio and KVM access in Flatpak builds so voice input and Android emulators work out of the box, and added IPv6 loopback fallback for Android emulator gRPC streaming when IPv4 port 8554 is occupied.</p>
+      </description>
+    </release>
     <release version="4.5.0" date="2026-12-12">
       <description>
         <p>Customize time and status in the sidebar row editor. Existing compact rows migrate automatically. Project folders now follow the usual thread order and support drag and drop.</p>
