@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.6.0" date="2026-12-14">
+      <description>
+        <p>Synced with upstream T3 Code (bringing server-side Read Aloud speech synthesis, thread groups, subagents panel, and upstream provider and UI improvements) while preserving all Sele customizations, T3 Connect, Flatpak packaging, and zero-telemetry defaults.</p>
+      </description>
+    </release>
     <release version="4.5.2" date="2026-12-14">
       <description>
         <p>Enabled T3 Connect (including remote MCP setup and relay tunnels) in Sele release builds and registered t3code:// and sele:// URI handlers in Flatpak builds.</p>
