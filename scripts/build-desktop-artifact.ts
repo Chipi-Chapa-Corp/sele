@@ -2496,7 +2496,25 @@ export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: 
   readonly verbose: boolean;
 }) {
   if (input.platform !== "mac") return;
+  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const reuseAppleSpeech = yield* Config.Boolean("T3CODE_DESKTOP_REUSE_APPLE_SPEECH").pipe(
+    Config.withDefault(false),
+  );
+  const destinationPath = path.join(input.stageResourcesDir, "apple-speech", "t3-apple-speech");
+  const cachedBinaryPath = path.join(
+    input.repoRoot,
+    "native/apple-speech/build",
+    input.arch,
+    "t3-apple-speech",
+  );
+  if (reuseAppleSpeech && (yield* fs.exists(cachedBinaryPath))) {
+    yield* fs.makeDirectory(path.dirname(destinationPath), { recursive: true });
+    yield* fs.copyFile(cachedBinaryPath, destinationPath);
+    yield* fs.chmod(destinationPath, 0o755);
+    yield* Effect.log(`[desktop-artifact] Reusing cached Apple Speech helper (${input.arch}).`);
+    return;
+  }
   yield* runCommand(
     ChildProcess.make(
       "node",
@@ -2505,7 +2523,7 @@ export const stageAppleSpeech = Effect.fn("stageAppleSpeech")(function* (input: 
         "--arch",
         input.arch,
         "--output",
-        path.join(input.stageResourcesDir, "apple-speech", "t3-apple-speech"),
+        destinationPath,
       ],
       { cwd: input.repoRoot },
     ),
@@ -2525,22 +2543,25 @@ const generateMacIconSet = Effect.fn("build-desktop-artifact.generateMacIconSet"
   yield* fs.makeDirectory(iconsetDir, { recursive: true });
 
   const iconSizes = [16, 32, 128, 256, 512] as const;
-  for (const size of iconSizes) {
-    yield* runCommand(
-      ChildProcess.make(
-        {},
-      )`sips -z ${size} ${size} ${sourcePng} --out ${path.join(iconsetDir, `icon_${size}x${size}.png`)}`,
-      { label: `sips icon ${size}x${size}`, verbose },
-    );
-
-    const retinaSize = size * 2;
-    yield* runCommand(
-      ChildProcess.make(
-        {},
-      )`sips -z ${retinaSize} ${retinaSize} ${sourcePng} --out ${path.join(iconsetDir, `icon_${size}x${size}@2x.png`)}`,
-      { label: `sips icon ${size}x${size}@2x`, verbose },
-    );
-  }
+  const iconTasks = iconSizes.flatMap((size) => [
+    { pixels: size, fileName: `icon_${size}x${size}.png`, label: `sips icon ${size}x${size}` },
+    {
+      pixels: size * 2,
+      fileName: `icon_${size}x${size}@2x.png`,
+      label: `sips icon ${size}x${size}@2x`,
+    },
+  ]);
+  yield* Effect.forEach(
+    iconTasks,
+    ({ pixels, fileName, label }) =>
+      runCommand(
+        ChildProcess.make(
+          {},
+        )`sips -z ${pixels} ${pixels} ${sourcePng} --out ${path.join(iconsetDir, fileName)}`,
+        { label, verbose },
+      ),
+    { concurrency: "unbounded" },
+  );
 
   yield* runCommand(ChildProcess.make({})`iconutil -c icns ${iconsetDir} -o ${targetIcns}`, {
     label: "iconutil icns",
@@ -2589,25 +2610,29 @@ export const stageDesktopDmgBackground = Effect.fn("stageDesktopDmgBackground")(
     return yield* new DesktopDmgBackgroundSourceMissingError({ channel, sourcePath });
   }
 
-  for (const output of [
-    { suffix: "", width: 640, height: 432 },
-    { suffix: "@2x", width: 1280, height: 864 },
-  ] as const) {
-    const targetPath = path.join(
-      stageResourcesDir,
-      "dmg",
-      `dmg-background-${channel}${output.suffix}.png`,
-    );
-    yield* runCommand(
-      ChildProcess.make(
-        {},
-      )`sips -s format png -z ${output.height} ${output.width} ${sourcePath} --out ${targetPath}`,
-      {
-        label: `sips ${channel} DMG background${output.suffix || "@1x"}`,
-        verbose,
-      },
-    );
-  }
+  yield* Effect.forEach(
+    [
+      { suffix: "", width: 640, height: 432 },
+      { suffix: "@2x", width: 1280, height: 864 },
+    ] as const,
+    (output) => {
+      const targetPath = path.join(
+        stageResourcesDir,
+        "dmg",
+        `dmg-background-${channel}${output.suffix}.png`,
+      );
+      return runCommand(
+        ChildProcess.make(
+          {},
+        )`sips -s format png -z ${output.height} ${output.width} ${sourcePath} --out ${targetPath}`,
+        {
+          label: `sips ${channel} DMG background${output.suffix || "@1x"}`,
+          verbose,
+        },
+      );
+    },
+    { concurrency: "unbounded" },
+  );
 });
 
 const stageLinuxIcons = Effect.fn("build-desktop-artifact.stageLinuxIcons")(function* (
@@ -2629,14 +2654,17 @@ const stageLinuxIcons = Effect.fn("build-desktop-artifact.stageLinuxIcons")(func
 
   const iconsDir = path.join(stageResourcesDir, "icons");
   yield* fs.makeDirectory(iconsDir, { recursive: true });
-  for (const iconSize of LINUX_ICON_SIZES) {
-    yield* stageLinuxIconSize(
-      sourcePng,
-      path.join(iconsDir, `${iconSize}x${iconSize}.png`),
-      iconSize,
-      verbose,
-    );
-  }
+  yield* Effect.forEach(
+    LINUX_ICON_SIZES,
+    (iconSize) =>
+      stageLinuxIconSize(
+        sourcePng,
+        path.join(iconsDir, `${iconSize}x${iconSize}.png`),
+        iconSize,
+        verbose,
+      ),
+    { concurrency: "unbounded" },
+  );
 });
 
 export function stageLinuxIconSize(
@@ -2957,6 +2985,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (platform === "mac" && target === "dmg") {
     buildConfig.dmg = {
       artifactName: "sele-macos-${arch}.${ext}",
+      format: "ULFO",
       // Finder caches DMG backgrounds by volume name; give each installer its own.
       title: `${resolveDesktopProductName(version)} ${version} Installer`,
       background: `dmg/dmg-background-${updateChannel}.png`,
