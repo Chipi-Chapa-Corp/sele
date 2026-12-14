@@ -168,7 +168,7 @@ Type=Application
 Icon=${APP_ID}
 Categories=Development;
 Keywords=AI;Codex;Claude;Cursor;OpenCode;Terminal;
-MimeType=x-scheme-handler/t3;
+MimeType=x-scheme-handler/t3;x-scheme-handler/t3code;x-scheme-handler/sele;
 StartupWMClass=${APP_ID}
 `,
     );

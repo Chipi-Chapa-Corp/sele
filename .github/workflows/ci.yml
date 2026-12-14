@@ -117,6 +117,30 @@ jobs:
           install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
           save-pnpm-store: "false"
 
+      - name: Load T3 Connect public config
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const util = require("node:util");
+            const example = util.parseEnv(fs.readFileSync(".env.example", "utf8"));
+            const keys = [
+              "T3CODE_CLERK_PUBLISHABLE_KEY",
+              "T3CODE_CLERK_JWT_TEMPLATE",
+              "T3CODE_CLERK_CLI_OAUTH_CLIENT_ID",
+              "T3CODE_RELAY_URL",
+            ];
+            const lines = [];
+            for (const key of keys) {
+              const value = (process.env[key] || example[key] || "").trim();
+              if (!value) {
+                console.error(`Missing ${key} in environment or .env.example`);
+                process.exit(1);
+              }
+              lines.push(`${key}=${value}`);
+            }
+            fs.appendFileSync(process.env.GITHUB_ENV, `${lines.join("\n")}\n`);
+          '
+
       - name: Build desktop, server, and web bundles
         env:
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
@@ -124,6 +148,43 @@ jobs:
 
       - name: Verify preload bundle output
         run: node apps/desktop/scripts/verify-preload-bundle.mjs
+
+      - name: Verify T3 Connect public config in bundles
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const clerkKey = process.env.T3CODE_CLERK_PUBLISHABLE_KEY;
+            const jwtTemplate = process.env.T3CODE_CLERK_JWT_TEMPLATE;
+            const oauthClientId = process.env.T3CODE_CLERK_CLI_OAUTH_CLIENT_ID;
+            const relayUrl = process.env.T3CODE_RELAY_URL;
+            const readTree = (dir, skipDir) => {
+              let out = "";
+              for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                if (skipDir && entry.isDirectory() && entry.name === skipDir) continue;
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) out += readTree(full);
+                else if (/\.(?:c?js|mjs)$/.test(entry.name)) out += fs.readFileSync(full, "utf8");
+              }
+              return out;
+            };
+            const mainText = fs.readFileSync("apps/desktop/dist-electron/main.cjs", "utf8");
+            const serverText = readTree("apps/server/dist", "client");
+            const webText = readTree("apps/server/dist/client");
+            const checks = [
+              ["desktop main.cjs", mainText, [clerkKey]],
+              ["server dist", serverText, [clerkKey, oauthClientId, relayUrl]],
+              ["web client dist", webText, [clerkKey, jwtTemplate, oauthClientId, relayUrl]],
+            ];
+            for (const [label, text, needles] of checks) {
+              for (const needle of needles) {
+                if (!text.includes(needle)) {
+                  console.error(`Missing ${needle} in ${label}`);
+                  process.exit(1);
+                }
+              }
+            }
+          '
 
       - name: Upload JS bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
