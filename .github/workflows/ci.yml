@@ -48,11 +48,27 @@ jobs:
 
       - name: Install native test libraries
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libsecret-1-dev pkg-config
+          if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+            sudo apt-get update -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
+          else
+            sudo apt-get update
+          fi
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libsecret-1-dev pkg-config
 
       - name: Setup Vite+
         uses: ./.github/actions/setup-ci-deps
+
+      - name: Restore Vite+ task cache
+        id: vp_task_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .vite-plus
+            apps/*/.vite-plus
+            packages/*/.vite-plus
+          key: vp-task-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: |
+            vp-task-cache-v1-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Cache Electron download
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -68,6 +84,18 @@ jobs:
 
       - name: Typecheck
         run: vp run typecheck
+
+      - name: Save Vite+ task cache
+        if: >-
+          steps.vp_task_cache.outputs.cache-hit != 'true' &&
+          (github.event_name != 'pull_request' || github.base_ref == github.event.repository.default_branch)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .vite-plus
+            apps/*/.vite-plus
+            packages/*/.vite-plus
+          key: ${{ steps.vp_task_cache.outputs.cache-primary-key }}
 
       - name: Test desktop and build scripts
         run: |
@@ -91,16 +119,8 @@ jobs:
       - name: Setup Vite+
         uses: ./.github/actions/setup-ci-deps
         with:
+          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/web...
           save-pnpm-store: "false"
-
-      - name: Cache Electron download
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/electron
-          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json') }}
-
-      - name: Ensure Electron runtime is installed
-        run: vp run --filter @t3tools/desktop ensure:electron
 
       - name: Build desktop, server, and web bundles
         env:
@@ -118,12 +138,12 @@ jobs:
             apps/server/dist
             apps/desktop/dist-electron
           if-no-files-found: error
+          compression-level: 1
 
   windows:
     name: Windows x64 (.exe)
-    needs: [bundle]
-    runs-on: windows-latest
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -138,6 +158,24 @@ jobs:
         uses: ./.github/actions/setup-ci-deps
         with:
           install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+          save-pnpm-store: "false"
+
+      - name: Resolve staged install cache
+        id: stage_pnpm
+        run: |
+          echo "dir=$RUNNER_TEMP/desktop-stage-pnpm" >> "$GITHUB_OUTPUT"
+          echo "prefix=desktop-stage-pnpm-v2-win-x64-$(date -u +%G-%V)-" >> "$GITHUB_OUTPUT"
+
+      - name: Restore staged install cache
+        id: stage_pnpm_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.stage_pnpm.outputs.dir }}
+          key: ${{ steps.stage_pnpm.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.stage_pnpm.outputs.prefix }}
+
+      - name: Mark staged install cache
+        run: mkdir -p "${{ steps.stage_pnpm.outputs.dir }}" && touch "$RUNNER_TEMP/desktop-stage-pnpm.marker"
 
       - name: Cache resource monitor
         id: resource_monitor_cache
@@ -153,20 +191,42 @@ jobs:
           toolchain: stable
           targets: x86_64-pc-windows-msvc
 
+      - name: Install cargo-xwin
+        if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
+        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-xwin@0.23.1
+
       - name: Build resource monitor
         if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
-        shell: bash
-        run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-pc-windows-msvc
+        run: cargo xwin build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target x86_64-pc-windows-msvc
+
+      - name: Cache Electron and builder tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: electron-builder-win-x64-v1-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json', 'node_modules/.pnpm/app-builder-lib@*/node_modules/app-builder-lib/package.json') }}
+
+      - name: Wait for JS bundle
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/wait-for-artifact.mjs js-bundle "Bundle desktop JS"
 
       - name: Download JS bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: js-bundle
           path: apps
+          github-token: ${{ github.token }}
 
       - name: Build Windows NSIS installer
-        shell: bash
         env:
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: "3"
+          pnpm_config_cache_dir: ${{ steps.stage_pnpm.outputs.dir }}/cache
+          pnpm_config_store_dir: ${{ steps.stage_pnpm.outputs.dir }}/store
+          pnpm_config_prefer_offline: "true"
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
         run: |
@@ -179,18 +239,25 @@ jobs:
             --output-dir release \
             --skip-build
 
-      - name: Verify Windows artifacts
-        shell: pwsh
+      - name: Check staged install cache for new content
+        id: stage_pnpm_changed
         run: |
-          if (-not (Test-Path "release/sele-windows-x64-setup.exe")) {
-            throw "Windows NSIS installer was not produced."
-          }
-          if (-not (Test-Path "release/sele-windows-x64-setup.exe.blockmap")) {
-            throw "Windows NSIS blockmap was not produced."
-          }
-          if (-not (Test-Path "release/latest.yml")) {
-            throw "Windows update manifest latest.yml was not produced."
-          }
+          dir="${{ steps.stage_pnpm.outputs.dir }}"
+          new=$(find "$dir/cache" "$dir/store" -type f -newer "$RUNNER_TEMP/desktop-stage-pnpm.marker" 2>/dev/null | wc -l | tr -d ' ')
+          echo "changed=$([[ "$new" -gt 0 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Save staged install cache
+        if: steps.stage_pnpm_changed.outputs.changed == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.stage_pnpm.outputs.dir }}
+          key: ${{ steps.stage_pnpm_cache.outputs.cache-primary-key }}
+
+      - name: Verify Windows artifacts
+        run: |
+          test -s "release/sele-windows-x64-setup.exe"
+          test -s "release/sele-windows-x64-setup.exe.blockmap"
+          test -s "release/latest.yml"
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -206,7 +273,6 @@ jobs:
 
   macos:
     name: macOS arm64 (.dmg & auto-update .zip)
-    needs: [bundle]
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -231,6 +297,23 @@ jobs:
         working-directory: apps/desktop
         run: vp test run src/updates/macAppUpdate.test.ts src/updates/platformRelease.test.ts
 
+      - name: Resolve staged install cache
+        id: stage_pnpm
+        run: |
+          echo "dir=$RUNNER_TEMP/desktop-stage-pnpm" >> "$GITHUB_OUTPUT"
+          echo "prefix=desktop-stage-pnpm-v2-mac-arm64-$(date -u +%G-%V)-" >> "$GITHUB_OUTPUT"
+
+      - name: Restore staged install cache
+        id: stage_pnpm_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.stage_pnpm.outputs.dir }}
+          key: ${{ steps.stage_pnpm.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.stage_pnpm.outputs.prefix }}
+
+      - name: Mark staged install cache
+        run: mkdir -p "${{ steps.stage_pnpm.outputs.dir }}" && touch "$RUNNER_TEMP/desktop-stage-pnpm.marker"
+
       - name: Cache resource monitor
         id: resource_monitor_cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -249,15 +332,45 @@ jobs:
         if: steps.resource_monitor_cache.outputs.cache-hit != 'true'
         run: cargo build --locked --release --manifest-path native/resource-monitor/Cargo.toml --target aarch64-apple-darwin
 
+      - name: Cache Apple Speech helper
+        id: apple_speech_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: native/apple-speech/build/arm64/t3-apple-speech
+          key: apple-speech-arm64-${{ hashFiles('native/apple-speech/**', 'apps/desktop/scripts/build-apple-speech.mjs') }}
+
+      - name: Build Apple Speech helper
+        if: steps.apple_speech_cache.outputs.cache-hit != 'true'
+        run: node apps/desktop/scripts/build-apple-speech.mjs --arch arm64
+
+      - name: Cache Electron and builder tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: electron-builder-mac-arm64-v1-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json', 'node_modules/.pnpm/app-builder-lib@*/node_modules/app-builder-lib/package.json', 'node_modules/.pnpm/dmg-builder@*/node_modules/dmg-builder/package.json') }}
+
+      - name: Wait for JS bundle
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/wait-for-artifact.mjs js-bundle "Bundle desktop JS"
+
       - name: Download JS bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: js-bundle
           path: apps
+          github-token: ${{ github.token }}
 
       - name: Build macOS DMG and update ZIP
         env:
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: "3"
+          pnpm_config_cache_dir: ${{ steps.stage_pnpm.outputs.dir }}/cache
+          pnpm_config_store_dir: ${{ steps.stage_pnpm.outputs.dir }}/store
+          pnpm_config_prefer_offline: "true"
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
+          T3CODE_DESKTOP_REUSE_APPLE_SPEECH: "true"
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
           CSC_LINK: ${{ github.event_name != 'pull_request' && secrets.MAC_CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ github.event_name != 'pull_request' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
@@ -275,6 +388,20 @@ jobs:
             args+=(--signed)
           fi
           vp run dist:desktop:artifact "${args[@]}"
+
+      - name: Check staged install cache for new content
+        id: stage_pnpm_changed
+        run: |
+          dir="${{ steps.stage_pnpm.outputs.dir }}"
+          new=$(find "$dir/cache" "$dir/store" -type f -newer "$RUNNER_TEMP/desktop-stage-pnpm.marker" 2>/dev/null | wc -l | tr -d ' ')
+          echo "changed=$([[ "$new" -gt 0 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Save staged install cache
+        if: steps.stage_pnpm_changed.outputs.changed == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.stage_pnpm.outputs.dir }}
+          key: ${{ steps.stage_pnpm_cache.outputs.cache-primary-key }}
 
       - name: Verify macOS artifacts and auto-update bundle identity
         run: |
@@ -308,9 +435,8 @@ jobs:
 
   linux:
     name: Linux x64 (Flatpak & repo)
-    needs: [bundle]
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -323,14 +449,28 @@ jobs:
 
       - name: Install Linux and Flatpak tooling
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
+          if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
+            sudo apt-get update -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
+          else
+            sudo apt-get update
+          fi
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 \
-            imagemagick appstream flatpak pigz
-          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          sudo flatpak install --assumeyes --noninteractive flathub \
-            org.freedesktop.Platform//25.08 \
-            org.freedesktop.Sdk//25.08 \
+            imagemagick appstream appstream-compose flatpak ostree pigz \
+            python3-gi gir1.2-ostree-1.0 xz-utils
+
+      - name: Cache Flatpak Electron BaseApp
+        id: flatpak_baseapp_cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/share/flatpak
+          key: flatpak-baseapp-v1-org.electronjs.Electron2.BaseApp-x86_64-25.08
+
+      - name: Install Flatpak Electron BaseApp
+        if: steps.flatpak_baseapp_cache.outputs.cache-hit != 'true'
+        run: |
+          flatpak remote-add --user --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user --assumeyes --noninteractive --no-deps --no-related flathub \
             org.electronjs.Electron2.BaseApp//25.08
 
       - name: Setup dependencies
@@ -338,6 +478,23 @@ jobs:
         with:
           install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
           save-pnpm-store: "false"
+
+      - name: Resolve staged install cache
+        id: stage_pnpm
+        run: |
+          echo "dir=$RUNNER_TEMP/desktop-stage-pnpm" >> "$GITHUB_OUTPUT"
+          echo "prefix=desktop-stage-pnpm-v2-linux-x64-$(date -u +%G-%V)-" >> "$GITHUB_OUTPUT"
+
+      - name: Restore staged install cache
+        id: stage_pnpm_cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.stage_pnpm.outputs.dir }}
+          key: ${{ steps.stage_pnpm.outputs.prefix }}${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ${{ steps.stage_pnpm.outputs.prefix }}
+
+      - name: Mark staged install cache
+        run: mkdir -p "${{ steps.stage_pnpm.outputs.dir }}" && touch "$RUNNER_TEMP/desktop-stage-pnpm.marker"
 
       - name: Cache resource monitor
         id: resource_monitor_cache
@@ -373,17 +530,32 @@ jobs:
             cargo build --locked --release --manifest-path native/hyprland-snap-shot/Cargo.toml --target x86_64-unknown-linux-gnu
           fi
 
+      - name: Cache Electron download
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('node_modules/.pnpm/electron@*/node_modules/electron/package.json') }}
+
+      - name: Validate AppStream metadata
+        run: appstreamcli validate --strict --explain apps/desktop/resources/linux/com.chipichapa.sele.metainfo.xml
+
+      - name: Wait for JS bundle
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/wait-for-artifact.mjs js-bundle "Bundle desktop JS"
+
       - name: Download JS bundle
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: js-bundle
           path: apps
-
-      - name: Validate AppStream metadata
-        run: appstreamcli validate --strict --explain apps/desktop/resources/linux/com.chipichapa.sele.metainfo.xml
+          github-token: ${{ github.token }}
 
       - name: Package unpacked Linux desktop application
         env:
+          pnpm_config_cache_dir: ${{ steps.stage_pnpm.outputs.dir }}/cache
+          pnpm_config_store_dir: ${{ steps.stage_pnpm.outputs.dir }}/store
+          pnpm_config_prefer_offline: "true"
           T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR: "true"
           T3CODE_DESKTOP_REUSE_LINUX_CAPTURE_HELPERS: "true"
           T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
@@ -397,11 +569,26 @@ jobs:
             --output-dir release \
             --skip-build
 
-      - name: Build Flatpak repository and bundle
-        run: node scripts/package-flatpak.mjs release/linux-unpacked release/sele-linux-x64.flatpak release/flatpak-pages
+      - name: Check staged install cache for new content
+        id: stage_pnpm_changed
+        run: |
+          dir="${{ steps.stage_pnpm.outputs.dir }}"
+          new=$(find "$dir/cache" "$dir/store" -type f -newer "$RUNNER_TEMP/desktop-stage-pnpm.marker" 2>/dev/null | wc -l | tr -d ' ')
+          echo "changed=$([[ "$new" -gt 0 ]] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-      - name: Package Linux tarball
-        run: bash scripts/package-linux-tarball.sh release/linux-unpacked release/sele-linux-x64.tar.gz
+      - name: Save staged install cache
+        if: steps.stage_pnpm_changed.outputs.changed == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.stage_pnpm.outputs.dir }}
+          key: ${{ steps.stage_pnpm_cache.outputs.cache-primary-key }}
+
+      - name: Build Flatpak repository, bundle, and Linux tarball
+        run: |
+          bash scripts/package-linux-tarball.sh release/linux-unpacked release/sele-linux-x64.tar.gz &
+          tarball_pid=$!
+          node scripts/package-flatpak.mjs release/linux-unpacked release/sele-linux-x64.flatpak release/flatpak-pages
+          wait "$tarball_pid"
 
       - name: Verify Flatpak repository, bundle, and tarball
         run: |
@@ -414,15 +601,25 @@ jobs:
           grep -Fxq './resources/app.asar' <<< "$archive_contents"
           test -f release/flatpak-pages/flatpak/summary
           test -f release/flatpak-pages/flatpak/sele.flatpakref
-          flatpak remote-add --user --no-gpg-verify sele-build \
+          repo_user_dir="$(mktemp -d)"
+          bundle_user_dir="$(mktemp -d)"
+          trap 'rm -rf "$repo_user_dir" "$bundle_user_dir"' EXIT
+          FLATPAK_USER_DIR="$repo_user_dir" flatpak remote-add --user --no-gpg-verify sele-build \
             "file://${GITHUB_WORKSPACE}/release/flatpak-pages/flatpak"
-          flatpak remote-info --user sele-build com.chipichapa.sele
-          flatpak install --user --assumeyes --noninteractive --no-deps \
+          FLATPAK_USER_DIR="$repo_user_dir" flatpak remote-info --user sele-build com.chipichapa.sele
+          FLATPAK_USER_DIR="$repo_user_dir" flatpak install --user --assumeyes --noninteractive --no-deps \
             sele-build com.chipichapa.sele
-          app_location="$(flatpak info --user --show-location com.chipichapa.sele)"
+          app_location="$(FLATPAK_USER_DIR="$repo_user_dir" flatpak info --user --show-location com.chipichapa.sele)"
           cmp LICENSE "${app_location}/files/share/licenses/com.chipichapa.sele/LICENSE"
           grep -Eq '^sockets=([^;]*;)*pulseaudio(;|$)' "${app_location}/metadata"
           grep -Eq '^devices=([^;]*;)*kvm(;|$)' "${app_location}/metadata"
+          FLATPAK_USER_DIR="$bundle_user_dir" flatpak install --user --assumeyes --noninteractive --no-deps \
+            release/sele-linux-x64.flatpak
+          bundle_location="$(FLATPAK_USER_DIR="$bundle_user_dir" flatpak info --user --show-location com.chipichapa.sele)"
+          cmp LICENSE "${bundle_location}/files/share/licenses/com.chipichapa.sele/LICENSE"
+          cmp release/linux-unpacked/sele "${bundle_location}/files/lib/com.chipichapa.sele/sele"
+          grep -Eq '^sockets=([^;]*;)*pulseaudio(;|$)' "${bundle_location}/metadata"
+          grep -Eq '^devices=([^;]*;)*kvm(;|$)' "${bundle_location}/metadata"
 
       - name: Upload Linux and Flatpak artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -472,6 +669,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            scripts/publish-release.mjs
+            apps/desktop/package.json
+          sparse-checkout-cone-mode: false
       - name: Download Windows artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -493,6 +695,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            scripts/publish-release.mjs
+            apps/desktop/package.json
+          sparse-checkout-cone-mode: false
       - name: Download Linux artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -514,6 +721,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            scripts/publish-release.mjs
+            apps/desktop/package.json
+          sparse-checkout-cone-mode: false
       - name: Download macOS artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -530,6 +742,10 @@ jobs:
         with:
           ref: main
           path: homebrew-tap
+          sparse-checkout: |
+            Casks/sele.rb
+            scripts/update-homebrew-cask.mjs
+          sparse-checkout-cone-mode: false
       - name: Update Homebrew version and checksum
         if: ${{ !contains(github.ref_name, '-') }}
         run: >-
@@ -559,6 +775,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            scripts/publish-release.mjs
+            apps/desktop/package.json
+          sparse-checkout-cone-mode: false
       - name: Download all desktop artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

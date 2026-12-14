@@ -6,8 +6,20 @@ import * as NodeURL from "node:url";
 
 const { spawnSync } = NodeChildProcess;
 const { access, readFile } = NodeFSP;
-const { join, resolve } = NodePath;
+const { dirname, join, resolve } = NodePath;
 const { fileURLToPath } = NodeURL;
+
+const RUNTIME_REPO_URL = "https://dl.flathub.org/repo/flathub.flatpakrepo";
+const FAST_BUNDLE_SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "build-flatpak-bundle.py");
+
+function supportsParallelBundleBuilder() {
+  const probe = spawnSync(
+    "python3",
+    ["-c", 'import gi; gi.require_version("OSTree", "1.0"); from gi.repository import OSTree'],
+    { stdio: "ignore" },
+  );
+  return probe.status === 0;
+}
 
 export async function packageFlatpakBundle({
   repository = "release/flatpak-pages/flatpak",
@@ -20,6 +32,31 @@ export async function packageFlatpakBundle({
   if (metadata.version !== manifest.version) {
     throw new Error("Exported Flatpak repository does not match the validated source version");
   }
+  if (supportsParallelBundleBuilder()) {
+    const result = spawnSync(
+      "python3",
+      [
+        FAST_BUNDLE_SCRIPT,
+        "--repo",
+        resolve(repository),
+        "--output",
+        resolve(bundlePath),
+        "--app-id",
+        appId,
+        "--arch",
+        arch,
+        "--branch",
+        branch,
+        "--repo-url",
+        repoUrl,
+        "--runtime-repo",
+        RUNTIME_REPO_URL,
+      ],
+      { stdio: "inherit" },
+    );
+    if (result.status !== 0) throw result.error ?? new Error("Flatpak bundle creation failed");
+    return;
+  }
   const started = performance.now();
   const result = spawnSync(
     "flatpak",
@@ -27,7 +64,7 @@ export async function packageFlatpakBundle({
       "build-bundle",
       `--arch=${arch}`,
       `--repo-url=${repoUrl}`,
-      "--runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo",
+      `--runtime-repo=${RUNTIME_REPO_URL}`,
       resolve(repository),
       resolve(bundlePath),
       appId,

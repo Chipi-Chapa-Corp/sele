@@ -4,10 +4,12 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
+import * as NodeUtil from "node:util";
 
 import { packageFlatpakBundle } from "./package-flatpak-bundle.mjs";
 
 const { spawnSync } = NodeChildProcess;
+const execFile = NodeUtil.promisify(NodeChildProcess.execFile);
 const { access, copyFile, cp, mkdir, mkdtemp, readFile, rm, symlink, writeFile } = NodeFSP;
 const { tmpdir } = NodeOS;
 const { dirname, join, resolve } = NodePath;
@@ -20,6 +22,7 @@ const RUNTIME_VERSION = "25.08";
 const SDK = "org.freedesktop.Sdk";
 const BASE = "org.electronjs.Electron2.BaseApp";
 const BASE_VERSION = "25.08";
+const ARCH = "x86_64";
 const BRANCH = "stable";
 const FINISH_ARGS = [
   "--socket=wayland",
@@ -39,14 +42,43 @@ const FINISH_ARGS = [
   "--unset-env=ELECTRON_RUN_AS_NODE",
 ];
 
-function resizePng(sourcePng, targetPng, size) {
+let cachedImageMagick = null;
+
+function resolveImageMagick() {
+  if (cachedImageMagick !== null) return cachedImageMagick;
   for (const command of ["magick", "convert"]) {
-    const result = spawnSync(command, [sourcePng, "-resize", `${size}x${size}`, targetPng], {
-      stdio: "inherit",
-    });
-    if (result.status === 0) return;
+    const result = spawnSync(command, ["-version"], { stdio: "ignore" });
+    if (result.status === 0) {
+      cachedImageMagick = command;
+      return command;
+    }
   }
-  throw new Error(`Failed to resize ${sourcePng} to ${size}x${size} using magick or convert`);
+  throw new Error("Neither magick nor convert is available for PNG resizing");
+}
+
+async function resizePng(sourcePng, targetPng, size) {
+  const command = resolveImageMagick();
+  await execFile(command, [sourcePng, "-resize", `${size}x${size}`, targetPng]);
+}
+
+function findInstalledBaseAppLocation() {
+  for (const scope of [["--user"], ["--system"], []]) {
+    const result = spawnSync(
+      "flatpak",
+      ["info", ...scope, "--show-location", `app/${BASE}/${ARCH}/${BASE_VERSION}`],
+      { encoding: "utf8" },
+    );
+    if (result.status === 0) {
+      const location = result.stdout.trim();
+      if (location) return location;
+    }
+  }
+  return null;
+}
+
+function hasHostAppStreamCompose() {
+  const result = spawnSync("appstreamcli", ["compose", "--help"], { stdio: "ignore" });
+  return result.status === 0;
 }
 
 export async function packageFlatpak({
@@ -65,28 +97,51 @@ export async function packageFlatpak({
   const files = join(buildDirectory, "files");
   const repository = resolve(pagesRoot, "flatpak");
 
-  const run = (args) => {
+  const run = (command, args, label = args[0]) => {
     const started = performance.now();
-    console.log(`Flatpak: ${args[0]}`);
-    const result = spawnSync("flatpak", args, { stdio: "inherit" });
-    if (result.status !== 0) throw result.error ?? new Error(`flatpak ${args[0]} failed`);
+    console.log(`Flatpak: ${label}`);
+    const result = spawnSync(command, args, { stdio: "inherit" });
+    if (result.status !== 0) throw result.error ?? new Error(`${command} ${label} failed`);
     console.log(
-      `Flatpak: ${args[0]} finished in ${((performance.now() - started) / 1000).toFixed(1)}s`,
+      `Flatpak: ${label} finished in ${((performance.now() - started) / 1000).toFixed(1)}s`,
     );
   };
 
   try {
-    run([
-      "build-init",
-      "--arch=x86_64",
-      `--base=${BASE}`,
-      `--base-version=${BASE_VERSION}`,
-      buildDirectory,
-      APP_ID,
-      SDK,
-      RUNTIME,
-      RUNTIME_VERSION,
-    ]);
+    const baseAppLocation = findInstalledBaseAppLocation();
+    if (baseAppLocation) {
+      const started = performance.now();
+      console.log("Flatpak: stage-baseapp");
+      await mkdir(join(buildDirectory, "var"), { recursive: true });
+      await cp(join(baseAppLocation, "files"), files, {
+        recursive: true,
+        verbatimSymlinks: true,
+      });
+      await writeFile(
+        join(buildDirectory, "metadata"),
+        `[Application]
+name=${APP_ID}
+runtime=${RUNTIME}/${ARCH}/${RUNTIME_VERSION}
+sdk=${SDK}/${ARCH}/${RUNTIME_VERSION}
+base=app/${BASE}/${ARCH}/${BASE_VERSION}
+`,
+      );
+      console.log(
+        `Flatpak: stage-baseapp finished in ${((performance.now() - started) / 1000).toFixed(1)}s`,
+      );
+    } else {
+      run("flatpak", [
+        "build-init",
+        `--arch=${ARCH}`,
+        `--base=${BASE}`,
+        `--base-version=${BASE_VERSION}`,
+        buildDirectory,
+        APP_ID,
+        SDK,
+        RUNTIME,
+        RUNTIME_VERSION,
+      ]);
+    }
     await mkdir(join(files, "bin"), { recursive: true });
     await mkdir(join(files, "share/applications"), { recursive: true });
     await writeFile(
@@ -117,11 +172,13 @@ MimeType=x-scheme-handler/t3;
 StartupWMClass=${APP_ID}
 `,
     );
-    for (const size of [16, 32, 48, 64, 128, 256, 512]) {
-      const icons = join(files, "share/icons/hicolor", `${size}x${size}`, "apps");
-      await mkdir(icons, { recursive: true });
-      resizePng(iconSource, join(icons, `${APP_ID}.png`), size);
-    }
+    await Promise.all(
+      [16, 32, 48, 64, 128, 256, 512].map(async (size) => {
+        const icons = join(files, "share/icons/hicolor", `${size}x${size}`, "apps");
+        await mkdir(icons, { recursive: true });
+        await resizePng(iconSource, join(icons, `${APP_ID}.png`), size);
+      }),
+    );
     await cp(resolve(appDirectory), join(files, "lib", APP_ID), {
       recursive: true,
       verbatimSymlinks: true,
@@ -138,24 +195,52 @@ StartupWMClass=${APP_ID}
       await mkdir(dirname(target), { recursive: true });
       await cp(source, target, { recursive: true });
     }
-    run([
-      "build",
-      "--die-with-parent",
+    if (hasHostAppStreamCompose()) {
+      run(
+        "appstreamcli",
+        [
+          "compose",
+          "--prefix=/",
+          `--origin=${APP_ID}`,
+          `--result-root=${files}`,
+          `--data-dir=${join(files, "share/app-info/xmls")}`,
+          `--icons-dir=${join(files, "share/app-info/icons/flatpak")}`,
+          `--components=${APP_ID},${APP_ID}.desktop`,
+          files,
+        ],
+        "appstreamcli-compose",
+      );
+    } else {
+      run("flatpak", [
+        "build",
+        "--die-with-parent",
+        buildDirectory,
+        "appstreamcli",
+        "compose",
+        "--prefix=/",
+        `--origin=${APP_ID}`,
+        "--result-root=/app",
+        "--data-dir=/app/share/app-info/xmls",
+        "--icons-dir=/app/share/app-info/icons/flatpak",
+        `--components=${APP_ID},${APP_ID}.desktop`,
+        "/app",
+      ]);
+    }
+    run("flatpak", ["build-finish", "--command=electron-wrapper", ...FINISH_ARGS, buildDirectory]);
+    await mkdir(repository, { recursive: true });
+    if (spawnSync("ostree", [`--repo=${repository}`, "init", "--mode=archive-z2"]).status === 0) {
+      spawnSync("ostree", [`--repo=${repository}`, "config", "set", "core.zlib-level", "3"]);
+    }
+    run("flatpak", [
+      "build-export",
+      "--disable-fsync",
+      "--no-update-summary",
+      `--arch=${ARCH}`,
+      repository,
       buildDirectory,
-      "appstreamcli",
-      "compose",
-      "--prefix=/",
-      `--origin=${APP_ID}`,
-      "--result-root=/app",
-      "--data-dir=/app/share/app-info/xmls",
-      "--icons-dir=/app/share/app-info/icons/flatpak",
-      `--components=${APP_ID},${APP_ID}.desktop`,
-      "/app",
+      BRANCH,
     ]);
-    run(["build-finish", "--command=electron-wrapper", ...FINISH_ARGS, buildDirectory]);
-    await mkdir(pagesRoot, { recursive: true });
-    run(["build-export", "--arch=x86_64", repository, buildDirectory, BRANCH]);
-    run([
+    run("flatpak", [
       "build-update-repo",
       "--title=Sele",
       "--comment=Stable releases of Sele",
@@ -166,34 +251,33 @@ StartupWMClass=${APP_ID}
       "--generate-static-deltas",
       repository,
     ]);
-    await copyFile(
-      "apps/desktop/resources/linux/sele.flatpakrepo",
-      join(repository, "sele.flatpakrepo"),
-    );
-    await copyFile(
-      "apps/desktop/resources/linux/sele.flatpakref",
-      join(repository, "sele.flatpakref"),
-    );
-    resizePng(iconSource, join(repository, "sele.png"), 512);
-    await copyFile(
-      "apps/desktop/resources/linux/sele.flatpakrepo",
-      resolve(bundlePath, "..", "sele.flatpakrepo"),
-    );
-    await copyFile(
-      "apps/desktop/resources/linux/sele.flatpakref",
-      resolve(bundlePath, "..", "sele.flatpakref"),
-    );
-    await writeFile(
-      join(repository, "sele-build.json"),
-      JSON.stringify({
-        version: desktopManifest.version,
-        appId: APP_ID,
-        arch: "x86_64",
-        branch: BRANCH,
-        repoUrl: REPO_URL,
-      }),
-    );
-    await writeFile(join(pagesRoot, ".nojekyll"), "");
+    await Promise.all([
+      copyFile(
+        "apps/desktop/resources/linux/sele.flatpakrepo",
+        join(repository, "sele.flatpakrepo"),
+      ),
+      copyFile("apps/desktop/resources/linux/sele.flatpakref", join(repository, "sele.flatpakref")),
+      resizePng(iconSource, join(repository, "sele.png"), 512),
+      copyFile(
+        "apps/desktop/resources/linux/sele.flatpakrepo",
+        resolve(bundlePath, "..", "sele.flatpakrepo"),
+      ),
+      copyFile(
+        "apps/desktop/resources/linux/sele.flatpakref",
+        resolve(bundlePath, "..", "sele.flatpakref"),
+      ),
+      writeFile(
+        join(repository, "sele-build.json"),
+        JSON.stringify({
+          version: desktopManifest.version,
+          appId: APP_ID,
+          arch: ARCH,
+          branch: BRANCH,
+          repoUrl: REPO_URL,
+        }),
+      ),
+      writeFile(join(pagesRoot, ".nojekyll"), ""),
+    ]);
   } finally {
     await rm(stage, { recursive: true, force: true });
   }
