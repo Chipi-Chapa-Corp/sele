@@ -229,7 +229,7 @@ StartupWMClass=${APP_ID}
     run("flatpak", ["build-finish", "--command=electron-wrapper", ...FINISH_ARGS, buildDirectory]);
     await mkdir(repository, { recursive: true });
     if (spawnSync("ostree", [`--repo=${repository}`, "init", "--mode=archive-z2"]).status === 0) {
-      spawnSync("ostree", [`--repo=${repository}`, "config", "set", "core.zlib-level", "3"]);
+      spawnSync("ostree", [`--repo=${repository}`, "config", "set", "core.zlib-level", "1"]);
     }
     run("flatpak", [
       "build-export",

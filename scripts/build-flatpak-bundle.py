@@ -353,7 +353,7 @@ def main() -> None:
     parser.add_argument("--branch", required=True)
     parser.add_argument("--repo-url", required=True)
     parser.add_argument("--runtime-repo", required=True)
-    parser.add_argument("--preset", type=int, default=1)
+    parser.add_argument("--preset", type=int, default=0)
     parser.add_argument("--workers", type=int, default=max(1, os.cpu_count() or 1))
     parser.add_argument("--max-chunk-mb", type=int, default=16)
     args = parser.parse_args()

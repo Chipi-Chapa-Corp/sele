@@ -152,7 +152,7 @@ jobs:
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+          install-args: --filter=@t3tools/desktop... --filter=@t3tools/scripts...
           save-pnpm-store: "false"
 
       - name: Resolve staged install cache
@@ -218,7 +218,7 @@ jobs:
 
       - name: Build Windows NSIS installer
         env:
-          ELECTRON_BUILDER_COMPRESSION_LEVEL: "3"
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: "1"
           pnpm_config_cache_dir: ${{ steps.stage_pnpm.outputs.dir }}/cache
           pnpm_config_store_dir: ${{ steps.stage_pnpm.outputs.dir }}/store
           pnpm_config_prefer_offline: "true"
@@ -286,7 +286,7 @@ jobs:
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+          install-args: --filter=@t3tools/desktop... --filter=@t3tools/scripts...
 
       - name: Test unsigned macOS updater
         working-directory: apps/desktop
@@ -360,7 +360,7 @@ jobs:
 
       - name: Build macOS DMG and update ZIP
         env:
-          ELECTRON_BUILDER_COMPRESSION_LEVEL: "3"
+          ELECTRON_BUILDER_COMPRESSION_LEVEL: "1"
           pnpm_config_cache_dir: ${{ steps.stage_pnpm.outputs.dir }}/cache
           pnpm_config_store_dir: ${{ steps.stage_pnpm.outputs.dir }}/store
           pnpm_config_prefer_offline: "true"
@@ -472,7 +472,7 @@ jobs:
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
+          install-args: --filter=@t3tools/desktop... --filter=@t3tools/scripts...
           save-pnpm-store: "false"
 
       - name: Resolve staged install cache
@@ -600,22 +600,30 @@ jobs:
           repo_user_dir="$(mktemp -d)"
           bundle_user_dir="$(mktemp -d)"
           trap 'rm -rf "$repo_user_dir" "$bundle_user_dir"' EXIT
-          FLATPAK_USER_DIR="$repo_user_dir" flatpak remote-add --user --no-gpg-verify sele-build \
-            "file://${GITHUB_WORKSPACE}/release/flatpak-pages/flatpak"
-          FLATPAK_USER_DIR="$repo_user_dir" flatpak remote-info --user sele-build com.chipichapa.sele
-          FLATPAK_USER_DIR="$repo_user_dir" flatpak install --user --assumeyes --noninteractive --no-deps \
-            sele-build com.chipichapa.sele
-          app_location="$(FLATPAK_USER_DIR="$repo_user_dir" flatpak info --user --show-location com.chipichapa.sele)"
-          cmp LICENSE "${app_location}/files/share/licenses/com.chipichapa.sele/LICENSE"
-          grep -Eq '^sockets=([^;]*;)*pulseaudio(;|$)' "${app_location}/metadata"
-          grep -Eq '^devices=([^;]*;)*kvm(;|$)' "${app_location}/metadata"
-          FLATPAK_USER_DIR="$bundle_user_dir" flatpak install --user --assumeyes --noninteractive --no-deps \
-            release/sele-linux-x64.flatpak
-          bundle_location="$(FLATPAK_USER_DIR="$bundle_user_dir" flatpak info --user --show-location com.chipichapa.sele)"
-          cmp LICENSE "${bundle_location}/files/share/licenses/com.chipichapa.sele/LICENSE"
-          cmp release/linux-unpacked/sele "${bundle_location}/files/lib/com.chipichapa.sele/sele"
-          grep -Eq '^sockets=([^;]*;)*pulseaudio(;|$)' "${bundle_location}/metadata"
-          grep -Eq '^devices=([^;]*;)*kvm(;|$)' "${bundle_location}/metadata"
+          (
+            FLATPAK_USER_DIR="$repo_user_dir" flatpak remote-add --user --no-gpg-verify sele-build \
+              "file://${GITHUB_WORKSPACE}/release/flatpak-pages/flatpak"
+            FLATPAK_USER_DIR="$repo_user_dir" flatpak remote-info --user sele-build com.chipichapa.sele
+            FLATPAK_USER_DIR="$repo_user_dir" flatpak install --user --assumeyes --noninteractive --no-deps \
+              sele-build com.chipichapa.sele
+            app_location="$(FLATPAK_USER_DIR="$repo_user_dir" flatpak info --user --show-location com.chipichapa.sele)"
+            cmp LICENSE "${app_location}/files/share/licenses/com.chipichapa.sele/LICENSE"
+            grep -Eq '^sockets=([^;]*;)*pulseaudio(;|$)' "${app_location}/metadata"
+            grep -Eq '^devices=([^;]*;)*kvm(;|$)' "${app_location}/metadata"
+          ) &
+          repo_verify_pid=$!
+          (
+            FLATPAK_USER_DIR="$bundle_user_dir" flatpak install --user --assumeyes --noninteractive --no-deps \
+              release/sele-linux-x64.flatpak
+            bundle_location="$(FLATPAK_USER_DIR="$bundle_user_dir" flatpak info --user --show-location com.chipichapa.sele)"
+            cmp LICENSE "${bundle_location}/files/share/licenses/com.chipichapa.sele/LICENSE"
+            cmp release/linux-unpacked/sele "${bundle_location}/files/lib/com.chipichapa.sele/sele"
+            grep -Eq '^sockets=([^;]*;)*pulseaudio(;|$)' "${bundle_location}/metadata"
+            grep -Eq '^devices=([^;]*;)*kvm(;|$)' "${bundle_location}/metadata"
+          ) &
+          bundle_verify_pid=$!
+          wait "$repo_verify_pid"
+          wait "$bundle_verify_pid"
 
       - name: Upload Linux and Flatpak artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
