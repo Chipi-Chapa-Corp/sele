@@ -48,7 +48,7 @@ jobs:
 
       - name: Install native test libraries
         run: |
-          echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
+          sudo dpkg-divert --local --rename --add /usr/bin/mandb && sudo ln -sf /bin/true /usr/bin/mandb
           if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
             sudo apt-get update -qq -o Acquire::Languages=none -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
           else
@@ -63,13 +63,10 @@ jobs:
         id: vp_task_cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            .vite-plus
-            apps/*/.vite-plus
-            packages/*/.vite-plus
-          key: vp-task-cache-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          path: node_modules/.vite/task-cache
+          key: vp-task-cache-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
           restore-keys: |
-            vp-task-cache-v1-${{ runner.os }}-${{ runner.arch }}-
+            vp-task-cache-v2-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Cache Electron download
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -92,10 +89,7 @@ jobs:
           (github.event_name != 'pull_request' || github.base_ref == github.event.repository.default_branch)
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: |
-            .vite-plus
-            apps/*/.vite-plus
-            packages/*/.vite-plus
+          path: node_modules/.vite/task-cache
           key: ${{ steps.vp_task_cache.outputs.cache-primary-key }}
 
       - name: Test desktop and build scripts
@@ -450,7 +444,7 @@ jobs:
 
       - name: Install Linux and Flatpak tooling
         run: |
-          echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
+          sudo dpkg-divert --local --rename --add /usr/bin/mandb && sudo ln -sf /bin/true /usr/bin/mandb
           if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
             sudo apt-get update -qq -o Acquire::Languages=none -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
           else
