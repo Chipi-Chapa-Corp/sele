@@ -40,7 +40,7 @@ export type NativeClientRecord = typeof NativeClientRecord.Type;
 export type NativeClientStatus = "compatible" | "missing" | "unknown" | "stale";
 export class NativeClientError extends Schema.TaggedError<NativeClientError>()(
   "NativeClientError",
-  { message: Schema.String },
+  { message: Schema.String, cause: Schema.optional(Schema.Defect()) },
 ) {}
 
 export function clientStatus(
@@ -696,10 +696,11 @@ const buildIosOnEas = Effect.fn("nativeClient.buildIosOnEas")(function* (staging
   // Fail before any work when neither builder is available.
   yield* command("npx", ["-y", easCli, "whoami"]).pipe(
     Effect.mapError(
-      () =>
+      (cause) =>
         new NativeClientError({
           message:
             "iOS builds need Xcode on macOS, or an EAS login (`npx eas-cli login`, or EXPO_TOKEN) to build in the cloud.",
+          cause,
         }),
     ),
   );
@@ -1280,22 +1281,25 @@ const installIntoSession = Effect.fn("nativeClient.installIntoSession")(function
       )
     : Effect.succeed(false);
   const fetched = yield* downloadOnDevice;
-  const artifact = fetched
-    ? { source: "remote" as const }
-    : yield* Effect.gen(function* () {
-        const local = yield* resolveArtifact(home, platform, deviceAbi, current);
-        // A build just shared the client, so the device can fetch it now too.
-        if (local.source === "build" && (yield* downloadOnDevice)) return local;
-        yield* Console.error(`Installing into agent-device session ${session}...`);
-        yield* command(
-          node,
-          [agentDevice, "install", bundleId, local.file, ...target],
-          true,
-          workspace,
-          agentDeviceEnvironment,
-        );
-        return local;
-      });
+  let artifact: { readonly source: ArtifactSource };
+  if (fetched) {
+    artifact = { source: "remote" as const };
+  } else {
+    const local = yield* resolveArtifact(home, platform, deviceAbi, current);
+    if (local.source === "build" && (yield* downloadOnDevice)) {
+      artifact = local;
+    } else {
+      yield* Console.error(`Installing into agent-device session ${session}...`);
+      yield* command(
+        node,
+        [agentDevice, "install", bundleId, local.file, ...target],
+        true,
+        workspace,
+        agentDeviceEnvironment,
+      );
+      artifact = local;
+    }
+  }
   if (metro) {
     const url = encodeURIComponent(metro);
     // Nitro's dev launcher reads its server from a launch argument, not a link.

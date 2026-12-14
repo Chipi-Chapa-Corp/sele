@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- Spawns host processes from inside Flatpak via flatpak-spawn.
 import * as NodeFS from "node:fs";
 
 import * as Effect from "effect/Effect";

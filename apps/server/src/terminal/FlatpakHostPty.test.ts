@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Creates temp host-root fixtures and probes /usr/bin/python3 synchronously in tests.
+// oxlint-disable effecttsgo/node-builtin-import -- Creates temp host-root fixtures and probes /usr/bin/python3 synchronously in tests.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

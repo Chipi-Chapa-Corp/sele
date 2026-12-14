@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Persist the encrypted pairing with an atomic rename.
+// oxlint-disable effecttsgo/node-builtin-import -- Persist the encrypted pairing with an atomic rename.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeCrypto from "node:crypto";
 import { clipboard, shell } from "electron";
@@ -122,13 +122,17 @@ const make = Effect.gen(function* () {
     firefox: createConnection("firefox", "Firefox"),
   };
   yield* Effect.addFinalizer(() =>
-    Effect.promise(() =>
-      Promise.allSettled(Object.values(browsers).map((browser) => browser.close())),
+    Effect.forEach(
+      Object.values(browsers),
+      (browser) => Effect.promise(() => browser.close()).pipe(Effect.ignore),
+      { concurrency: 3, discard: true },
     ),
   );
   return PairedBrowserHost.of({
-    restore: Effect.promise(() =>
-      Promise.all(Object.values(browsers).map((browser) => browser.restore())),
+    restore: Effect.forEach(
+      Object.values(browsers),
+      (browser) => Effect.promise(() => browser.restore()),
+      { concurrency: 3, discard: true },
     ),
     settings: Effect.fn("PairedBrowserHost.settings")(function ({
       browser,
@@ -164,14 +168,12 @@ const make = Effect.gen(function* () {
                 recursive: true,
                 mode: 0o700,
               });
-              await Promise.all(
-                ["manifest.json", ...SHARED_EXTENSION_FILES].map((file) =>
-                  NodeFSP.copyFile(
-                    environment.path.join(extension, file),
-                    environment.path.join(directory, file),
-                  ),
-                ),
-              );
+              for (const file of ["manifest.json", ...SHARED_EXTENSION_FILES]) {
+                await NodeFSP.copyFile(
+                  environment.path.join(extension, file),
+                  environment.path.join(directory, file),
+                );
+              }
               const error = await shell.openPath(directory);
               if (error) throw new Error("Unable to open the bundled browser extension folder.");
               break;

@@ -23,6 +23,7 @@ const GROUP_BY_KIND: Record<RightPanelKind, RightPanelGroup> = {
   device: "device",
   thread: "chats",
   "linked-thread": "chats",
+  subagents: "chats",
 };
 
 export function rightPanelGroupOf(surface: Pick<RightPanelSurface, "kind">): RightPanelGroup {

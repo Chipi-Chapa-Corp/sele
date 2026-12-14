@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Spawns the host PTY bridge via flatpak-spawn with a forwarded control socketpair.
+// oxlint-disable effecttsgo/node-builtin-import -- Spawns the host PTY bridge via flatpak-spawn with a forwarded control socketpair.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeOS from "node:os";
 import type * as NodeStream from "node:stream";
@@ -393,7 +393,7 @@ class FlatpakHostPtyProcess implements PtyAdapter.PtyProcess {
       return;
     }
     this.pendingExit = event;
-    // @effect-diagnostics-next-line globalTimers:off -- Imperative PtyProcess event bridge bounds stdout drain before emitting exit.
+    // oxlint-disable-next-line effecttsgo/global-timers -- Imperative PtyProcess event bridge bounds stdout drain before emitting exit.
     this.drainTimer = setTimeout(() => {
       if (this.pendingExit) this.emitExit(this.pendingExit);
     }, STDOUT_DRAIN_GRACE_MS);

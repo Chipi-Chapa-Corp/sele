@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off -- Loopback WebSocket requests own cancellable deadlines outside Effect fibers.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Loopback WebSocket requests own cancellable deadlines outside Effect fibers.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeHttp from "node:http";

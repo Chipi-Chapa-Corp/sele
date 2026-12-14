@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Package the Firefox WebExtension as an installable .xpi archive.
+// oxlint-disable effecttsgo/node-builtin-import -- Package the Firefox WebExtension as an installable .xpi archive.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

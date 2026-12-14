@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Load the packaged extension script into the test VM.
+// oxlint-disable effecttsgo/node-builtin-import -- Load the packaged extension script into the test VM.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeVM from "node:vm";
 import { describe, expect, it, vi } from "vite-plus/test";

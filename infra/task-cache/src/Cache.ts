@@ -11,6 +11,9 @@ import { developerIdentity } from "./developerAuth.ts";
 export class CacheError extends Schema.TaggedError<CacheError>()("CacheError", {
   status: Schema.Number,
   reason: Schema.String,
+  // Which protocol step failed; telemetry only, never sent to clients.
+  stage: Schema.optional(Schema.String),
+  cause: Schema.optional(Schema.Defect()),
 }) {}
 
 export class Bindings extends Context.Service<
@@ -54,18 +57,19 @@ const make = Effect.gen(function* () {
   } = yield* Effect.promise(() => import("./protocol.ts"));
 
   // The upstream adapter owns the experimental wire format and atomic D1 publication.
-  const protocol = <A>(run: (signal: AbortSignal) => Promise<A>) =>
+  const protocol = <A>(stage: string, run: (signal: AbortSignal) => Promise<A>) =>
     Effect.tryPromise({
       try: run,
       catch: (cause) =>
         new CacheError({
           status: cause instanceof HttpError ? cause.status : 503,
           reason: cause instanceof HttpError ? cause.code : "unavailable",
+          stage,
         }),
     });
 
   const checkLimit = Effect.fn("TaskCache.checkLimit")(function* (operation: string) {
-    const allowed = yield* protocol(() =>
+    const allowed = yield* protocol("rate_limit", () =>
       (operation === "store" ? bindings.storeLimit : bindings.readLimit).limit({
         key: `t3code:${operation.startsWith("blob/") ? "blob" : operation}`,
       }),
@@ -135,7 +139,9 @@ const make = Effect.gen(function* () {
                 ),
               );
               if (!writing) yield* checkLimit(operation);
-              const scope = yield* protocol(() => getScope(bindings.INDEX, "t3code", stats));
+              const scope = yield* protocol("scope", () =>
+                getScope(bindings.INDEX, "t3code", stats),
+              );
               if (writing) {
                 if (developer !== undefined && !scope.writes_enabled) {
                   return yield* new CacheError({ status: 403, reason: "developer_write_denied" });
@@ -143,29 +149,31 @@ const make = Effect.gen(function* () {
                 const now = yield* Clock.currentTimeMillis;
                 const identity =
                   developer === undefined
-                    ? yield* protocol(() => authorizeCacheWrite(request, scope, keys))
+                    ? yield* protocol("write_auth", () => authorizeCacheWrite(request, scope, keys))
                     : {
                         exp: Math.floor(now / 1000) + 900,
                         repository_id: scope.repository_id,
                         workflow_ref: `developer/${developer}`,
                       };
                 yield* checkLimit(operation);
-                return yield* protocol(() =>
+                return yield* protocol("store", () =>
                   store(request, bindings, context, scope, identity, defaults, deadline, stats),
                 );
               }
               if (operation === "fetch") {
-                const result = yield* protocol(() =>
+                const result = yield* protocol("fetch", () =>
                   fetchMetadata(request, bindings, context, "t3code", defaults, deadline, stats),
                 );
                 return result.response;
               }
-              const selected = yield* protocol(() =>
+              const selected = yield* protocol("blob_select", () =>
                 selectBlob(bindings.INDEX, "t3code", route[2]!, stats),
               );
               if (!selected) return yield* new CacheError({ status: 404, reason: "blob_missing" });
               stats.r2_operations++;
-              const object = yield* protocol(() => bindings.ARTIFACTS.get(selected.blob_object));
+              const object = yield* protocol("blob_get", () =>
+                bindings.ARTIFACTS.get(selected.blob_object),
+              );
               if (!object) return yield* new CacheError({ status: 404, reason: "blob_missing" });
               if (object.size !== selected.blob_size)
                 return yield* new CacheError({ status: 503, reason: "blob_size" });
@@ -183,7 +191,9 @@ const make = Effect.gen(function* () {
           Effect.timeout(writing ? "2 minutes" : "15 seconds"),
           Effect.catchTags({
             AdmissionRejected: () =>
-              Effect.fail(new CacheError({ status: 503, reason: "concurrency_limit" })),
+              Effect.fail(
+                new CacheError({ status: 503, reason: "concurrency_limit", stage: "admission" }),
+              ),
             TimeoutError: () => Effect.fail(new CacheError({ status: 503, reason: "deadline" })),
           }),
         );
@@ -191,6 +201,11 @@ const make = Effect.gen(function* () {
     Effect.catchTags({
       // The enclosing operation owns the span for this inline handler.
       CacheError: Effect.fnUntraced(function* (error) {
+        yield* Effect.annotateCurrentSpan({
+          "cache.status": error.status,
+          "cache.error": error.reason,
+          ...(error.stage ? { "cache.error_stage": error.stage } : {}),
+        });
         if (error.status >= 500)
           yield* Effect.logWarning("Cache request failed", { reason: error.reason });
         return errorResponse(new HttpError(error.status, error.reason));
@@ -198,7 +213,7 @@ const make = Effect.gen(function* () {
     }),
   );
 
-  return Cache.of({ handle, cleanup: protocol(() => cleanup(bindings)) });
+  return Cache.of({ handle, cleanup: protocol("cleanup", () => cleanup(bindings)) });
 });
 
 export const layer = Layer.effect(Cache, make);

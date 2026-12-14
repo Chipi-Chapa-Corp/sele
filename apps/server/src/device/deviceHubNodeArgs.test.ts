@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - exercises real Node HTTP/2 loopback fallback via subprocess.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercises real Node HTTP/2 loopback fallback via subprocess.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeHttp2 from "node:http2";
 import * as NodeNet from "node:net";

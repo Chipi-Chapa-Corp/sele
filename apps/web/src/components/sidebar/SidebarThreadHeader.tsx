@@ -18,6 +18,7 @@ import { Button } from "../ui/button";
 import { SidebarInput, SidebarMenuButton } from "../ui/sidebar";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Menu, MenuTrigger, MenuPopup, MenuItem, MenuItemLabel, MenuSeparator } from "../ui/menu";
+import { textDirection } from "~/textDirection";
 import { useSearchQueryHistoryStore } from "../../searchQueryHistoryStore";
 
 export interface SidebarHeaderActionsProps {
@@ -135,6 +136,7 @@ export function SidebarThreadSearchPanel({
               ref={searchInputRef}
               nativeInput
               type="search"
+              dir={textDirection(searchQuery) ?? "auto"}
               tabIndex={open ? 0 : -1}
               value={searchQuery}
               onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
@@ -169,7 +171,7 @@ export function SidebarThreadSearchPanel({
                 <MenuPopup align="end" finalFocus={searchInputRef}>
                   {history.queries.map((query) => (
                     <MenuItem key={query} onClick={() => onSearchQueryChange(query)}>
-                      <MenuItemLabel>{query}</MenuItemLabel>
+                      <MenuItemLabel dir={textDirection(query)}>{query}</MenuItemLabel>
                     </MenuItem>
                   ))}
                   <MenuSeparator />
@@ -235,7 +237,7 @@ export function SidebarHeaderIconButton({
           aria-label={label}
           isActive={active}
           {...rest}
-          className={cn("relative size-7 shrink-0", className)}
+          className={cn("relative size-7 shrink-0 not-pointer-fine:overflow-visible", className)}
         />
       }
       label={tooltip}
@@ -244,7 +246,7 @@ export function SidebarHeaderIconButton({
       {children}
       <span
         aria-hidden
-        className="pointer-events-none absolute left-1/2 top-1/2 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
+        className="absolute left-1/2 top-1/2 -z-10 size-[max(100%,3rem)] -translate-1/2 pointer-fine:hidden"
       />
     </SharedTooltipTrigger>
   );

@@ -1,6 +1,6 @@
 import "~/index.css";
 
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
@@ -18,7 +18,21 @@ import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
 import { subscribePreviewAction } from "./preview/previewActionBus";
 
 const navigateHistory = vi.hoisted(() => vi.fn());
+const showContextMenu = vi.hoisted(() => vi.fn());
 vi.mock("../navigationHistory", () => ({ canNavigateHistory: () => true, navigateHistory }));
+vi.mock(import("../localApi"), async (original) => ({
+  ...(await original()),
+  readLocalApi: () => ({ contextMenu: { show: showContextMenu } }) as never,
+}));
+
+const SIDE_CHAT_TITLE = "مراجعة صفحة الإعدادات قبل إطلاق النسخة الجديدة (v2)";
+vi.mock(import("../state/entities"), async (original) => ({
+  ...(await original()),
+  useQuietThreadShell: ((ref: { readonly threadId: string } | null) =>
+    ref?.threadId === "side-chat-1"
+      ? { title: SIDE_CHAT_TITLE, lineage: { sideChat: true }, runtime: null }
+      : null) as never,
+}));
 
 const BROWSER_SURFACE: RightPanelSurface = {
   id: "browser:tab-1",
@@ -27,7 +41,11 @@ const BROWSER_SURFACE: RightPanelSurface = {
 };
 const DIFF_SURFACE: RightPanelSurface = { id: "diff", kind: "diff" };
 
-function panel(activeSurface: RightPanelSurface, chat = false) {
+function panel(
+  activeSurface: RightPanelSurface,
+  surfaces: RightPanelSurface[] = [BROWSER_SURFACE, DIFF_SURFACE],
+  chat = false,
+) {
   const noop = () => {};
   const props: RightPanelTabsProps = {
     mode: "inline",
@@ -40,7 +58,7 @@ function panel(activeSurface: RightPanelSurface, chat = false) {
       isWeb: true,
       isDesktop: false,
     }),
-    surfaces: [BROWSER_SURFACE, DIFF_SURFACE],
+    surfaces,
     environmentId: EnvironmentId.make("environment-local"),
     activeSurfaceId: activeSurface.id,
     pendingSurfaceIds: new Set(),
@@ -103,7 +121,9 @@ it("uses the saved right panel width after switching chats", async () => {
   try {
     // Chat switches can remount the pane and select a different surface.
     for (const surface of [BROWSER_SURFACE, DIFF_SURFACE]) {
-      await using screen = await render(<div style={{ width: 1000 }}>{panel(surface, true)}</div>);
+      await using screen = await render(
+        <div style={{ width: 1000 }}>{panel(surface, [BROWSER_SURFACE, DIFF_SURFACE], true)}</div>,
+      );
       const host = screen
         .getByTestId("surface-content")
         .element()
@@ -317,5 +337,82 @@ describe("tab sizing", () => {
     await screen.rerender(renderTabs(overflowSurfaces));
     await expect.element(screen.getByRole("button", { name: "Scroll tabs right" })).toBeVisible();
     expect(viewport.scrollWidth).toBeGreaterThan(viewport.clientWidth);
+  });
+});
+
+describe("preview file tab context menu", () => {
+  it("offers Keep open on preview file tabs and omits it on kept file tabs", async () => {
+    showContextMenu.mockReset();
+    const previewFile: RightPanelSurface = {
+      id: "file:src/preview.ts",
+      kind: "file",
+      relativePath: "src/preview.ts",
+      revealLine: null,
+      revealRequestId: 1,
+      tabMode: "preview",
+    };
+    const keptFile: RightPanelSurface = {
+      id: "file:src/kept.ts",
+      kind: "file",
+      relativePath: "src/kept.ts",
+      revealLine: null,
+      revealRequestId: 2,
+    };
+    const onKeepFile = vi.fn();
+    await using screen = await render(
+      <RightPanelTabs
+        {...(panel(previewFile).props as RightPanelTabsProps)}
+        surfaces={[previewFile, keptFile]}
+        activeSurfaceId={previewFile.id}
+        onKeepFile={onKeepFile}
+      >
+        {null}
+      </RightPanelTabs>,
+    );
+
+    showContextMenu.mockResolvedValueOnce("keep-open");
+    await act(async () => {
+      screen
+        .getByRole("button", { name: "preview.ts" })
+        .element()
+        .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    await vi.waitFor(() => {
+      expect(onKeepFile).toHaveBeenCalledWith("src/preview.ts");
+    });
+    const previewItems = showContextMenu.mock.calls[0]?.[0] as Array<{ id: string; label: string }>;
+    expect(previewItems).toContainEqual({ id: "keep-open", label: "Keep open" });
+
+    showContextMenu.mockResolvedValueOnce(null);
+    await act(async () => {
+      screen
+        .getByRole("button", { name: "kept.ts" })
+        .element()
+        .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+    });
+    await vi.waitFor(() => {
+      expect(showContextMenu).toHaveBeenCalledTimes(2);
+    });
+    const keptItems = showContextMenu.mock.calls[1]?.[0] as Array<{ id: string; label: string }>;
+    expect(keptItems.some((item) => item.id === "keep-open")).toBe(false);
+  });
+});
+
+describe("side chat tab", () => {
+  it("lays a right-to-left title out right to left in its tooltip", async () => {
+    const sideChat: RightPanelSurface = {
+      id: "thread:side-chat-1",
+      kind: "thread",
+      threadId: ThreadId.make("side-chat-1"),
+    };
+    await using screen = await render(panel(sideChat, [sideChat, DIFF_SURFACE]));
+    await screen.getByText(SIDE_CHAT_TITLE, { exact: true }).hover();
+    await vi.waitFor(() => {
+      expect(page.getByText(SIDE_CHAT_TITLE, { exact: true }).all()).toHaveLength(2);
+    });
+    const tooltipTitle = page.getByText(SIDE_CHAT_TITLE, { exact: true }).last();
+    await expect.element(tooltipTitle).toBeVisible();
+    expect(tooltipTitle.element().closest("button")).toBeNull();
+    expect(tooltipTitle.element().getAttribute("dir")).toBe("rtl");
   });
 });

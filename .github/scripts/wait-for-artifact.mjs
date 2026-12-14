@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off globalConsole:off
 
 const token = process.env.GITHUB_TOKEN;
 const apiUrl = process.env.GITHUB_API_URL || "https://api.github.com";

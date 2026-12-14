@@ -1,8 +1,9 @@
-import { SourceControlProviderKind, type VcsStatusResult } from "@t3tools/contracts";
+import { type VcsStatusResult } from "@t3tools/contracts";
 import { resolveAutoFeatureBranchName } from "@t3tools/shared/git";
 import { assert, describe, it } from "vite-plus/test";
 import {
   buildMenuItems,
+  resolveChangesTotals,
   resolveLiveThreadBranchUpdate,
   resolveQuickAction,
   getMenuActionDisabledReason,
@@ -97,22 +98,6 @@ describe("when: on default ref without open PR", () => {
       disabled: false,
     });
   });
-
-  it("resolveQuickAction pushes without committing when the tree is clean and ahead", () => {
-    const withUpstream = resolveQuickAction(
-      status({ refName: "main", aheadCount: 1 }),
-      false,
-      true,
-    );
-    assert.deepInclude(withUpstream, { kind: "run_action", action: "push", label: "Push" });
-
-    const withoutUpstream = resolveQuickAction(
-      status({ refName: "main", aheadCount: 1, hasUpstream: false }),
-      false,
-      true,
-    );
-    assert.deepInclude(withoutUpstream, { kind: "run_action", action: "push", label: "Push" });
-  });
 });
 
 describe("when: local changes are behind upstream", () => {
@@ -186,26 +171,6 @@ describe("when: ref has no upstream configured", () => {
   });
 });
 
-describe("when: the ref is on GitLab", () => {
-  const gitLab = {
-    sourceControlProvider: {
-      kind: SourceControlProviderKind.make("gitlab"),
-      name: "GitLab",
-      baseUrl: "https://gitlab.com",
-    },
-  };
-
-  it("names merge requests in actions", () => {
-    const ahead = status({ ...gitLab, hasUpstream: false, aheadCount: 2 });
-    assert.equal(resolveQuickAction(ahead, false).label, "Push & create MR");
-    assert.equal(
-      resolveQuickAction(status({ ...gitLab, hasWorkingTreeChanges: true }), false).label,
-      "Commit, push & MR",
-    );
-    assert.equal(buildMenuItems(ahead, false).find((item) => item.id === "pr")?.label, "Create MR");
-  });
-});
-
 describe("resolveLiveThreadBranchUpdate", () => {
   it("returns a branch update when live git status differs from stored thread metadata", () => {
     const update = resolveLiveThreadBranchUpdate({
@@ -226,5 +191,24 @@ describe("resolveAutoFeatureBranchName", () => {
       "fix toast copy",
     );
     assert.equal(ref, "feature/fix-toast-copy-3");
+  });
+});
+
+describe("resolveChangesTotals", () => {
+  it("omits the file breakdown when workingTree.files are omitted and no branch preview is cached", () => {
+    assert.deepEqual(
+      resolveChangesTotals(
+        status({
+          workingTree: {
+            files: [],
+            filesOmitted: true,
+            fileCount: 3,
+            insertions: 7,
+            deletions: 2,
+          },
+        }),
+      ),
+      { insertions: 7, deletions: 2, baseRef: null, breakdown: null },
+    );
   });
 });

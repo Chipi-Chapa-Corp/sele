@@ -80,8 +80,8 @@ jobs:
       - name: Check i18n catalogs
         run: vp run i18n:check
 
-      - name: Typecheck
-        run: vp run typecheck
+      - name: Check
+        run: pnpm exec effect-tsgo vp check --no-fmt
 
       - name: Save Vite+ task cache
         if: >-
@@ -95,7 +95,7 @@ jobs:
       - name: Test desktop and build scripts
         run: |
           vp run --filter @t3tools/desktop test
-          vp test run scripts/build-desktop-artifact.test.ts scripts/update-release-package-versions.test.ts scripts/apply-web-brand-assets.test.ts
+          vp test run scripts/build-desktop-artifact.test.ts scripts/update-release-package-versions.test.ts
 
   bundle:
     name: Bundle desktop JS

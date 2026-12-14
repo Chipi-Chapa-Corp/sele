@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Bridges Playwright's WebSocket transport to the desktop's fds.
+// oxlint-disable effecttsgo/node-builtin-import -- Bridges Playwright's WebSocket transport to the desktop's fds.
 /** Playwright needs a CDP WebSocket; the secret loopback endpoint relays desktop debugger frames over bootstrap fds. */
 import * as NodeStream from "@effect/platform-node/NodeStream";
 import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
@@ -53,7 +53,10 @@ type ComputerUseOutcome = Extract<
 class PairedBrowserRequestError extends Schema.TaggedError<
   PairedBrowserRequestError,
   { readonly brand: unique symbol }
->()("PairedBrowserRequestError", { message: Schema.String }) {}
+>()("PairedBrowserRequestError", {
+  message: Schema.String,
+  cause: Schema.optional(Schema.Defect()),
+}) {}
 
 export interface DesktopTabKey {
   readonly threadId: string;
@@ -162,8 +165,11 @@ const make = Effect.gen(function* () {
     pending.set(requestId, reply);
     const outcome = yield* sendCommand({ type: "pairedBrowserRequest", requestId, ...input }).pipe(
       Effect.mapError(
-        () =>
-          new PairedBrowserRequestError({ message: "Unable to reach the local Sele desktop app." }),
+        (cause) =>
+          new PairedBrowserRequestError({
+            message: "Unable to reach the local Sele desktop app.",
+            cause,
+          }),
       ),
       Effect.andThen(Deferred.await(reply)),
       Effect.timeoutOrElse({
@@ -188,8 +194,11 @@ const make = Effect.gen(function* () {
     pendingComputerUse.set(requestId, reply);
     const outcome = yield* sendCommand({ type: "computerUseRequest", requestId, action }).pipe(
       Effect.mapError(
-        () =>
-          new PairedBrowserRequestError({ message: "Unable to reach the local Sele desktop app." }),
+        (cause) =>
+          new PairedBrowserRequestError({
+            message: "Unable to reach the local Sele desktop app.",
+            cause,
+          }),
       ),
       Effect.andThen(Deferred.await(reply)),
       Effect.timeoutOrElse({

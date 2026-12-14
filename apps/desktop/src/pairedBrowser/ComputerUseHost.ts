@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off -- Manages the long-lived Wayland/X11 portal helper process over stdio JSON-lines.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Manages the long-lived Wayland/X11 portal helper process over stdio JSON-lines.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeReadline from "node:readline";

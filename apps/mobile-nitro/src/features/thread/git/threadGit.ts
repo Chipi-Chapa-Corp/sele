@@ -25,7 +25,8 @@ import type { StackNavigationProp } from "nitro-ui-navigation";
 import { m, useMessages } from "../../../i18n/messages.ts";
 import { openUrl, randomUUID } from "../../../platform/native.ts";
 import type { DetailRoutes } from "../../../routes.ts";
-import { commandError } from "../../../state/forge.ts";
+import { commandError, formatQueryError } from "../../../state/forge.ts";
+import { useOptionalAtomValue } from "../../../state/optionalAtom.ts";
 import { appAtomRegistry } from "../../../state/registry.ts";
 import {
   serverEnvironment,
@@ -54,10 +55,6 @@ export interface ThreadGitTarget extends ScopedThreadRef {
   readonly projectId: string;
 }
 
-const NO_STATUS = Atom.make(AsyncResult.initial<VcsStatusResult | null>()).pipe(
-  Atom.withLabel("nitro:thread-git:no-status"),
-);
-
 const connectedAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get) =>
     get(workspaceConnections.environmentsAtom).some(
@@ -70,6 +67,7 @@ const connectedAtom = Atom.family((environmentId: EnvironmentId) =>
 // Opening a thread or reconnecting its environment refreshes the checkout's status once.
 const statusRevalidation = createVcsStatusRevalidationAtomFamily({
   refreshStatus: vcsEnvironment.refreshStatus,
+  makeInput: (cwd) => ({ cwd, omitResult: true }),
   connected: connectedAtom,
 });
 
@@ -93,14 +91,19 @@ export function useThreadGit(threadRef: ScopedThreadRef) {
           branch: shell.branch,
           projectId: shell.projectId,
         };
-  const status = AsyncResult.getOrElse(
-    useAtomValue<AsyncResult.AsyncResult<VcsStatusResult | null, unknown>>(
-      cwd === null
-        ? NO_STATUS
-        : vcsEnvironment.status({ environmentId: threadRef.environmentId, input: { cwd } }),
-    ),
-    () => null,
-  );
+  const statusAtom =
+    cwd === null
+      ? null
+      : vcsEnvironment.status({ environmentId: threadRef.environmentId, input: { cwd } });
+  const statusResult = useOptionalAtomValue(statusAtom);
+  const refreshStatusQuery = () => {
+    if (statusAtom !== null) appAtomRegistry.refresh(statusAtom);
+  };
+  const status = statusResult === null ? null : AsyncResult.getOrElse(statusResult, () => null);
+  const statusError =
+    statusResult !== null && statusResult._tag === "Failure"
+      ? formatQueryError(statusResult.cause)
+      : null;
   useAtomMount(
     statusRevalidation(cwd === null ? null : { environmentId: threadRef.environmentId, cwd }),
   );
@@ -113,6 +116,8 @@ export function useThreadGit(threadRef: ScopedThreadRef) {
     target,
     shell,
     status,
+    statusError,
+    refreshStatusQuery,
     operationLabel: vcsActionLabelText(actionState, m),
     canWrite,
     canChangeBranch: canWrite && canOperate,
@@ -151,7 +156,7 @@ async function refreshStatus(
     runAtomCommand(
       appAtomRegistry,
       vcsEnvironment.refreshStatus,
-      { environmentId: target.environmentId, input: { cwd } },
+      { environmentId: target.environmentId, input: { cwd, omitResult: true } },
       { reportFailure: false },
     );
   const result = options?.quiet

@@ -20,6 +20,7 @@ const filePathCollator = new Intl.Collator(undefined, {
 const INITIAL_FILE_COUNT = 4;
 
 export function useReviewFilePatches({
+  enabled = true,
   environmentId,
   cwd,
   source,
@@ -30,6 +31,7 @@ export function useReviewFilePatches({
   preview,
   activePath,
 }: {
+  enabled?: boolean;
   environmentId: EnvironmentId | undefined;
   cwd: string | undefined;
   source: ReviewDiffPreviewSource | null;
@@ -63,21 +65,40 @@ export function useReviewFilePatches({
   if (requested.scope !== scope || paths.length !== previousPaths.length) {
     setRequested({ scope, paths });
   }
-  const queries = reviewFileQueries({
-    environmentId,
-    cwd,
-    source,
-    baseRef,
-    ignoreWhitespace,
-    previewInput,
-    scope,
-    requested,
-    activePath,
-  });
+  const queries = enabled
+    ? reviewFileQueries({
+        environmentId,
+        cwd,
+        source,
+        baseRef,
+        ignoreWhitespace,
+        previewInput,
+        scope,
+        requested,
+        activePath,
+      })
+    : [];
   const queriedPatchesAtom = reviewPatchesAtom(
     JSON.stringify([theme, queries.map(({ index, target }) => [index, target])]),
   );
-  const patches = useAtomValue(queriedPatchesAtom);
+  const livePatches = useAtomValue(queriedPatchesAtom);
+  const [retainedPatches, setRetainedPatches] = useState<{
+    readonly scope: string;
+    readonly patches: typeof livePatches;
+  } | null>(null);
+  if (
+    enabled &&
+    source !== null &&
+    (retainedPatches?.scope !== scope || retainedPatches.patches !== livePatches)
+  ) {
+    setRetainedPatches({ scope, patches: livePatches });
+  } else if (retainedPatches !== null && (source === null || retainedPatches.scope !== scope)) {
+    setRetainedPatches(null);
+  }
+  const patches =
+    !enabled && source !== null && retainedPatches?.scope === scope
+      ? retainedPatches.patches
+      : livePatches;
   const retry = useStableCallback((path: string) => {
     const files = sortedReviewFiles(source);
     const query = queries.find(({ index }) => files[index]?.path === path)?.query;
@@ -104,12 +125,13 @@ export function useReviewFilePatches({
       return added.length === 0 ? current : { scope, paths: [...previous, ...added] };
     });
   // The first unsettled file already requested means a batch is in flight; wait for it.
-  const loadNextFiles = () => {
+  const loadNextFiles = useStableCallback(() => {
     if (queries.some(({ index }) => index === settledFileCount)) return;
     requestFiles(Array.from({ length: 4 }, (_, index) => settledFileCount + index));
-  };
-  const requestFile = (path: string) =>
+  });
+  const requestFile = useStableCallback((path: string) => {
     requestFiles([files.findIndex((file) => file.path === path)]);
+  });
   const renderableFiles = source
     ? files.flatMap((file, index): FileDiffMetadata[] => {
         const result = patches.get(index);
@@ -164,7 +186,9 @@ export function useReviewFilePatches({
   );
   return {
     fileStates,
-    isPending: [...patches.values()].some((patch) => patch._tag === "Initial" || patch.waiting),
+    isPending:
+      enabled &&
+      [...livePatches.values()].some((patch) => patch._tag === "Initial" || patch.waiting),
     retry,
     requestFile,
     renderableFiles,

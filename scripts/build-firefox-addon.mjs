@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - CLI script to build, lint, or sign the Firefox .xpi add-on.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

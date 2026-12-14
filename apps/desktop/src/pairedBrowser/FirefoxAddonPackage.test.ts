@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Verify the packaged Firefox .xpi archive and AMO-compliant background script.
+// oxlint-disable effecttsgo/node-builtin-import -- Verify the packaged Firefox .xpi archive and AMO-compliant background script.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
