@@ -48,12 +48,13 @@ jobs:
 
       - name: Install native test libraries
         run: |
+          echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
           if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
-            sudo apt-get update -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
+            sudo apt-get update -qq -o Acquire::Languages=none -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
           else
-            sudo apt-get update
+            sudo apt-get update -qq -o Acquire::Languages=none
           fi
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libsecret-1-dev pkg-config
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends -o Dpkg::Options::="--force-unsafe-io" libsecret-1-dev pkg-config
 
       - name: Setup Vite+
         uses: ./.github/actions/setup-ci-deps
@@ -119,7 +120,7 @@ jobs:
       - name: Setup Vite+
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/web...
+          install-args: --filter=@t3tools/desktop... --filter=t3... --filter=@t3tools/scripts...
           save-pnpm-store: "false"
 
       - name: Build desktop, server, and web bundles
@@ -449,12 +450,13 @@ jobs:
 
       - name: Install Linux and Flatpak tooling
         run: |
+          echo 'man-db man-db/auto-update boolean false' | sudo debconf-set-selections
           if [[ -f /etc/apt/sources.list.d/ubuntu.sources ]]; then
-            sudo apt-get update -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
+            sudo apt-get update -qq -o Acquire::Languages=none -o Dir::Etc::sourcelist="sources.list.d/ubuntu.sources" -o Dir::Etc::sourceparts="-" -o APT::Get::List-Cleanup="0"
           else
-            sudo apt-get update
+            sudo apt-get update -qq -o Acquire::Languages=none
           fi
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends -o Dpkg::Options::="--force-unsafe-io" \
             libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 \
             imagemagick appstream appstream-compose flatpak ostree pigz \
             python3-gi gir1.2-ostree-1.0 xz-utils
