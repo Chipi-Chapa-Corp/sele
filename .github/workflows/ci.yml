@@ -422,6 +422,7 @@ jobs:
           app_location="$(flatpak info --user --show-location com.chipichapa.sele)"
           cmp LICENSE "${app_location}/files/share/licenses/com.chipichapa.sele/LICENSE"
           grep -Eq '^sockets=([^;]*;)*pulseaudio(;|$)' "${app_location}/metadata"
+          grep -Eq '^devices=([^;]*;)*kvm(;|$)' "${app_location}/metadata"
 
       - name: Upload Linux and Flatpak artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

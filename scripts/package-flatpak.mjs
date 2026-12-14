@@ -27,6 +27,7 @@ const FINISH_ARGS = [
   "--socket=pulseaudio",
   "--share=ipc",
   "--device=dri",
+  "--device=kvm",
   "--share=network",
   "--filesystem=host",
   "--filesystem=/tmp",
