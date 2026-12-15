@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.6.1" date="2026-12-15">
+      <description>
+        <p>Fixed Codex commit message and thread title generation in Flatpak when the host CLI could not open temporary files.</p>
+      </description>
+    </release>
     <release version="4.6.0" date="2026-12-14">
       <description>
         <p>Synced with upstream T3 Code (bringing server-side Read Aloud speech synthesis, thread groups, subagents panel, and upstream provider and UI improvements) while preserving all Sele customizations, T3 Connect, Flatpak packaging, and zero-telemetry defaults.</p>
