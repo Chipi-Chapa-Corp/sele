@@ -23,6 +23,7 @@ import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import { createModelSelection } from "@t3tools/shared/model";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import { expect } from "vite-plus/test";
 
 import { CodexSettings, ProviderInstanceId } from "@t3tools/contracts";
@@ -62,7 +63,7 @@ interface FakeCodexInput {
   requireInstructions?: string;
   requireMcpServersOff?: ReadonlyArray<string>;
   requireOriginator?: string;
-  requireCanonicalOutputPath?: boolean;
+  requiredTempDirectory?: string;
   requireDaybreakOff?: boolean;
   cliProbeVersion?: string | null | undefined;
 }
@@ -82,7 +83,7 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
     requireInstructions: input.requireInstructions ?? null,
     requireMcpServersOff: input.requireMcpServersOff ?? [],
     requireOriginator: input.requireOriginator ?? null,
-    requireCanonicalOutputPath: input.requireCanonicalOutputPath ?? false,
+    requiredTempDirectory: input.requiredTempDirectory,
     requireDaybreakOff: input.requireDaybreakOff ?? false,
     cliProbeVersion: input.cliProbeVersion === undefined ? "0.174.0" : input.cliProbeVersion,
     stderr: input.stderr ?? null,
@@ -179,8 +180,12 @@ function makeFakeCodexBinary(dir: string, input: FakeCodexInput) {
         '  fail("unexpected originator: " + process.env.CODEX_INTERNAL_ORIGINATOR_OVERRIDE, 14);',
         "}",
         'if (check.requiredCwd !== null && process.cwd() !== check.requiredCwd) fail("cannot inspect checkout", 10);',
-        "if (check.requireCanonicalOutputPath && outputPath !== null && NodeFS.realpathSync(outputPath) !== outputPath) {",
-        '  fail("output path is not canonical: " + outputPath, 16);',
+        "if (check.requiredTempDirectory) {",
+        '  for (const flag of ["--output-schema", "--output-last-message"]) {',
+        "    const file = args[args.indexOf(flag) + 1];",
+        '    if (!file.startsWith(check.requiredTempDirectory)) fail("unreachable " + flag + ": " + file, 16);',
+        "  }",
+        '  JSON.parse(NodeFS.readFileSync(args[args.indexOf("--output-schema") + 1], "utf8"));',
         "}",
         'if (check.requireInstructions !== null && !instructions.includes(check.requireInstructions)) fail("missing writer task", 11);',
         "if (check.requireArg !== null && !originalArgs.includes(` ${check.requireArg} `)) {",
@@ -508,32 +513,41 @@ it.layer(layerCodexTextGenerationTest)("CodexTextGeneration", (it) => {
     ),
   );
 
-  it.effect("passes Codex a canonical output path when the temp directory is a symlink", () =>
-    Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const realTemp = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-codex-real-" });
-      const linkParent = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-codex-link-" });
-      const linkedTemp = path.join(linkParent, "tmp");
-      yield* fs.symlink(realTemp, linkedTemp);
-      const restoreTempDirectory = setTempDirectory(linkedTemp);
-      yield* Effect.addFinalizer(() => Effect.sync(restoreTempDirectory));
-      yield* withFakeCodexEnv(
-        {
-          output: JSON.stringify({ title: "Canonical title" }),
-          requireCanonicalOutputPath: true,
-        },
-        (textGeneration) =>
-          Effect.gen(function* () {
-            const result = yield* textGeneration.generateThreadTitle({
-              cwd: process.cwd(),
-              message: "Describe this change",
-              modelSelection: DEFAULT_TEST_MODEL_SELECTION,
-            });
-            expect(result.title).toBe("Canonical title");
-          }),
-      );
-    }),
+  it.effect.each(["native", "Flatpak"])(
+    "passes Codex host-visible paths when the temp directory is a symlink (%s)",
+    (runtime) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const realTemp = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-codex-real-" });
+        const linkParent = yield* fs.makeTempDirectoryScoped({ prefix: "t3code-codex-link-" });
+        const linkedTemp = path.join(linkParent, "tmp");
+        yield* fs.symlink(realTemp, linkedTemp);
+        const restoreTempDirectory = setTempDirectory(linkedTemp);
+        yield* Effect.addFinalizer(() => Effect.sync(restoreTempDirectory));
+        yield* withFakeCodexEnv(
+          {
+            output: JSON.stringify({ title: "Canonical title" }),
+            requiredTempDirectory:
+              (runtime === "Flatpak" ? linkedTemp : yield* fs.realPath(realTemp)) + path.sep,
+          },
+          (textGeneration) =>
+            Effect.gen(function* () {
+              const result = yield* textGeneration.generateThreadTitle({
+                cwd: process.cwd(),
+                message: "Describe this change",
+                modelSelection: DEFAULT_TEST_MODEL_SELECTION,
+              });
+              expect(result.title).toBe("Canonical title");
+            }),
+        );
+      }).pipe(
+        Effect.provideService(HostProcess.Platform, "linux"),
+        Effect.provideService(
+          HostProcess.Environment,
+          runtime === "Flatpak" ? { FLATPAK_ID: "com.chipichapa.sele" } : {},
+        ),
+      ),
   );
 });
 

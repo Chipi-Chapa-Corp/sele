@@ -13,6 +13,7 @@ import {
   type ServerProvider,
   TextGenerationError,
 } from "@t3tools/contracts";
+import { isRunningInFlatpak } from "@t3tools/shared/flatpak";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import { compareSemverVersions, parseSemver } from "@t3tools/shared/semver";
 
@@ -109,6 +110,7 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
   const commandSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const serverConfig = yield* Effect.service(ServerConfig.ServerConfig);
   const resolvedEnvironment = environment ?? process.env;
+  const inFlatpak = isRunningInFlatpak(yield* HostProcess.Environment, yield* HostProcess.Platform);
 
   const readStreamAsString = <E>(
     operation: string,
@@ -139,10 +141,11 @@ export const makeCodexTextGeneration = Effect.fn("makeCodexTextGeneration")(func
         prefix: `t3code-${prefix}-${process.pid}-`,
       })
       .pipe(
-        // Codex cannot open a path that runs through a symlinked temp directory (Arch's /tmp),
-        // so hand it the resolved path.
-        Effect.flatMap((filePath) =>
-          fileSystem.realPath(filePath).pipe(Effect.orElseSucceed(() => filePath)),
+        // Codex needs a canonical path for symlinked /tmp, but Flatpak resolves the shared
+        // runtime directory to /run/flatpak, which the host CLI cannot see.
+        Effect.filterOrElse(
+          () => inFlatpak,
+          (filePath) => fileSystem.realPath(filePath).pipe(Effect.orElseSucceed(() => filePath)),
         ),
         Effect.tap((filePath) =>
           fileSystem
