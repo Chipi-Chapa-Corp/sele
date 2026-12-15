@@ -446,6 +446,38 @@ it("renders chat without a project/thread header and keeps thread actions availa
     .toBeVisible();
 });
 
+it("opens thread details popover with lineage and exposes Subagents in the right panel", async () => {
+  const parent = threadWithHistory("lineage-parent", 1);
+  const child = {
+    ...threadWithHistory("lineage-child", 1),
+    providerSubagentOf: parent.id,
+  };
+  using _environment = installFakeEnvironment([parent, child]);
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1400, 900);
+  const parentRef = scopeThreadRef(ENVIRONMENT_ID, parent.id);
+  useRightPanelStore.getState().open(parentRef, "diff");
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${parent.id}`] }),
+  );
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    router: false,
+  });
+  await expect.element(page.getByText("lineage-parent: question 0")).toBeVisible();
+
+  await expect.element(page.getByRole("button", { name: "Subagents", exact: true })).toBeVisible();
+
+  const toggle = page.getByRole("button", { name: "Toggle thread details panel", exact: true });
+  await expect.element(toggle).toBeVisible();
+  await toggle.click();
+
+  await expect.element(page.getByRole("heading", { name: "Lineage", exact: true })).toBeVisible();
+});
+
 it("retains each thread's diff selection when returning from another thread or Settings", async () => {
   const a = threadWithHistory("diff-selection-a", 1);
   const b = threadWithHistory("diff-selection-b", 1);
@@ -502,9 +534,7 @@ it("retains each thread's diff selection when returning from another thread or S
     }),
   );
   await expect.element(page.getByText(`Answer 0 for ${a.id}.`)).toBeVisible();
-  expect(
-    selectThreadDiffPanelSelection(useDiffPanelStore.getState(), aRef),
-  ).toMatchObject({
+  expect(selectThreadDiffPanelSelection(useDiffPanelStore.getState(), aRef)).toMatchObject({
     kind: "turn",
     turnId: a.runs[0]!.id,
   });

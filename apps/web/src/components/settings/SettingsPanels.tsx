@@ -1365,6 +1365,7 @@ function RightPanelShortcutsSetting() {
     ["terminal", gt`Terminal`],
     ["browser", gt`Browser`],
     ["device", gt`Device`],
+    ["subagents", gt`Subagents`],
     ["chats", gt`Side chats`],
   ] as const;
   return (

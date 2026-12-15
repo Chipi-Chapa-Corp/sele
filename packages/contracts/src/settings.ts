@@ -436,6 +436,7 @@ const RightPanelGroupPreference = Schema.Literals([
   "terminal",
   "browser",
   "device",
+  "subagents",
   "chats",
 ]);
 
@@ -2545,4 +2546,3 @@ export function requiredScopesForProjectMutation(
     ]),
   ];
 }
-

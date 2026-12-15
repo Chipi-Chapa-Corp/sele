@@ -303,10 +303,10 @@ describe("tab sizing", () => {
     const viewport = tabList.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
     const tabs = [...viewport.querySelectorAll<HTMLElement>("[data-active-tab]")];
 
-    // Group row leaves only the space for Maximize + Toggle panel (80px) and fills the rest equally.
-    expect(getComputedStyle(tabbar).paddingRight).toBe("80px");
+    // Group row leaves only the space for Maximize + Thread details + Toggle panel (112px) and fills the rest equally.
+    expect(getComputedStyle(tabbar).paddingRight).toBe("112px");
     expect(Math.round(toggleGroup.getBoundingClientRect().width)).toBe(
-      Math.round(tabbar.getBoundingClientRect().width - 88),
+      Math.round(tabbar.getBoundingClientRect().width - 120),
     );
     const groupWidths = groupButtons.map((button) =>
       Math.round(button.getBoundingClientRect().width),
@@ -414,5 +414,74 @@ describe("side chat tab", () => {
     await expect.element(tooltipTitle).toBeVisible();
     expect(tooltipTitle.element().closest("button")).toBeNull();
     expect(tooltipTitle.element().getAttribute("dir")).toBe("rtl");
+  });
+});
+
+describe("subagents and git groups", () => {
+  it("exposes Subagents as its own group and lets a subagent tab reopen the overview", async () => {
+    const onAddSubagents = vi.fn();
+    const subagentId = ThreadId.make("subagent-1");
+    const subagentThread: RightPanelSurface = {
+      id: `thread:${subagentId}`,
+      kind: "thread",
+      threadId: subagentId,
+    };
+    const subagentsSurface: RightPanelSurface = { id: "subagents", kind: "subagents" };
+    const subagentIds = new Set([subagentId]);
+    const renderPanel = (activeSurface: RightPanelSurface, surfaces: RightPanelSurface[]) => (
+      <RightPanelTabs
+        {...(panel(activeSurface, surfaces).props as RightPanelTabsProps)}
+        open
+        onAddSubagents={onAddSubagents}
+        subagentsAvailable
+        subagentsStatus="running"
+        subagentThreadIds={subagentIds}
+      >
+        {null}
+      </RightPanelTabs>
+    );
+
+    await using screen = await render(renderPanel(DIFF_SURFACE, [DIFF_SURFACE]));
+    const subagentsButton = screen.container.querySelector<HTMLElement>(
+      '[data-right-panel-group="subagents"]',
+    );
+    expect(subagentsButton).not.toBeNull();
+    subagentsButton!.click();
+    expect(onAddSubagents).toHaveBeenCalledTimes(1);
+
+    await screen.rerender(renderPanel(subagentThread, [DIFF_SURFACE, subagentThread]));
+    const addSubagentsButton = screen.container.querySelector<HTMLButtonElement>(
+      '[data-slot="button"][aria-label="Subagents"]',
+    );
+    expect(addSubagentsButton).not.toBeNull();
+    addSubagentsButton!.click();
+    expect(onAddSubagents).toHaveBeenCalledTimes(2);
+
+    await screen.rerender(
+      renderPanel(subagentsSurface, [DIFF_SURFACE, subagentsSurface, subagentThread]),
+    );
+    expect(
+      screen.container.querySelector('[data-slot="button"][aria-label="Subagents"]'),
+    ).toBeNull();
+  });
+
+  it("keeps the Git group available when only linked items or pull requests are available", async () => {
+    const onAddPullRequests = vi.fn();
+    await using screen = await render(
+      <RightPanelTabs
+        {...(panel(BROWSER_SURFACE, [BROWSER_SURFACE]).props as RightPanelTabsProps)}
+        open
+        diffAvailable={false}
+        pullRequestAvailable={false}
+        pullRequestsAvailable
+        onAddPullRequests={onAddPullRequests}
+      >
+        {null}
+      </RightPanelTabs>,
+    );
+    const gitButton = screen.container.querySelector<HTMLElement>('[data-right-panel-group="git"]');
+    expect(gitButton).not.toBeNull();
+    gitButton!.click();
+    expect(onAddPullRequests).toHaveBeenCalledTimes(1);
   });
 });

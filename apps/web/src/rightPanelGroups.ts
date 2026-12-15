@@ -1,3 +1,4 @@
+import type { ThreadId } from "@t3tools/contracts";
 import type { RightPanelKind, RightPanelSurface } from "./rightPanelStore";
 
 export const RIGHT_PANEL_GROUPS = [
@@ -6,6 +7,7 @@ export const RIGHT_PANEL_GROUPS = [
   "terminal",
   "browser",
   "device",
+  "subagents",
   "chats",
 ] as const;
 export type RightPanelGroup = (typeof RIGHT_PANEL_GROUPS)[number];
@@ -21,12 +23,22 @@ const GROUP_BY_KIND: Record<RightPanelKind, RightPanelGroup> = {
   terminal: "terminal",
   preview: "browser",
   device: "device",
+  subagents: "subagents",
   thread: "chats",
   "linked-thread": "chats",
-  subagents: "chats",
 };
 
-export function rightPanelGroupOf(surface: Pick<RightPanelSurface, "kind">): RightPanelGroup {
+export function rightPanelGroupOf(
+  surface: Pick<RightPanelSurface, "kind"> & { readonly threadId?: ThreadId },
+  subagentThreadIds?: ReadonlySet<ThreadId>,
+): RightPanelGroup {
+  if (
+    surface.kind === "thread" &&
+    surface.threadId !== undefined &&
+    subagentThreadIds?.has(surface.threadId)
+  ) {
+    return "subagents";
+  }
   return GROUP_BY_KIND[surface.kind];
 }
 
@@ -35,7 +47,10 @@ export function resolveGroupSurface(
   surfaces: readonly RightPanelSurface[],
   group: RightPanelGroup,
   lastSurfaceId: string | undefined,
+  subagentThreadIds?: ReadonlySet<ThreadId>,
 ): RightPanelSurface | null {
-  const members = surfaces.filter((surface) => rightPanelGroupOf(surface) === group);
+  const members = surfaces.filter(
+    (surface) => rightPanelGroupOf(surface, subagentThreadIds) === group,
+  );
   return members.find((surface) => surface.id === lastSurfaceId) ?? members[0] ?? null;
 }

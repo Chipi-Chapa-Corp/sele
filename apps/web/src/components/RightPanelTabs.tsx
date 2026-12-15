@@ -97,10 +97,7 @@ import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore"
 import { cn } from "~/lib/utils";
 import { issueStatePresentation } from "~/components/issue/issuePresentation";
 import { issueEnvironment } from "~/state/issues";
-import {
-  resolveShortcutCommand,
-  type ShortcutMatchContext,
-} from "~/keybindings";
+import { resolveShortcutCommand, type ShortcutMatchContext } from "~/keybindings";
 import { readLocalApi } from "~/localApi";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { Button } from "~/components/ui/button";
@@ -210,6 +207,7 @@ export interface RightPanelTabsProps {
   deviceAvailable: boolean;
   subagentsAvailable?: boolean;
   subagentsStatus?: "approval" | "user_input" | "running" | null | undefined;
+  subagentThreadIds?: ReadonlySet<ThreadId>;
   sideChatAvailable?: boolean;
   /** Overrides the default reason while side chats are available but cannot start. */
   sideChatDisabledReason?: string | null;
@@ -1311,11 +1309,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const messages = useMessages();
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const groupAnchor = focusedSurface ?? props.surfaces[0];
-  const activeGroup = groupAnchor ? rightPanelGroupOf(groupAnchor) : null;
+  const activeGroup = groupAnchor ? rightPanelGroupOf(groupAnchor, props.subagentThreadIds) : null;
   const groupSurfaces =
     activeGroup === null
       ? []
-      : props.surfaces.filter((surface) => rightPanelGroupOf(surface) === activeGroup);
+      : props.surfaces.filter(
+          (surface) => rightPanelGroupOf(surface, props.subagentThreadIds) === activeGroup,
+        );
   const [tabActionsSlot, setTabActionsSlot] = useState<HTMLDivElement | null>(null);
   const [lastSurfaceByGroup, setLastSurfaceByGroup] = useState<
     Partial<Record<RightPanelGroup, string>>
@@ -1469,6 +1469,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     ...(props.onAddSubagents
       ? [
           {
+            group: "subagents" as const,
             label: msg("Subagents"),
             icon: Bot,
             shortcut: "A",
@@ -1481,7 +1482,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     ...(props.onAddSideChat
       ? [
           {
-            group: "chats",
+            group: "chats" as const,
             label: msg("Side chat"),
             icon: MessagesSquare,
             shortcut: "S",
@@ -1492,7 +1493,16 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
-  ] as const;
+  ] as const satisfies ReadonlyArray<{
+    readonly group: RightPanelGroup;
+    readonly label: string;
+    readonly icon: typeof Files;
+    readonly shortcut: string;
+    readonly available: boolean;
+    readonly disabledReason: string;
+    readonly onPreload?: () => void;
+    readonly onClick: () => void;
+  }>;
   // Each kind adds its own tabs. Terminals bring their own controls; open one-of-a-kind views need no add.
   const groupAdders = addSurfaceActions.filter(
     (action) =>
@@ -1503,19 +1513,21 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         (surface) =>
           (action.label === "Diff" && surface.kind === "diff") ||
           (action.label === "Files" && surface.kind === "files") ||
-          (action.label === "Linked items" && surface.kind === "pull-requests"),
+          (action.label === "Linked items" && surface.kind === "pull-requests") ||
+          (action.label === "Subagents" && surface.kind === "subagents"),
       ),
   );
   const canAddToActiveGroup =
     (activeGroup === "terminal" && props.terminalAvailable) || groupAdders.length > 0;
-  // Terminals, browsers and devices keep their tab row for their own controls and names;
+  // Terminals, browsers, devices and chats keep their tab row for their own controls and names;
   // other kinds show it only to pick between several.
   const showGroupTabs =
     groupAdders.length > 0 ||
     groupSurfaces.length > 1 ||
     activeGroup === "terminal" ||
     activeGroup === "browser" ||
-    activeGroup === "device";
+    activeGroup === "device" ||
+    activeGroup === "chats";
 
   const groupButtons: Record<
     RightPanelGroup,
@@ -1524,8 +1536,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     git: {
       label: gt`Git`,
       icon: GitBranch,
-      available: props.diffAvailable,
-      onAdd: props.onAddDiff,
+      available: props.diffAvailable || props.pullRequestAvailable || props.pullRequestsAvailable,
+      onAdd: props.diffAvailable
+        ? props.onAddDiff
+        : props.pullRequestAvailable
+          ? props.onAddPullRequest
+          : props.onAddPullRequests,
     },
     files: {
       label: messages(msg("Files")),
@@ -1551,6 +1567,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       available: props.deviceAvailable,
       onAdd: props.onAddDevice,
     },
+    subagents: {
+      label: messages(msg("Subagents")),
+      icon: Bot,
+      available: props.onAddSubagents !== undefined && props.subagentsAvailable === true,
+      onAdd: props.onAddSubagents,
+    },
     chats: {
       label: gt`Side chats`,
       icon: MessagesSquare,
@@ -1566,15 +1588,26 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     (group) =>
       !hiddenGroups.includes(group) &&
       (groupButtons[group].available ||
-        props.surfaces.some((surface) => rightPanelGroupOf(surface) === group)),
+        props.surfaces.some(
+          (surface) => rightPanelGroupOf(surface, props.subagentThreadIds) === group,
+        )),
   );
   const openGroup = (group: RightPanelGroup) => {
-    const surface = resolveGroupSurface(props.surfaces, group, lastSurfaceByGroup[group]);
+    const surface = resolveGroupSurface(
+      props.surfaces,
+      group,
+      lastSurfaceByGroup[group],
+      props.subagentThreadIds,
+    );
     if (surface) props.onActivate(surface);
     else if (groupButtons[group].available) groupButtons[group].onAdd?.();
   };
   const groupMemberOf = (surface: RightPanelSurface) =>
-    props.surfaces.filter((entry) => rightPanelGroupOf(entry) === rightPanelGroupOf(surface));
+    props.surfaces.filter(
+      (entry) =>
+        rightPanelGroupOf(entry, props.subagentThreadIds) ===
+        rightPanelGroupOf(surface, props.subagentThreadIds),
+    );
 
   if ((props.open === false || !canAddToActiveGroup) && addSurfaceMenuOpen)
     setAddSurfaceMenuOpen(false);
@@ -1878,7 +1911,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          props.mode === "inline" && !props.layoutControls ? "pr-20" : "pr-3",
+          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
           props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
@@ -1904,7 +1937,18 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                   className="flex-1"
                   onClick={() => openGroup(group)}
                 >
-                  <Icon />
+                  <span className="relative inline-flex items-center justify-center">
+                    <Icon />
+                    {group === "subagents" && props.subagentsStatus ? (
+                      <span
+                        className={cn(
+                          "absolute -top-0.5 -right-1 size-1.5 rounded-full",
+                          props.subagentsStatus === "running" ? "bg-muted-foreground" : "bg-info",
+                        )}
+                        aria-hidden
+                      />
+                    ) : null}
+                  </span>
                 </ToggleGroupItem>
               );
             })}
@@ -1912,12 +1956,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         </div>
         {props.layoutControls}
         {ownsDesktopTitleBar && !props.layoutControls ? (
-          <span aria-hidden className="hidden w-16 shrink-0 wco:block" />
+          <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
         ) : null}
         {ownsDesktopTitleBar ? (
           <span
             aria-hidden
-            className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-20 [-webkit-app-region:no-drag]"
+            className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
           />
         ) : null}
       </div>
@@ -1995,7 +2039,6 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                   );
                 })}
               </SortableTabList>
-
             </div>
           </ScrollArea>
           {tabScrollState.hasOverflow ? (
