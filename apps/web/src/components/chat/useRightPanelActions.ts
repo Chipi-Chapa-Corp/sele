@@ -77,7 +77,6 @@ interface RightPanelActionsInput {
   readonly rightPanelMaximized: boolean;
   readonly supportsPullRequests: boolean;
   readonly pullRequestsSurfaceAvailable: boolean;
-  readonly subagentsSurfaceAvailable: boolean;
   readonly gitCwd: string | null;
   readonly activeProjectCwd: string | null;
   readonly onDiffPanelOpen: (() => void) | undefined;
@@ -117,7 +116,6 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     rightPanelMaximized,
     supportsPullRequests,
     pullRequestsSurfaceAvailable,
-    subagentsSurfaceAvailable,
     gitCwd,
     activeProjectCwd,
     onDiffPanelOpen,
@@ -191,10 +189,30 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   };
   const addPullRequestsSurfaceStable = useStableCallback(addPullRequestsSurface);
   const addSubagentsSurface = () => {
-    if (!activeThreadRef || !subagentsSurfaceAvailable) return;
+    if (!activeThreadRef || !isServerThread) return;
     useRightPanelStore.getState().open(activeThreadRef, "subagents");
   };
   const addSubagentsSurfaceStable = useStableCallback(addSubagentsSurface);
+  const addLineageSurface = () => {
+    if (!activeThreadRef || !isServerThread) return;
+    useRightPanelStore.getState().open(activeThreadRef, "lineage");
+  };
+  const addLineageSurfaceStable = useStableCallback(addLineageSurface);
+  const addServersSurface = () => {
+    if (!activeThreadRef || !isServerThread) return;
+    useRightPanelStore.getState().open(activeThreadRef, "servers");
+  };
+  const addServersSurfaceStable = useStableCallback(addServersSurface);
+  const addAutomationsSurface = () => {
+    if (!activeThreadRef || !isServerThread) return;
+    useRightPanelStore.getState().open(activeThreadRef, "automations");
+  };
+  const addAutomationsSurfaceStable = useStableCallback(addAutomationsSurface);
+  const addTasksSurface = () => {
+    if (!activeThreadRef || !isServerThread) return;
+    useRightPanelStore.getState().open(activeThreadRef, "tasks");
+  };
+  const addTasksSurfaceStable = useStableCallback(addTasksSurface);
   const addDeviceSurface = () => {
     if (!activeThreadRef) return;
     if (needsDeviceSetup(readLoadedDeviceState(activeThreadRef.environmentId), serverSettings)) {
@@ -389,12 +407,16 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   return {
     shortcuts,
     activateRightPanelSurfaceStable,
+    addAutomationsSurfaceStable,
     addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,
+    addLineageSurfaceStable,
     addPullRequestSurfaceStable,
     addPullRequestsSurfaceStable,
+    addServersSurfaceStable,
     addSubagentsSurfaceStable,
+    addTasksSurfaceStable,
     closePreviewPanelStable,
     copyRightPanelFilePathStable,
     createBrowserSurface,

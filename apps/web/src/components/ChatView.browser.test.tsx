@@ -446,7 +446,7 @@ it("renders chat without a project/thread header and keeps thread actions availa
     .toBeVisible();
 });
 
-it("opens thread details popover with lineage and exposes Subagents in the right panel", async () => {
+it("exposes Subagents in the right panel, hides unused tabs, and omits the thread details block", async () => {
   const parent = threadWithHistory("lineage-parent", 1);
   const child = {
     ...threadWithHistory("lineage-child", 1),
@@ -470,12 +470,12 @@ it("opens thread details popover with lineage and exposes Subagents in the right
   await expect.element(page.getByText("lineage-parent: question 0")).toBeVisible();
 
   await expect.element(page.getByRole("button", { name: "Subagents", exact: true })).toBeVisible();
-
-  const toggle = page.getByRole("button", { name: "Toggle thread details panel", exact: true });
-  await expect.element(toggle).toBeVisible();
-  await toggle.click();
-
-  await expect.element(page.getByRole("heading", { name: "Lineage", exact: true })).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Device", exact: true }))
+    .not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("button", { name: "Toggle thread details panel", exact: true }))
+    .not.toBeInTheDocument();
 });
 
 it("retains each thread's diff selection when returning from another thread or Settings", async () => {

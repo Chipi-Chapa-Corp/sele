@@ -62,7 +62,6 @@ async function mountActions(overrides: Partial<Parameters<typeof useRightPanelAc
       rightPanelMaximized: false,
       supportsPullRequests: false,
       pullRequestsSurfaceAvailable: false,
-      subagentsSurfaceAvailable: false,
       gitCwd: "/repo",
       activeProjectCwd: "/repo",
       onDiffPanelOpen: undefined,

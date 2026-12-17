@@ -50,6 +50,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  isRightPanelGroupVisible,
   RIGHT_PANEL_GROUPS,
   resolveGroupSurface,
   rightPanelGroupOf,
@@ -59,6 +60,7 @@ import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group";
 import { RightPanelTabActionsSlot } from "./RightPanelTabActions";
 import {
   Bot,
+  CalendarClock,
   CircleDotIcon,
   Smartphone,
   ChevronDown,
@@ -67,9 +69,12 @@ import {
   FileDiff,
   Files,
   GitBranch,
+  GitFork,
   Globe2,
+  ListTodo,
   MessagesSquare,
   Plus,
+  Server,
   TerminalSquare,
   Volume2Icon,
   VolumeOffIcon,
@@ -198,6 +203,10 @@ export interface RightPanelTabsProps {
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
   onAddSideChat?: (() => void) | undefined;
+  onAddLineage?: (() => void) | undefined;
+  onAddServers?: (() => void) | undefined;
+  onAddAutomations?: (() => void) | undefined;
+  onAddTasks?: (() => void) | undefined;
   browserAvailable: boolean;
   terminalAvailable: boolean;
   diffAvailable: boolean;
@@ -211,6 +220,7 @@ export interface RightPanelTabsProps {
   sideChatAvailable?: boolean;
   /** Overrides the default reason while side chats are available but cannot start. */
   sideChatDisabledReason?: string | null;
+  usedGroups?: Partial<Record<RightPanelGroup, boolean>> | undefined;
   pullRequestStatusSeeds?: Readonly<Record<string, PullRequestTabStatusSeed>>;
   children: ReactNode;
 }
@@ -239,6 +249,10 @@ const SURFACE_DISABLED_REASONS = {
   device: msg("Devices are only available from a thread."),
   subagents: msg("This thread has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
+  lineage: msg("This thread has no related threads yet."),
+  servers: msg("This thread has no running servers."),
+  automations: msg("This thread has no automations."),
+  tasks: msg("This thread has no tasks yet."),
 } as const;
 
 // Closed keepMounted popups must stop blocking shortcuts once their exit transition ends.
@@ -693,6 +707,14 @@ function surfaceTitle(
       return resolve(msg("Linked items"));
     case "subagents":
       return resolve(msg("Subagents"));
+    case "lineage":
+      return resolve(msg("Lineage"));
+    case "servers":
+      return resolve(msg("Servers"));
+    case "automations":
+      return resolve(msg("Automations"));
+    case "tasks":
+      return resolve(msg("Tasks"));
     case "issue":
       // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
@@ -810,6 +832,14 @@ function SurfaceIcon({
           ) : null}
         </>
       );
+    case "lineage":
+      return <GitFork className="size-3 shrink-0" />;
+    case "servers":
+      return <Server className="size-3 shrink-0" />;
+    case "automations":
+      return <CalendarClock className="size-3 shrink-0" />;
+    case "tasks":
+      return <ListTodo className="size-3 shrink-0" />;
     case "issue":
       return <IssueSurfaceIcon surface={surface} environmentId={environmentId} />;
     case "thread":
@@ -1493,6 +1523,58 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           },
         ]
       : []),
+    ...(props.onAddLineage
+      ? [
+          {
+            group: "lineage" as const,
+            label: msg("Lineage"),
+            icon: GitFork,
+            shortcut: "G",
+            available: true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.lineage),
+            onClick: props.onAddLineage,
+          },
+        ]
+      : []),
+    ...(props.onAddServers
+      ? [
+          {
+            group: "servers" as const,
+            label: msg("Servers"),
+            icon: Server,
+            shortcut: "V",
+            available: true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.servers),
+            onClick: props.onAddServers,
+          },
+        ]
+      : []),
+    ...(props.onAddAutomations
+      ? [
+          {
+            group: "automations" as const,
+            label: msg("Automations"),
+            icon: CalendarClock,
+            shortcut: "U",
+            available: true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.automations),
+            onClick: props.onAddAutomations,
+          },
+        ]
+      : []),
+    ...(props.onAddTasks
+      ? [
+          {
+            group: "tasks" as const,
+            label: msg("Tasks"),
+            icon: ListTodo,
+            shortcut: "K",
+            available: true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.tasks),
+            onClick: props.onAddTasks,
+          },
+        ]
+      : []),
   ] as const satisfies ReadonlyArray<{
     readonly group: RightPanelGroup;
     readonly label: string;
@@ -1514,7 +1596,11 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           (action.label === "Diff" && surface.kind === "diff") ||
           (action.label === "Files" && surface.kind === "files") ||
           (action.label === "Linked items" && surface.kind === "pull-requests") ||
-          (action.label === "Subagents" && surface.kind === "subagents"),
+          (action.label === "Subagents" && surface.kind === "subagents") ||
+          (action.label === "Lineage" && surface.kind === "lineage") ||
+          (action.label === "Servers" && surface.kind === "servers") ||
+          (action.label === "Automations" && surface.kind === "automations") ||
+          (action.label === "Tasks" && surface.kind === "tasks"),
       ),
   );
   const canAddToActiveGroup =
@@ -1531,12 +1617,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
 
   const groupButtons: Record<
     RightPanelGroup,
-    { label: string; icon: typeof Files; available: boolean; onAdd: (() => void) | undefined }
+    {
+      label: string;
+      icon: typeof Files;
+      available: boolean;
+      used: boolean;
+      onAdd: (() => void) | undefined;
+    }
   > = {
     git: {
       label: gt`Git`,
       icon: GitBranch,
       available: props.diffAvailable || props.pullRequestAvailable || props.pullRequestsAvailable,
+      used: props.usedGroups?.git ?? (props.pullRequestAvailable || props.pullRequestsAvailable),
       onAdd: props.diffAvailable
         ? props.onAddDiff
         : props.pullRequestAvailable
@@ -1547,30 +1640,35 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       label: messages(msg("Files")),
       icon: Files,
       available: props.filesAvailable,
+      used: props.usedGroups?.files ?? false,
       onAdd: props.onAddFiles,
     },
     terminal: {
       label: messages(msg("Terminal")),
       icon: TerminalSquare,
       available: props.terminalAvailable,
+      used: props.usedGroups?.terminal ?? false,
       onAdd: props.onAddTerminal,
     },
     browser: {
       label: messages(msg("Browser")),
       icon: Globe2,
       available: props.browserAvailable,
+      used: props.usedGroups?.browser ?? false,
       onAdd: props.onAddBrowser,
     },
     device: {
       label: messages(msg("Device")),
       icon: Smartphone,
       available: props.deviceAvailable,
+      used: props.usedGroups?.device ?? false,
       onAdd: props.onAddDevice,
     },
     subagents: {
       label: messages(msg("Subagents")),
       icon: Bot,
-      available: props.onAddSubagents !== undefined && props.subagentsAvailable === true,
+      available: props.onAddSubagents !== undefined,
+      used: props.usedGroups?.subagents ?? props.subagentsAvailable === true,
       onAdd: props.onAddSubagents,
     },
     chats: {
@@ -1580,18 +1678,51 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         props.onAddSideChat !== undefined &&
         props.sideChatAvailable === true &&
         !props.sideChatDisabledReason,
+      used: props.usedGroups?.chats ?? false,
       onAdd: props.onAddSideChat,
     },
+    lineage: {
+      label: messages(msg("Lineage")),
+      icon: GitFork,
+      available: props.onAddLineage !== undefined,
+      used: props.usedGroups?.lineage ?? false,
+      onAdd: props.onAddLineage,
+    },
+    servers: {
+      label: messages(msg("Servers")),
+      icon: Server,
+      available: props.onAddServers !== undefined,
+      used: props.usedGroups?.servers ?? false,
+      onAdd: props.onAddServers,
+    },
+    automations: {
+      label: messages(msg("Automations")),
+      icon: CalendarClock,
+      available: props.onAddAutomations !== undefined,
+      used: props.usedGroups?.automations ?? false,
+      onAdd: props.onAddAutomations,
+    },
+    tasks: {
+      label: messages(msg("Tasks")),
+      icon: ListTodo,
+      available: props.onAddTasks !== undefined,
+      used: props.usedGroups?.tasks ?? false,
+      onAdd: props.onAddTasks,
+    },
   };
-  const hiddenGroups = useClientSettings((settings) => settings.hiddenRightPanelGroups);
-  const visibleGroups = RIGHT_PANEL_GROUPS.filter(
-    (group) =>
-      !hiddenGroups.includes(group) &&
-      (groupButtons[group].available ||
-        props.surfaces.some(
-          (surface) => rightPanelGroupOf(surface, props.subagentThreadIds) === group,
-        )),
-  );
+  const groupVisibility = useClientSettings((settings) => settings.rightPanelGroupVisibility);
+  const visibleGroups = RIGHT_PANEL_GROUPS.filter((group) => {
+    const button = groupButtons[group];
+    const hasOpenSurface = props.surfaces.some(
+      (surface) => rightPanelGroupOf(surface, props.subagentThreadIds) === group,
+    );
+    return isRightPanelGroupVisible({
+      visibility: groupVisibility[group],
+      available: button.available,
+      used: button.used,
+      hasOpenSurface,
+    });
+  });
   const openGroup = (group: RightPanelGroup) => {
     const surface = resolveGroupSurface(
       props.surfaces,
@@ -1911,7 +2042,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
-          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
+          props.mode === "inline" && !props.layoutControls ? "pr-20" : "pr-3",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
           props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
@@ -1956,12 +2087,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         </div>
         {props.layoutControls}
         {ownsDesktopTitleBar && !props.layoutControls ? (
-          <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
+          <span aria-hidden className="hidden w-16 shrink-0 wco:block" />
         ) : null}
         {ownsDesktopTitleBar ? (
           <span
             aria-hidden
-            className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-28 [-webkit-app-region:no-drag]"
+            className="pointer-events-none fixed top-[var(--workspace-controls-top)] right-[var(--workspace-controls-right)] h-[var(--workspace-topbar-height)] w-20 [-webkit-app-region:no-drag]"
           />
         ) : null}
       </div>

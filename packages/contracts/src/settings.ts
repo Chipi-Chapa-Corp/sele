@@ -430,19 +430,62 @@ export const VoiceTranscriptionDestination = Schema.Union([
 ]);
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
-const RightPanelGroupPreference = Schema.Literals([
-  "git",
-  "files",
-  "terminal",
-  "browser",
-  "device",
-  "subagents",
-  "chats",
-]);
+export const RightPanelGroupVisibility = Schema.Literals(["always", "used", "never"]);
+export type RightPanelGroupVisibility = typeof RightPanelGroupVisibility.Type;
+
+export const DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY = {
+  git: "always",
+  files: "always",
+  terminal: "always",
+  browser: "always",
+  device: "used",
+  subagents: "used",
+  chats: "always",
+  lineage: "used",
+  servers: "used",
+  automations: "used",
+  tasks: "used",
+} as const satisfies Record<string, RightPanelGroupVisibility>;
+
+const RightPanelGroupVisibilitySettings = Schema.Struct({
+  git: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.git)),
+  ),
+  files: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.files)),
+  ),
+  terminal: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.terminal)),
+  ),
+  browser: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.browser)),
+  ),
+  device: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.device)),
+  ),
+  subagents: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.subagents)),
+  ),
+  chats: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.chats)),
+  ),
+  lineage: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.lineage)),
+  ),
+  servers: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.servers)),
+  ),
+  automations: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.automations)),
+  ),
+  tasks: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.tasks)),
+  ),
+});
 
 export const ClientSettingsSchema = Schema.Struct({
-  hiddenRightPanelGroups: Schema.Array(RightPanelGroupPreference).pipe(
-    Schema.withDecodingDefault(Effect.succeed([])),
+  rightPanelGroupVisibility: RightPanelGroupVisibilitySettings.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY)),
   ),
   notificationMode: NotificationMode.pipe(
     Schema.withDecodingDefault(Effect.succeed("off" as const)),

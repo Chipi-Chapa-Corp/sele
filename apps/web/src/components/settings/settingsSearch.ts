@@ -419,12 +419,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("wide full width inline page render chart dashboard artifact centered")],
   },
   {
-    id: "thread-details-items",
-    title: msg("Thread details"),
-    to: "/settings/appearance",
+    id: "right-panel-shortcuts",
+    title: msg("Right panel tabs"),
+    to: "/settings/chat",
     searchTerms: [
       msg(
-        "customize show hide panel card environment editor scripts branch pull request git changes servers automations lineage usage limits 5 hour weekly quota tokens context window",
+        "right panel tabs shortcuts always show used only never show git files terminal browser device subagents side chats lineage servers automations tasks",
       ),
     ],
   },

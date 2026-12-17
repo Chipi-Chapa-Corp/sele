@@ -151,7 +151,13 @@ it("hides a workspace shortcut without closing its active surface", async () => 
     expect(group()).not.toBeNull();
     await act(async () => {
       await persistClientSettingsUpdate(
-        (current) => ({ ...current, hiddenRightPanelGroups: ["browser"] }),
+        (current) => ({
+          ...current,
+          rightPanelGroupVisibility: {
+            ...current.rightPanelGroupVisibility,
+            browser: "never",
+          },
+        }),
         persistInMemory,
       );
     });
@@ -303,10 +309,10 @@ describe("tab sizing", () => {
     const viewport = tabList.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]')!;
     const tabs = [...viewport.querySelectorAll<HTMLElement>("[data-active-tab]")];
 
-    // Group row leaves only the space for Maximize + Thread details + Toggle panel (112px) and fills the rest equally.
-    expect(getComputedStyle(tabbar).paddingRight).toBe("112px");
+    // Group row leaves only the space for Maximize + Toggle panel (80px) and fills the rest equally.
+    expect(getComputedStyle(tabbar).paddingRight).toBe("80px");
     expect(Math.round(toggleGroup.getBoundingClientRect().width)).toBe(
-      Math.round(tabbar.getBoundingClientRect().width - 120),
+      Math.round(tabbar.getBoundingClientRect().width - 88),
     );
     const groupWidths = groupButtons.map((button) =>
       Math.round(button.getBoundingClientRect().width),
@@ -483,5 +489,40 @@ describe("subagents and git groups", () => {
     expect(gitButton).not.toBeNull();
     gitButton!.click();
     expect(onAddPullRequests).toHaveBeenCalledTimes(1);
+  });
+
+  it("hides Used only groups until they have content and reveals them when used", async () => {
+    const onAddDevice = vi.fn();
+    const onAddServers = vi.fn();
+    const renderTabs = (usedGroups: RightPanelTabsProps["usedGroups"]) => (
+      <RightPanelTabs
+        {...(panel(DIFF_SURFACE, [DIFF_SURFACE]).props as RightPanelTabsProps)}
+        open
+        deviceAvailable
+        onAddDevice={onAddDevice}
+        onAddServers={onAddServers}
+        usedGroups={usedGroups}
+      >
+        {null}
+      </RightPanelTabs>
+    );
+
+    await using screen = await render(renderTabs({ device: false, servers: false }));
+    expect(screen.container.querySelector('[data-right-panel-group="device"]')).toBeNull();
+    expect(screen.container.querySelector('[data-right-panel-group="servers"]')).toBeNull();
+
+    await screen.rerender(renderTabs({ device: true, servers: true }));
+    const deviceButton = screen.container.querySelector<HTMLElement>(
+      '[data-right-panel-group="device"]',
+    );
+    const serversButton = screen.container.querySelector<HTMLElement>(
+      '[data-right-panel-group="servers"]',
+    );
+    expect(deviceButton).not.toBeNull();
+    expect(serversButton).not.toBeNull();
+    deviceButton!.click();
+    serversButton!.click();
+    expect(onAddDevice).toHaveBeenCalledTimes(1);
+    expect(onAddServers).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,4 @@
-import type { ThreadId } from "@t3tools/contracts";
+import type { RightPanelGroupVisibility, ThreadId } from "@t3tools/contracts";
 import type { RightPanelKind, RightPanelSurface } from "./rightPanelStore";
 
 export const RIGHT_PANEL_GROUPS = [
@@ -9,6 +9,10 @@ export const RIGHT_PANEL_GROUPS = [
   "device",
   "subagents",
   "chats",
+  "lineage",
+  "servers",
+  "automations",
+  "tasks",
 ] as const;
 export type RightPanelGroup = (typeof RIGHT_PANEL_GROUPS)[number];
 
@@ -26,7 +30,27 @@ const GROUP_BY_KIND: Record<RightPanelKind, RightPanelGroup> = {
   subagents: "subagents",
   thread: "chats",
   "linked-thread": "chats",
+  lineage: "lineage",
+  servers: "servers",
+  automations: "automations",
+  tasks: "tasks",
 };
+
+export function isRightPanelGroupVisible(input: {
+  readonly visibility: RightPanelGroupVisibility;
+  readonly available: boolean;
+  readonly used: boolean;
+  readonly hasOpenSurface: boolean;
+}): boolean {
+  switch (input.visibility) {
+    case "never":
+      return false;
+    case "used":
+      return input.used || input.hasOpenSurface;
+    case "always":
+      return input.available || input.hasOpenSurface;
+  }
+}
 
 export function rightPanelGroupOf(
   surface: Pick<RightPanelSurface, "kind"> & { readonly threadId?: ThreadId },

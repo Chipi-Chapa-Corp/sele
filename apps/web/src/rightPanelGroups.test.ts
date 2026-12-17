@@ -1,7 +1,11 @@
 import { ThreadId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveGroupSurface, rightPanelGroupOf } from "./rightPanelGroups";
+import {
+  isRightPanelGroupVisible,
+  resolveGroupSurface,
+  rightPanelGroupOf,
+} from "./rightPanelGroups";
 import type { RightPanelSurface } from "./rightPanelStore";
 
 const diff: RightPanelSurface = { id: "diff", kind: "diff" };
@@ -44,5 +48,55 @@ describe("rightPanelGroups", () => {
     expect(resolveGroupSurface(surfaces, "git", "pull-requests")).toBe(prs);
     expect(resolveGroupSurface(surfaces, "git", "closed")).toBe(diff);
     expect(resolveGroupSurface(surfaces, "terminal", undefined)).toBeNull();
+  });
+
+  it("maps thread detail tabs to their own right-panel groups", () => {
+    expect(rightPanelGroupOf({ kind: "lineage" })).toBe("lineage");
+    expect(rightPanelGroupOf({ kind: "servers" })).toBe("servers");
+    expect(rightPanelGroupOf({ kind: "automations" })).toBe("automations");
+    expect(rightPanelGroupOf({ kind: "tasks" })).toBe("tasks");
+  });
+
+  it("evaluates Always show, Used only, and Never show group visibility", () => {
+    expect(
+      isRightPanelGroupVisible({
+        visibility: "always",
+        available: true,
+        used: false,
+        hasOpenSurface: false,
+      }),
+    ).toBe(true);
+    expect(
+      isRightPanelGroupVisible({
+        visibility: "used",
+        available: true,
+        used: false,
+        hasOpenSurface: false,
+      }),
+    ).toBe(false);
+    expect(
+      isRightPanelGroupVisible({
+        visibility: "used",
+        available: true,
+        used: true,
+        hasOpenSurface: false,
+      }),
+    ).toBe(true);
+    expect(
+      isRightPanelGroupVisible({
+        visibility: "used",
+        available: false,
+        used: false,
+        hasOpenSurface: true,
+      }),
+    ).toBe(true);
+    expect(
+      isRightPanelGroupVisible({
+        visibility: "never",
+        available: true,
+        used: true,
+        hasOpenSurface: true,
+      }),
+    ).toBe(false);
   });
 });

@@ -523,6 +523,7 @@ export function ThreadRelationshipsPanel(props: {
   readonly threadId: ThreadId;
   readonly showLineage: boolean;
   readonly showSideChats: boolean;
+  readonly emptyState?: ReactNode;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -788,7 +789,7 @@ export function ThreadRelationshipsPanel(props: {
   const runningSideChats = sideChats.filter(({ edge }) => edge.status === "running").length;
 
   if (!lineageVisible && !sideChatsVisible) {
-    return null;
+    return props.emptyState ?? null;
   }
 
   // Idle children can be omitted from the shell; opening one loads its own detail.

@@ -500,9 +500,11 @@ const relationshipShellsAtomFamily = Atom.family((key: string) => {
 });
 
 export function useThreadRelationshipShells(
-  ref: ScopedThreadRef,
+  ref: ScopedThreadRef | null,
 ): ReadonlyArray<OrchestrationV2ThreadShell> {
-  return useAtomValue(relationshipShellsAtomFamily(threadKey(ref)));
+  return useAtomValue(
+    ref === null ? EMPTY_SUBAGENT_SHELLS_ATOM : relationshipShellsAtomFamily(threadKey(ref)),
+  );
 }
 
 const EMPTY_SUBAGENT_SHELLS: ReadonlyArray<OrchestrationV2ThreadShell> = [];

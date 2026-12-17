@@ -24,11 +24,13 @@ import {
   type SidebarProjectGroupingMode,
 } from "@t3tools/contracts";
 import {
+  DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY,
   DEFAULT_UNIFIED_SETTINGS,
   type DiffLayout,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   type ResponseStreamingMode,
+  type RightPanelGroupVisibility,
   type QuitConfirmationMode,
   SidebarProjectSortOrder,
   ScreenReaderAnnouncements,
@@ -89,13 +91,6 @@ import {
 import { useTextGenerationTargets } from "../../textGenerators";
 import { ensureLocalApi, readLocalApi } from "../../localApi";
 import { isDefaultSidebarRowLayout, resolveSidebarRowLayout } from "../sidebar/sidebarRowLayout";
-import {
-  isDefaultThreadDetailsOrder,
-  isDefaultThreadDetailsVisibility,
-  resolveThreadDetailsOrder,
-  resolveThreadDetailsVisibility,
-  RESET_THREAD_DETAILS_ITEMS,
-} from "../chat/threadDetailsItems";
 import { isMacPlatform } from "../../lib/utils";
 import {
   useEnvironmentProviders,
@@ -108,6 +103,7 @@ import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -619,9 +615,8 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(!isDefaultSidebarRowLayout(resolveSidebarRowLayout(settings.sidebarRowLayout))
       ? [gt`Sidebar thread rows`]
       : []),
-    ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
-    !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
-      ? [gt`Thread details`]
+    ...(!Equal.equals(settings.rightPanelGroupVisibility, DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY)
+      ? [gt`Right panel tabs`]
       : []),
     ...(settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed
       ? [gt`Default diff file state`]
@@ -824,7 +819,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       textGenerationModelSelection: DEFAULT_UNIFIED_SETTINGS.textGenerationModelSelection,
       threadTitleInstructions: DEFAULT_UNIFIED_SETTINGS.threadTitleInstructions,
       sidebarRowLayout: DEFAULT_UNIFIED_SETTINGS.sidebarRowLayout,
-      ...RESET_THREAD_DETAILS_ITEMS,
+      rightPanelGroupVisibility: DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY,
       fontFamilySans: DEFAULT_UNIFIED_SETTINGS.fontFamilySans,
       fontFamilyComposer: DEFAULT_UNIFIED_SETTINGS.fontFamilyComposer,
       fontFamilyCode: DEFAULT_UNIFIED_SETTINGS.fontFamilyCode,
@@ -1358,7 +1353,8 @@ export function GeneralSettingsPanel() {
 
 function RightPanelShortcutsSetting() {
   const gt = useGT();
-  const hidden = useClientSettings((settings) => settings.hiddenRightPanelGroups);
+  const setting = useSearchableSetting();
+  const visibility = useClientSettings((settings) => settings.rightPanelGroupVisibility);
   const groups = [
     ["git", gt`Source control`],
     ["files", gt`Files`],
@@ -1367,34 +1363,55 @@ function RightPanelShortcutsSetting() {
     ["device", gt`Device`],
     ["subagents", gt`Subagents`],
     ["chats", gt`Side chats`],
+    ["lineage", gt`Lineage`],
+    ["servers", gt`Servers`],
+    ["automations", gt`Automations`],
+    ["tasks", gt`Tasks`],
   ] as const;
+  const isDefault = Equal.equals(visibility, DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY);
+  const saveVisibility = (next: typeof visibility) => {
+    void persistClientSettingsUpdate((current) => ({
+      ...current,
+      rightPanelGroupVisibility: next,
+    })).catch(() => {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not save right panel tabs.`,
+      });
+    });
+  };
   return (
     <SettingsRow
-      title={gt`Right panel shortcuts`}
-      description={gt`Choose which shortcuts appear in the right panel. Open tabs stay available.`}
+      {...setting("right-panel-shortcuts")}
+      description={gt`Choose when each tab appears in the right panel. Used only shows a tab when the thread has something for it.`}
+      resetAction={
+        isDefault ? null : (
+          <SettingResetButton
+            ariaLabel={gt`Reset right panel tabs to default`}
+            onClick={() => saveVisibility(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY)}
+          />
+        )
+      }
     >
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-col gap-2">
         {groups.map(([group, label]) => (
-          <label key={group} className="flex items-center gap-2 text-sm">
-            <Switch
-              checked={!hidden.includes(group)}
+          <div key={group} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span>{label}</span>
+            <ToggleGroup
+              variant="segmented"
               aria-label={label}
-              onCheckedChange={(visible) => {
-                void persistClientSettingsUpdate((current) => ({
-                  ...current,
-                  hiddenRightPanelGroups: visible
-                    ? current.hiddenRightPanelGroups.filter((item) => item !== group)
-                    : [...new Set([...current.hiddenRightPanelGroups, group])],
-                })).catch(() => {
-                  toastManager.add({
-                    type: "error",
-                    title: gt`Could not save right panel shortcuts.`,
-                  });
-                });
+              value={[visibility[group]]}
+              onValueChange={(values) => {
+                const next = values[0] as RightPanelGroupVisibility | undefined;
+                if (next === undefined || next === visibility[group]) return;
+                saveVisibility({ ...visibility, [group]: next });
               }}
-            />
-            {label}
-          </label>
+            >
+              <ToggleGroupItem value="always">{gt`Always show`}</ToggleGroupItem>
+              <ToggleGroupItem value="used">{gt`Used only`}</ToggleGroupItem>
+              <ToggleGroupItem value="never">{gt`Never show`}</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         ))}
       </div>
     </SettingsRow>
