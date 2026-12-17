@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.8.0" date="2026-12-18">
+      <description>
+        <p>Replaced the Thread Details popover with dedicated Lineage, Servers, Automations, and Tasks tabs in the right panel, and added per-tab Always show / Used only / Never show visibility controls in Chat settings.</p>
+      </description>
+    </release>
     <release version="4.7.0" date="2026-12-15">
       <description>
         <p>Added a dedicated Subagents group in the right panel with live status indicators and subagent-thread grouping, restored the Thread Details panel (Lineage, side chats, servers, automations, repositories, tasks, and editor picker), and kept the Git group accessible for pull requests and linked items without a diff.</p>
