@@ -21,7 +21,6 @@
       "requestedApp"
     ]
   ],
-  "744985ab3a0d1e4e": "Annuler",
   "a1f25b9eb19f653d": [
     "Impossible de passer à ",
     [
@@ -58,15 +57,15 @@
       "version"
     ]
   ],
-  "d60dd57ca37e16d5": [
-    "Downloading ",
+  "6c20f0e321c37953": [
+    "Téléchargement de ",
     [
       "version"
     ],
-    ". Sele restarts when the download is done."
+    "."
   ],
-  "163256598c864555": [
-    "Downloading ",
+  "c94fd55a1205c79a": [
+    "Téléchargement de ",
     [
       "version"
     ],
@@ -74,11 +73,14 @@
     [
       "percent"
     ],
-    "%). Sele restarts when the download is done."
+    " %)."
   ],
   "542df728e6d87def": "Consultez la page des versions pour trouver une mise à jour.",
   "c53bda742e62e95f": "Ouvrir les versions",
-  "a123a6271c6fcf21": "La politique gérée de votre organisation a empêché Sele de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
+  "1b72f23fba113a64": "Cette version de T3 Code ne prend pas en charge l’historique des migrations de la base de données. Utilisez la version qui a écrit en dernier dans la base ou installez une mise à jour compatible.",
+  "2a1bb6d6e945a5e9": "Copier les détails",
+  "36376190a4b2e0fa": "Quitter",
+  "8ac85f6f6b935f15": "Le serveur n’a écrit aucune sortie.",
   "4b99117c06a10209": [
     "Version ",
     [
@@ -89,27 +91,19 @@
       "logDir"
     ]
   ],
-  "a62592565a02e8e6": [
-    "Version ",
-    [
-      "version"
-    ],
-    ". Sele tries again in the background. Logs: ",
-    [
-      "logDir"
-    ]
-  ],
-  "3bf7c00679246699": "Sele n’a pas pu démarrer",
-  "2a1bb6d6e945a5e9": "Copier les détails",
-  "36376190a4b2e0fa": "Quitter",
-  "8ac85f6f6b935f15": "Le serveur n’a écrit aucune sortie.",
-  "1b72f23fba113a64": "Cette version de T3 Code ne prend pas en charge l’historique des migrations de la base de données. Utilisez la version qui a écrit en dernier dans la base ou installez une mise à jour compatible.",
   "4f12f349194f1c68": "Le backend WSL est toujours indisponible",
   "1f0546c43b56fda7": "T3 Code utilisera le backend Windows pour ce lancement et réessaiera WSL au prochain démarrage de l’app.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
   "c3833e8fb4e7d79b": "Retour au backend Windows pour que T3 Code puisse s’ouvrir. Réactivez le backend WSL depuis Paramètres > Partage et accès une fois la distribution WSL réparée.",
   "f2fcf18e12c0e62e": "Un autre serveur T3 Code, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `--base-dir` avec le home T3 du service à chaque commande. Rouvrez ensuite T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
-  "f8a451b31416092a": [
+  "f0c0472d40ded9c8": [
+    "Un autre serveur T3 Code, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `",
+    [
+      "flag"
+    ],
+    "` à chaque commande. Rouvrez ensuite T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+  ],
+  "da633553704329ef": [
     "Le service en arrière-plan de T3 Code utilise ce home T3 (PID ",
     [
       "pid"
@@ -122,9 +116,13 @@
     [
       "version"
     ],
-    "). Arrêtez-le avec `t3 service uninstall` en passant `--base-dir` avec ce home T3, puis rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+    "). Arrêtez-le avec `",
+    [
+      "command"
+    ],
+    "`, puis rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "d330689bf4d09b3c": [
+  "8d2a42527fff502b": [
     "Le service en arrière-plan de T3 Code utilise ce home T3 (PID ",
     [
       "pid"
@@ -133,7 +131,11 @@
     [
       "port"
     ],
-    "). Arrêtez-le avec `t3 service uninstall` en passant `--base-dir` avec ce home T3, puis rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+    "). Arrêtez-le avec `",
+    [
+      "command"
+    ],
+    "`, puis rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
   "57a607f86f2e172e": [
     "Un autre serveur T3 Code (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
@@ -161,6 +163,11 @@
     ],
     "). Si une app T3 Code sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
+  "8d0e24a49eef1cd1": "Vérifiez le serveur de développement et réessayez.",
+  "84da4a267b180590": "Compilez l’application web dans ce dossier. La fenêtre se recharge dès que index.html apparaît.",
+  "248cca9d2ff58753": "Frontend personnalisé indisponible",
+  "54aa046892677e0e": "Réessayer",
+  "986a47a9a75b3176": "Utiliser le frontend intégré",
   "90ccaf218f2b1927": "Configurer l’enregistrement de l’écran",
   "bec9cd92b8557fb9": "Configurer l’accessibilité",
   "b4083a48aa3b4572": "Configurer l’accès complet au disque",
@@ -192,6 +199,7 @@
   "124158efd50f261b": "macOS a empêché T3 Code d’utiliser votre micro",
   "f000bce73720651f": "macOS a empêché T3 Code d’utiliser votre caméra",
   "c345d00924a92be1": "Ouvrir",
+  "744985ab3a0d1e4e": "Annuler",
   "7fbe6d61df6b59b8": [
     "Ouvrir ce lien ",
     [
@@ -280,60 +288,27 @@
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stable",
   "401d077e95c45668": "Vous êtes à jour !",
-  "1ed61b0f1ade120f": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is currently the newest version available."
-  ],
-  "c38ec1ad5100c82e": "Mise à jour manuelle requise",
+  "bc180ba81f137d59": "Mise à jour disponible",
   "e63b9fa18a099b0c": [
     "T3 Code ",
     [
       "version"
     ],
-    " is available."
-  ],
-  "50423d47fe8e463f": "Cette copie ne peut pas installer les mises à jour. Lancez directement l’AppImage ou installez le paquet .deb sous Ubuntu ou Debian.",
-  "9836bb67559ddebc": "Voir les téléchargements",
-  "e821adbeb7085e2f": "Plus tard",
-  "bc180ba81f137d59": "Mise à jour disponible",
-  "2966f8651501df00": "Une nouvelle version de Sele est disponible.",
-  "481098f2ec978040": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is available."
-  ],
-  "b669800102494057": [
-    "You're running Sele ",
-    [
-      "version"
-    ],
-    "."
+    " est disponible."
   ],
   "716c7a6c7bba40ad": "Télécharger",
+  "e821adbeb7085e2f": "Plus tard",
   "6b1b0f96f8c91702": "Téléchargement de la mise à jour",
-  "4f92adac93d139fc": "Une nouvelle version de Sele est déjà en cours de téléchargement.",
-  "1543f7cd069c68e3": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is already downloading."
-  ],
   "e53efea34895f488": "Mise à jour prête",
-  "505e8b95a38c95af": "Une nouvelle version de Sele est prête à être installée.",
-  "308bdb1f7f18327c": [
-    "Sele ",
+  "5565c71b971fc3dd": "Une nouvelle version de T3 Code est prête à être installée.",
+  "302750b9666e25e9": [
+    "T3 Code ",
     [
       "version"
     ],
-    " is ready to install."
+    " est prêt à être installé."
   ],
-  "97240e7a5fa85703": "Sele va redémarrer pour l’installer. Les tâches en cours seront interrompues.",
+  "20e91b9d22c2f46f": "T3 Code va redémarrer pour l’installer. Les tâches en cours seront interrompues.",
   "2a756fa33474e953": "Redémarrer",
   "ff98238d55935e08": "Échec de la recherche de mises à jour",
   "fd5639b545281ae6": "Impossible de rechercher des mises à jour.",
@@ -426,19 +401,59 @@
   "5b9857a9cd0e7a6f": "Conditions d’utilisation",
   "da5fddb339325f89": "Guide des interfaces personnalisées",
   "cb27bf7770f47446": "Faire confiance et utiliser",
-  "248cca9d2ff58753": "Frontend personnalisé indisponible",
-  "8d0e24a49eef1cd1": "Vérifiez le serveur de développement et réessayez.",
-  "84da4a267b180590": "Compilez l’application web dans ce dossier. La fenêtre se recharge dès que index.html apparaît.",
-  "54aa046892677e0e": "Réessayer",
-  "986a47a9a75b3176": "Utiliser le frontend intégré",
-  "b98a6454af6f04d4": "En HTTP non chiffré, votre code et le trafic de rechargement à chaud peuvent être visibles. Utilisez HTTPS ou Tailscale sur les réseaux partagés.",
-  "4a406815f8830c75": "Comparez cette empreinte à celle du terminal du serveur. Continuez uniquement si elles correspondent et si vous faites confiance au réseau.",
   "0b5b18ce5695dd0c": "L’identité du serveur de l’interface a changé",
   "15966797423d9820": "Faire confiance à ce serveur d’interface ?",
+  "b98a6454af6f04d4": "En HTTP non chiffré, votre code et le trafic de rechargement à chaud peuvent être visibles. Utilisez HTTPS ou Tailscale sur les réseaux partagés.",
+  "4a406815f8830c75": "Comparez cette empreinte à celle du terminal du serveur. Continuez uniquement si elles correspondent et si vous faites confiance au réseau.",
   "45e4a6de6b15817b": "Aucune suggestion",
   "65f3b974446a77d7": "Copier le lien",
   "699e785bd8e7ccee": "Copier l’adresse e-mail",
   "7b82ecc522028dbb": "Copier l’image",
   "a99041bf11de0677": "Configuration du bureau",
-  "4188ef53a7b02ef1": "Images"
+  "4188ef53a7b02ef1": "Images",
+  "c38ec1ad5100c82e": "Mise à jour manuelle requise",
+  "50423d47fe8e463f": "Cette copie ne peut pas installer les mises à jour. Lancez directement l’AppImage ou installez le paquet .deb sous Ubuntu ou Debian.",
+  "9836bb67559ddebc": "Voir les téléchargements",
+  "a123a6271c6fcf21": "La politique gérée de votre organisation a empêché Sele de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
+  "a62592565a02e8e6": [
+    "Version ",
+    [
+      "version"
+    ],
+    ". Sele tries again in the background. Logs: ",
+    [
+      "logDir"
+    ]
+  ],
+  "3bf7c00679246699": "Sele n’a pas pu démarrer",
+  "1ed61b0f1ade120f": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is currently the newest version available."
+  ],
+  "2966f8651501df00": "Une nouvelle version de Sele est disponible.",
+  "481098f2ec978040": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is available."
+  ],
+  "b669800102494057": [
+    "You're running Sele ",
+    [
+      "version"
+    ],
+    "."
+  ],
+  "4f92adac93d139fc": "Une nouvelle version de Sele est déjà en cours de téléchargement.",
+  "1543f7cd069c68e3": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is already downloading."
+  ]
 }

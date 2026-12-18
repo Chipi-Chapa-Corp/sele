@@ -22,7 +22,6 @@
     ],
     " wechseln"
   ],
-  "744985ab3a0d1e4e": "Abbrechen",
   "a1f25b9eb19f653d": [
     "Wechsel zu ",
     [
@@ -61,27 +60,28 @@
     ],
     " aktualisieren"
   ],
-  "d60dd57ca37e16d5": [
-    "Downloading ",
+  "6c20f0e321c37953": [
     [
       "version"
     ],
-    ". Sele restarts when the download is done."
+    " wird heruntergeladen."
   ],
-  "163256598c864555": [
-    "Downloading ",
+  "c94fd55a1205c79a": [
     [
       "version"
     ],
-    " (",
+    " wird heruntergeladen (",
     [
       "percent"
     ],
-    "%). Sele restarts when the download is done."
+    " %)."
   ],
   "542df728e6d87def": "Auf der Releases-Seite findest du Updates.",
   "c53bda742e62e95f": "Releases öffnen",
-  "a123a6271c6fcf21": "Die verwaltete Richtlinie deiner Organisation hat den Start von Sele verhindert. Sende die folgenden Details an deinen IT-Administrator.",
+  "1b72f23fba113a64": "Diese Version von T3 Code unterstützt den Migrationsverlauf der Datenbank nicht. Verwende den Build, der zuletzt in die Datenbank geschrieben hat, oder installiere ein kompatibles Update.",
+  "2a1bb6d6e945a5e9": "Details kopieren",
+  "36376190a4b2e0fa": "Beenden",
+  "8ac85f6f6b935f15": "Der Server hat keine Ausgabe geschrieben.",
   "4b99117c06a10209": [
     "Version ",
     [
@@ -92,27 +92,19 @@
       "logDir"
     ]
   ],
-  "a62592565a02e8e6": [
-    "Version ",
-    [
-      "version"
-    ],
-    ". Sele tries again in the background. Logs: ",
-    [
-      "logDir"
-    ]
-  ],
-  "3bf7c00679246699": "Sele konnte nicht starten",
-  "2a1bb6d6e945a5e9": "Details kopieren",
-  "36376190a4b2e0fa": "Beenden",
-  "8ac85f6f6b935f15": "Der Server hat keine Ausgabe geschrieben.",
-  "1b72f23fba113a64": "Diese Version von T3 Code unterstützt den Migrationsverlauf der Datenbank nicht. Verwende den Build, der zuletzt in die Datenbank geschrieben hat, oder installiere ein kompatibles Update.",
   "4f12f349194f1c68": "Das WSL-Backend ist weiterhin nicht verfügbar",
   "1f0546c43b56fda7": "T3 Code verwendet für diesen Start das Windows-Backend und versucht es beim nächsten App-Start erneut mit WSL.",
   "1d2cdba7f33a334f": "Das WSL-Backend konnte nicht starten",
   "c3833e8fb4e7d79b": "Es wird auf das Windows-Backend ausgewichen, damit T3 Code sich öffnen kann. Aktiviere das WSL-Backend unter Einstellungen > Freigabe & Zugriff wieder, sobald die WSL-Distribution repariert ist.",
   "f2fcf18e12c0e62e": "Ein anderer T3-Code-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende `npx t3@latest`, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `--base-dir` mit dem T3-Home des Dienstes. Öffne T3 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln.",
-  "f8a451b31416092a": [
+  "f0c0472d40ded9c8": [
+    "Ein anderer T3-Code-Server, etwa der Hintergrunddienst, verwendet dieses Datenverzeichnis, oder ein älterer Hintergrunddienst ist dafür eingerichtet. Stoppe diesen Server oder versuche `t3 update`. Wenn der ältere Launcher sich nicht aktualisieren kann, führe `t3 service uninstall` aus und installiere ihn optional mit `t3 service install` aus einer aktuellen CLI neu. Verwende `npx t3@latest`, wenn `t3` fehlt oder veraltet ist, und übergib jedem Befehl `",
+    [
+      "flag"
+    ],
+    "`. Öffne T3 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+  ],
+  "da633553704329ef": [
     "Der T3-Code-Hintergrunddienst verwendet dieses T3-Home (PID ",
     [
       "pid"
@@ -125,9 +117,13 @@
     [
       "version"
     ],
-    "). Stoppe ihn mit `t3 service uninstall` und übergib dabei `--base-dir` mit diesem T3-Home, und öffne T3 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "). Stoppe ihn mit `",
+    [
+      "command"
+    ],
+    "` und öffne T3 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
-  "d330689bf4d09b3c": [
+  "8d2a42527fff502b": [
     "Der T3-Code-Hintergrunddienst verwendet dieses T3-Home (PID ",
     [
       "pid"
@@ -136,7 +132,11 @@
     [
       "port"
     ],
-    "). Stoppe ihn mit `t3 service uninstall` und übergib dabei `--base-dir` mit diesem T3-Home, und öffne T3 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
+    "). Stoppe ihn mit `",
+    [
+      "command"
+    ],
+    "` und öffne T3 Code dann erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
   "57a607f86f2e172e": [
     "Ein anderer T3-Code-Server (zum Beispiel `t3 serve` oder einer, der über SSH gestartet wurde) verwendet dieses T3-Home (PID ",
@@ -164,6 +164,11 @@
     ],
     "). Wenn eine T3-Code-App auf einem anderen Rechner ihn über SSH gestartet hat, startet diese App ihn neu: Entferne oder trenne dort diese SSH-Umgebung oder beende diese App. Stoppe dann den Server und öffne T3 Code erneut. Du kannst auch ein separates T3CODE_HOME setzen und mit dem laufenden Server koppeln."
   ],
+  "8d0e24a49eef1cd1": "Prüfe den Entwicklungsserver und versuche es erneut.",
+  "84da4a267b180590": "Baue die Web-App in diesen Ordner. Das Fenster lädt neu, sobald index.html erscheint.",
+  "248cca9d2ff58753": "Eigenes Frontend nicht verfügbar",
+  "54aa046892677e0e": "Erneut versuchen",
+  "986a47a9a75b3176": "Mitgeliefertes Frontend verwenden",
   "90ccaf218f2b1927": "Bildschirmaufnahme einrichten",
   "bec9cd92b8557fb9": "Bedienungshilfen einrichten",
   "b4083a48aa3b4572": "Festplattenvollzugriff einrichten",
@@ -195,6 +200,7 @@
   "124158efd50f261b": "macOS hat T3 Code den Zugriff auf dein Mikrofon verweigert",
   "f000bce73720651f": "macOS hat T3 Code den Zugriff auf deine Kamera verweigert",
   "c345d00924a92be1": "Öffnen",
+  "744985ab3a0d1e4e": "Abbrechen",
   "7fbe6d61df6b59b8": [
     "Diesen ",
     [
@@ -284,60 +290,27 @@
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stable",
   "401d077e95c45668": "Du bist auf dem neuesten Stand!",
-  "1ed61b0f1ade120f": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is currently the newest version available."
-  ],
-  "c38ec1ad5100c82e": "Manuelles Update erforderlich",
+  "bc180ba81f137d59": "Update verfügbar",
   "e63b9fa18a099b0c": [
     "T3 Code ",
     [
       "version"
     ],
-    " is available."
-  ],
-  "50423d47fe8e463f": "Diese Kopie kann keine Updates installieren. Starte das AppImage direkt oder installiere unter Ubuntu oder Debian das .deb-Paket.",
-  "9836bb67559ddebc": "Downloads öffnen",
-  "e821adbeb7085e2f": "Später",
-  "bc180ba81f137d59": "Update verfügbar",
-  "2966f8651501df00": "Eine neue Version von Sele ist verfügbar.",
-  "481098f2ec978040": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is available."
-  ],
-  "b669800102494057": [
-    "You're running Sele ",
-    [
-      "version"
-    ],
-    "."
+    " ist verfügbar."
   ],
   "716c7a6c7bba40ad": "Herunterladen",
+  "e821adbeb7085e2f": "Später",
   "6b1b0f96f8c91702": "Update wird heruntergeladen",
-  "4f92adac93d139fc": "Eine neue Version von Sele wird bereits heruntergeladen.",
-  "1543f7cd069c68e3": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is already downloading."
-  ],
   "e53efea34895f488": "Update bereit",
-  "505e8b95a38c95af": "Eine neue Version von Sele ist bereit zur Installation.",
-  "308bdb1f7f18327c": [
-    "Sele ",
+  "5565c71b971fc3dd": "Eine neue Version von T3 Code ist bereit zur Installation.",
+  "302750b9666e25e9": [
+    "T3 Code ",
     [
       "version"
     ],
-    " is ready to install."
+    " ist bereit zur Installation."
   ],
-  "97240e7a5fa85703": "Sele startet zur Installation neu. Laufende Aufgaben werden unterbrochen.",
+  "20e91b9d22c2f46f": "T3 Code startet zur Installation neu. Laufende Aufgaben werden unterbrochen.",
   "2a756fa33474e953": "Neu starten",
   "ff98238d55935e08": "Suche nach Updates fehlgeschlagen",
   "fd5639b545281ae6": "Es konnte nicht nach Updates gesucht werden.",
@@ -430,19 +403,59 @@
   "5b9857a9cd0e7a6f": "Nutzungsbedingungen",
   "da5fddb339325f89": "Anleitung für eigene Frontends",
   "cb27bf7770f47446": "Vertrauen und verwenden",
-  "248cca9d2ff58753": "Eigenes Frontend nicht verfügbar",
-  "8d0e24a49eef1cd1": "Prüfe den Entwicklungsserver und versuche es erneut.",
-  "84da4a267b180590": "Baue die Web-App in diesen Ordner. Das Fenster lädt neu, sobald index.html erscheint.",
-  "54aa046892677e0e": "Erneut versuchen",
-  "986a47a9a75b3176": "Mitgeliefertes Frontend verwenden",
-  "b98a6454af6f04d4": "Über unverschlüsseltes HTTP können andere deinen Code und den Hot-Reload-Datenverkehr mitlesen. Nutze in gemeinsam genutzten Netzwerken HTTPS oder Tailscale.",
-  "4a406815f8830c75": "Vergleiche diesen Fingerabdruck mit der Ausgabe im Serverterminal. Fahre nur fort, wenn beide übereinstimmen und du dem Netzwerk vertraust.",
   "0b5b18ce5695dd0c": "Die Identität des Frontend-Servers hat sich geändert",
   "15966797423d9820": "Diesem Frontend-Server vertrauen?",
+  "b98a6454af6f04d4": "Über unverschlüsseltes HTTP können andere deinen Code und den Hot-Reload-Datenverkehr mitlesen. Nutze in gemeinsam genutzten Netzwerken HTTPS oder Tailscale.",
+  "4a406815f8830c75": "Vergleiche diesen Fingerabdruck mit der Ausgabe im Serverterminal. Fahre nur fort, wenn beide übereinstimmen und du dem Netzwerk vertraust.",
   "45e4a6de6b15817b": "Keine Vorschläge",
   "65f3b974446a77d7": "Link kopieren",
   "699e785bd8e7ccee": "E-Mail-Adresse kopieren",
   "7b82ecc522028dbb": "Bild kopieren",
   "a99041bf11de0677": "Desktop-Konfiguration",
-  "4188ef53a7b02ef1": "Bilder"
+  "4188ef53a7b02ef1": "Bilder",
+  "c38ec1ad5100c82e": "Manuelles Update erforderlich",
+  "50423d47fe8e463f": "Diese Kopie kann keine Updates installieren. Starte das AppImage direkt oder installiere unter Ubuntu oder Debian das .deb-Paket.",
+  "9836bb67559ddebc": "Downloads öffnen",
+  "a123a6271c6fcf21": "Die verwaltete Richtlinie deiner Organisation hat den Start von Sele verhindert. Sende die folgenden Details an deinen IT-Administrator.",
+  "a62592565a02e8e6": [
+    "Version ",
+    [
+      "version"
+    ],
+    ". Sele tries again in the background. Logs: ",
+    [
+      "logDir"
+    ]
+  ],
+  "3bf7c00679246699": "Sele konnte nicht starten",
+  "1ed61b0f1ade120f": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is currently the newest version available."
+  ],
+  "2966f8651501df00": "Eine neue Version von Sele ist verfügbar.",
+  "481098f2ec978040": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is available."
+  ],
+  "b669800102494057": [
+    "You're running Sele ",
+    [
+      "version"
+    ],
+    "."
+  ],
+  "4f92adac93d139fc": "Eine neue Version von Sele wird bereits heruntergeladen.",
+  "1543f7cd069c68e3": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is already downloading."
+  ]
 }

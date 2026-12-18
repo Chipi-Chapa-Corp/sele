@@ -72,12 +72,11 @@ async function openSearchApp(history: ReadonlyArray<string> = []) {
     toggle,
     search: screen.getByRole("combobox", { name: "Search threads" }),
     results: screen.getByRole("listbox", { name: "Thread search results" }),
-    recent: screen.getByRole("button", { name: "Recent searches" }),
+    recent: screen.getByRole("listbox", { name: "Recent searches" }),
+    clearHistory: screen.getByRole("button", { name: "Clear search history" }),
     clearSearch: screen.getByRole("button", { name: "Clear thread search" }),
   };
 }
-
-const menuItem = (name: string) => page.getByRole("menuitem", { name, exact: true });
 
 it("returns to the grouped sidebar after opening a result and remembers the search", async () => {
   const { app, screen, router, toggle, search, results } = await openSearchApp();
@@ -96,33 +95,35 @@ it("returns to the grouped sidebar after opening a result and remembers the sear
 });
 
 it("reopens and clears recent searches", async () => {
-  const { app, toggle, search, results, recent, clearSearch } = await openSearchApp(["search-"]);
+  const { app, search, results, recent, clearSearch, clearHistory } = await openSearchApp([
+    "search-",
+  ]);
   await using _app = app;
+  const saved = recent.getByRole("option", { name: "search-", exact: true });
+  await expect.element(saved).toBeVisible();
   await userEvent.fill(search, "no matching thread");
-  await search.click();
   await userEvent.keyboard("{Escape}");
   await expect.element(search).toHaveValue("");
-  await recent.click();
-  await expect.element(menuItem("no matching thread")).toBeVisible();
-  await menuItem("search-").click();
+  await expect.element(recent.getByRole("option", { name: "no matching thread" })).toBeVisible();
+  await saved.click();
   await expect.element(search).toHaveValue("search-");
   await expect.element(search).toHaveFocus();
   await expect.element(results.getByRole("option")).toHaveLength(2);
   await clearSearch.click();
-  await recent.click();
-  await expect.element(menuItem("search-")).toHaveLength(1);
-  await menuItem("search-").click();
-  await recent.click();
-  await page.getByRole("menuitem", { name: "Clear search history" }).click();
-  await expect.element(search).toHaveValue("");
+  await expect.element(saved).toHaveLength(1);
+  await userEvent.keyboard("{ArrowDown}{Enter}");
+  await expect.element(search).toHaveValue("search-");
+  await userEvent.keyboard("{Escape}{Escape}");
+  await expect.element(recent).not.toBeInTheDocument();
   await search.click();
-  await userEvent.keyboard("{Escape}");
-  await toggle.click();
+  await clearHistory.click();
+  await expect.element(search).toHaveFocus();
+  await expect.element(search).toHaveValue("");
   await expect.element(recent).not.toBeInTheDocument();
 });
 
 it("shares recent searches across tabs and keeps them for the session when storage is full", async () => {
-  const { app, router, toggle, search, results, recent } = await openSearchApp();
+  const { app, router, toggle, search, results, recent, clearHistory } = await openSearchApp();
   await using _app = app;
   localStorage.setItem(
     storageKey,
@@ -130,9 +131,7 @@ it("shares recent searches across tabs and keeps them for the session when stora
   );
   await userEvent.fill(search, "current tab");
   await userEvent.keyboard("{Escape}");
-  await recent.click();
-  await expect.element(menuItem("other tab")).toBeVisible();
-  await menuItem("current tab").click();
+  await expect.element(recent.getByRole("option", { name: "other tab" })).toBeVisible();
   localStorage.removeItem(storageKey);
   window.dispatchEvent(new StorageEvent("storage", { key: storageKey, storageArea: localStorage }));
   await expect.element(recent).not.toBeInTheDocument();
@@ -155,10 +154,9 @@ it("shares recent searches across tabs and keeps them for the session when stora
   await userEvent.fill(search, "session only");
   await userEvent.keyboard("{Escape}");
   await expect.element(search).toHaveValue("");
-  await recent.click();
-  await expect.element(menuItem("search-")).toBeVisible();
-  await expect.element(menuItem("session only")).toBeVisible();
-  await page.getByRole("menuitem", { name: "Clear search history" }).click();
+  await expect.element(recent.getByRole("option", { name: "search-" })).toBeVisible();
+  await expect.element(recent.getByRole("option", { name: "session only" })).toBeVisible();
+  await clearHistory.click();
   await expect.element(recent).not.toBeInTheDocument();
 });
 
@@ -170,13 +168,13 @@ it("widens the header icon buttons' touch targets without covering each other", 
   await using _touch = { [Symbol.asyncDispose]: () => touch(false) };
   const { app } = await openSearchApp();
   await using _app = app;
-  const projectsLocator = page.getByRole("combobox", { name: "Projects" });
-  await expect.element(projectsLocator).toBeVisible();
-  const projects = projectsLocator.element();
+  const searchToggleLocator = page.getByRole("button", { name: "Search threads" });
+  await expect.element(searchToggleLocator).toBeVisible();
+  const searchToggle = searchToggleLocator.element();
   const newThread = page.getByRole("button", { name: "New thread" }).element();
   const hit = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("button");
   const box = newThread.getBoundingClientRect();
   expect(hit(box.left + box.width / 2, box.bottom + 8)).toBe(newThread);
-  const edge = projects.getBoundingClientRect();
-  expect(hit(edge.right - 2, edge.top + edge.height / 2)).toBe(projects);
+  const edge = searchToggle.getBoundingClientRect();
+  expect(hit(edge.right - 2, edge.top + edge.height / 2)).toBe(searchToggle);
 });

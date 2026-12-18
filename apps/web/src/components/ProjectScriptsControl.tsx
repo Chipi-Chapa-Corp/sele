@@ -1,4 +1,3 @@
-import { m } from "../i18n/messages";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { ComposerControl } from "./chat/ComposerControl";
 import { ThreadDetailsControl } from "./chat/ThreadDetailsControl";
@@ -212,7 +211,7 @@ export default function ProjectScriptsControl({
     }
     if (isAtomCommandInterrupted(result)) return;
 
-    const message = thrownErrorMessage(squashAtomCommandFailure(result), m);
+    const message = thrownErrorMessage(squashAtomCommandFailure(result), messages);
     if (requestId !== editorRequestIdRef.current) {
       toastManager.add(
         stackedThreadToast({

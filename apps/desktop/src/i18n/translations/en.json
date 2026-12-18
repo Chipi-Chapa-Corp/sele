@@ -21,7 +21,6 @@
       "requestedApp"
     ]
   ],
-  "744985ab3a0d1e4e": "Cancel",
   "a1f25b9eb19f653d": [
     "Can't switch to ",
     [
@@ -57,14 +56,14 @@
       "version"
     ]
   ],
-  "d60dd57ca37e16d5": [
+  "6c20f0e321c37953": [
     "Downloading ",
     [
       "version"
     ],
-    ". Sele restarts when the download is done."
+    "."
   ],
-  "163256598c864555": [
+  "c94fd55a1205c79a": [
     "Downloading ",
     [
       "version"
@@ -73,11 +72,14 @@
     [
       "percent"
     ],
-    "%). Sele restarts when the download is done."
+    "%)."
   ],
   "542df728e6d87def": "Check the releases page for updates.",
   "c53bda742e62e95f": "Open releases",
-  "a123a6271c6fcf21": "Your organization's managed policy stopped Sele from starting. Send the details below to your IT administrator.",
+  "1b72f23fba113a64": "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
+  "2a1bb6d6e945a5e9": "Copy details",
+  "36376190a4b2e0fa": "Quit",
+  "8ac85f6f6b935f15": "The server wrote no output.",
   "4b99117c06a10209": [
     "Version ",
     [
@@ -88,27 +90,19 @@
       "logDir"
     ]
   ],
-  "a62592565a02e8e6": [
-    "Version ",
-    [
-      "version"
-    ],
-    ". Sele tries again in the background. Logs: ",
-    [
-      "logDir"
-    ]
-  ],
-  "3bf7c00679246699": "Sele could not start",
-  "2a1bb6d6e945a5e9": "Copy details",
-  "36376190a4b2e0fa": "Quit",
-  "8ac85f6f6b935f15": "The server wrote no output.",
-  "1b72f23fba113a64": "This version of T3 Code does not support the database’s migration history. Use the build that last wrote to the database or install a compatible update.",
   "4f12f349194f1c68": "WSL backend is still unavailable",
   "1f0546c43b56fda7": "T3 Code will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "c3833e8fb4e7d79b": "Falling back to the Windows backend so T3 Code can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
   "f2fcf18e12c0e62e": "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "f8a451b31416092a": [
+  "f0c0472d40ded9c8": [
+    "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `",
+    [
+      "flag"
+    ],
+    "` to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+  ],
+  "da633553704329ef": [
     "The T3 Code background service is using this T3 home (PID ",
     [
       "pid"
@@ -121,9 +115,13 @@
     [
       "version"
     ],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `",
+    [
+      "command"
+    ],
+    "` and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "d330689bf4d09b3c": [
+  "8d2a42527fff502b": [
     "The T3 Code background service is using this T3 home (PID ",
     [
       "pid"
@@ -132,7 +130,11 @@
     [
       "port"
     ],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `",
+    [
+      "command"
+    ],
+    "` and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "57a607f86f2e172e": [
     "Another T3 Code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
@@ -160,6 +162,11 @@
     ],
     "). If a T3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
+  "8d0e24a49eef1cd1": "Check the dev server, then try again.",
+  "84da4a267b180590": "Build the web app into this folder. The window reloads when index.html appears.",
+  "248cca9d2ff58753": "Custom frontend unavailable",
+  "54aa046892677e0e": "Try again",
+  "986a47a9a75b3176": "Use bundled frontend",
   "90ccaf218f2b1927": "Set up Screen Recording",
   "bec9cd92b8557fb9": "Set up Accessibility",
   "b4083a48aa3b4572": "Set up Full Disk Access",
@@ -191,6 +198,7 @@
   "124158efd50f261b": "macOS blocked T3 Code from using your microphone",
   "f000bce73720651f": "macOS blocked T3 Code from using your camera",
   "c345d00924a92be1": "Open",
+  "744985ab3a0d1e4e": "Cancel",
   "7fbe6d61df6b59b8": [
     "Open this ",
     [
@@ -279,14 +287,7 @@
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Stable",
   "401d077e95c45668": "You're up to date!",
-  "1ed61b0f1ade120f": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is currently the newest version available."
-  ],
-  "c38ec1ad5100c82e": "Manual update required",
+  "bc180ba81f137d59": "Update available",
   "e63b9fa18a099b0c": [
     "T3 Code ",
     [
@@ -294,45 +295,19 @@
     ],
     " is available."
   ],
-  "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
-  "9836bb67559ddebc": "Open downloads",
-  "e821adbeb7085e2f": "Later",
-  "bc180ba81f137d59": "Update available",
-  "2966f8651501df00": "A new version of Sele is available.",
-  "481098f2ec978040": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is available."
-  ],
-  "b669800102494057": [
-    "You're running Sele ",
-    [
-      "version"
-    ],
-    "."
-  ],
   "716c7a6c7bba40ad": "Download",
+  "e821adbeb7085e2f": "Later",
   "6b1b0f96f8c91702": "Update downloading",
-  "4f92adac93d139fc": "A new version of Sele is already downloading.",
-  "1543f7cd069c68e3": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is already downloading."
-  ],
   "e53efea34895f488": "Update ready",
-  "505e8b95a38c95af": "A new version of Sele is ready to install.",
-  "308bdb1f7f18327c": [
-    "Sele ",
+  "5565c71b971fc3dd": "A new version of T3 Code is ready to install.",
+  "302750b9666e25e9": [
+    "T3 Code ",
     [
       "version"
     ],
     " is ready to install."
   ],
-  "97240e7a5fa85703": "Sele will restart to install it. Any running tasks will be interrupted.",
+  "20e91b9d22c2f46f": "T3 Code will restart to install it. Any running tasks will be interrupted.",
   "2a756fa33474e953": "Restart",
   "ff98238d55935e08": "Update check failed",
   "fd5639b545281ae6": "Could not check for updates.",
@@ -425,19 +400,59 @@
   "5b9857a9cd0e7a6f": "Terms of Service",
   "da5fddb339325f89": "Custom frontend guide",
   "cb27bf7770f47446": "Trust and Use",
-  "248cca9d2ff58753": "Custom frontend unavailable",
-  "8d0e24a49eef1cd1": "Check the dev server, then try again.",
-  "84da4a267b180590": "Build the web app into this folder. The window reloads when index.html appears.",
-  "54aa046892677e0e": "Try again",
-  "986a47a9a75b3176": "Use bundled frontend",
-  "b98a6454af6f04d4": "Plain HTTP can expose your code and hot reload traffic. Use HTTPS or Tailscale on shared networks.",
-  "4a406815f8830c75": "Compare this fingerprint with the one printed in the server terminal. Only continue if they match and you trust the network.",
   "0b5b18ce5695dd0c": "The frontend server identity has changed",
   "15966797423d9820": "Trust this frontend server?",
+  "b98a6454af6f04d4": "Plain HTTP can expose your code and hot reload traffic. Use HTTPS or Tailscale on shared networks.",
+  "4a406815f8830c75": "Compare this fingerprint with the one printed in the server terminal. Only continue if they match and you trust the network.",
   "45e4a6de6b15817b": "No suggestions",
   "65f3b974446a77d7": "Copy Link",
   "699e785bd8e7ccee": "Copy Email Address",
   "7b82ecc522028dbb": "Copy Image",
   "a99041bf11de0677": "Desktop config",
-  "4188ef53a7b02ef1": "Images"
+  "4188ef53a7b02ef1": "Images",
+  "c38ec1ad5100c82e": "Manual update required",
+  "50423d47fe8e463f": "This copy can’t install updates. Run the AppImage directly or install the .deb on Ubuntu or Debian.",
+  "9836bb67559ddebc": "Open downloads",
+  "a123a6271c6fcf21": "Your organization's managed policy stopped Sele from starting. Send the details below to your IT administrator.",
+  "a62592565a02e8e6": [
+    "Version ",
+    [
+      "version"
+    ],
+    ". Sele tries again in the background. Logs: ",
+    [
+      "logDir"
+    ]
+  ],
+  "3bf7c00679246699": "Sele could not start",
+  "1ed61b0f1ade120f": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is currently the newest version available."
+  ],
+  "2966f8651501df00": "A new version of Sele is available.",
+  "481098f2ec978040": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is available."
+  ],
+  "b669800102494057": [
+    "You're running Sele ",
+    [
+      "version"
+    ],
+    "."
+  ],
+  "4f92adac93d139fc": "A new version of Sele is already downloading.",
+  "1543f7cd069c68e3": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is already downloading."
+  ]
 }

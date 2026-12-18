@@ -11,6 +11,7 @@ import * as Semaphore from "effect/Semaphore";
 import { request } from "../rpc/client.ts";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
+import { projectFileWriteRevision } from "./projectCommands.ts";
 import {
   createAtomCommandScheduler,
   createEnvironmentRpcCommand,
@@ -95,7 +96,10 @@ export function createReviewEnvironmentAtoms<R, E>(
     staleTimeMs: 5_000,
     refreshTrigger: ({ environmentId, input }) =>
       input.commitSha === undefined
-        ? vcsWorkingTreeRevisionAtom({ environmentId, cwd: input.cwd })
+        ? Atom.make(
+            (get) =>
+              `${get(vcsWorkingTreeRevisionAtom({ environmentId, cwd: input.cwd }))}:${get(projectFileWriteRevision(environmentId, input.cwd))}`,
+          )
         : undefined,
     execute: Effect.fn("review.diffPreview")(function* (
       input: ReviewDiffPreviewInput,

@@ -11,9 +11,13 @@ export class AnalyticsService extends Context.Service<
       properties?: Readonly<Record<string, unknown>>,
       options?: { readonly anonymous?: boolean },
     ) => Effect.Effect<boolean>;
+    readonly flush?: Effect.Effect<void>;
+    readonly recordOwners?: (...args: ReadonlyArray<unknown>) => Effect.Effect<void>;
   }
 >()("t3/telemetry/AnalyticsService") {}
 
 export const layer = Layer.succeed(AnalyticsService, {
   record: constant(Effect.succeed(false)),
+  flush: Effect.void,
+  recordOwners: constant(Effect.void),
 });

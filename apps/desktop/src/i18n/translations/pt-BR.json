@@ -21,7 +21,6 @@
       "requestedApp"
     ]
   ],
-  "744985ab3a0d1e4e": "Cancelar",
   "a1f25b9eb19f653d": [
     "Não é possível mudar para ",
     [
@@ -58,15 +57,15 @@
       "version"
     ]
   ],
-  "d60dd57ca37e16d5": [
-    "Downloading ",
+  "6c20f0e321c37953": [
+    "Baixando ",
     [
       "version"
     ],
-    ". Sele restarts when the download is done."
+    "."
   ],
-  "163256598c864555": [
-    "Downloading ",
+  "c94fd55a1205c79a": [
+    "Baixando ",
     [
       "version"
     ],
@@ -74,11 +73,14 @@
     [
       "percent"
     ],
-    "%). Sele restarts when the download is done."
+    "%)."
   ],
   "542df728e6d87def": "Confira se há atualizações na página de versões.",
   "c53bda742e62e95f": "Abrir versões",
-  "a123a6271c6fcf21": "A política gerenciada da sua organização impediu o Sele de iniciar. Envie os detalhes abaixo para o administrador de TI.",
+  "1b72f23fba113a64": "Esta versão do T3 Code não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
+  "2a1bb6d6e945a5e9": "Copiar detalhes",
+  "36376190a4b2e0fa": "Sair",
+  "8ac85f6f6b935f15": "O servidor não gerou saída.",
   "4b99117c06a10209": [
     "Versão ",
     [
@@ -89,27 +91,19 @@
       "logDir"
     ]
   ],
-  "a62592565a02e8e6": [
-    "Version ",
-    [
-      "version"
-    ],
-    ". Sele tries again in the background. Logs: ",
-    [
-      "logDir"
-    ]
-  ],
-  "3bf7c00679246699": "O Sele não pôde iniciar",
-  "2a1bb6d6e945a5e9": "Copiar detalhes",
-  "36376190a4b2e0fa": "Sair",
-  "8ac85f6f6b935f15": "O servidor não gerou saída.",
-  "1b72f23fba113a64": "Esta versão do T3 Code não é compatível com o histórico de migrações do banco de dados. Use a versão que gravou dados nele pela última vez ou instale uma atualização compatível.",
   "4f12f349194f1c68": "O backend do WSL continua indisponível",
   "1f0546c43b56fda7": "O T3 Code vai usar o backend do Windows nesta execução e tentar o WSL de novo na próxima vez que o app iniciar.",
   "1d2cdba7f33a334f": "O backend do WSL não pôde iniciar",
   "c3833e8fb4e7d79b": "Usando o backend do Windows para que o T3 Code possa abrir. Reative o backend do WSL em Configurações > Compartilhamento e acesso quando a distro do WSL for corrigida.",
   "f2fcf18e12c0e62e": "Outro servidor do T3 Code, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `--base-dir` com o T3 home do serviço em cada comando. Depois, reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução.",
-  "f8a451b31416092a": [
+  "f0c0472d40ded9c8": [
+    "Outro servidor do T3 Code, como o serviço em segundo plano, está usando este diretório de dados, ou um serviço em segundo plano mais antigo está configurado para ele. Pare esse servidor ou tente `t3 update`. Se o inicializador mais antigo não conseguir atualizar, execute `t3 service uninstall` e, se quiser, reinstale com `t3 service install` a partir de uma CLI atual. Use `npx t3@latest` se o `t3` estiver ausente ou desatualizado e passe `",
+    [
+      "flag"
+    ],
+    "` em cada comando. Depois, reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+  ],
+  "da633553704329ef": [
     "O serviço em segundo plano do T3 Code está usando este T3 home (PID ",
     [
       "pid"
@@ -122,9 +116,13 @@
     [
       "version"
     ],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com este T3 home, e reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+    "). Pare-o com `",
+    [
+      "command"
+    ],
+    "` e reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
-  "d330689bf4d09b3c": [
+  "8d2a42527fff502b": [
     "O serviço em segundo plano do T3 Code está usando este T3 home (PID ",
     [
       "pid"
@@ -133,7 +131,11 @@
     [
       "port"
     ],
-    "). Pare-o com `t3 service uninstall`, passando `--base-dir` com este T3 home, e reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
+    "). Pare-o com `",
+    [
+      "command"
+    ],
+    "` e reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
   "57a607f86f2e172e": [
     "Outro servidor do T3 Code (por exemplo, `t3 serve` ou um iniciado por SSH) está usando este T3 home (PID ",
@@ -161,6 +163,11 @@
     ],
     "). Se um app do T3 Code em outra máquina o iniciou por SSH, esse app o reinicia: remova ou desconecte esse ambiente SSH lá ou feche esse app. Depois, pare o servidor e reabra o T3 Code. Você também pode definir um T3CODE_HOME separado e parear com o servidor em execução."
   ],
+  "8d0e24a49eef1cd1": "Verifique o servidor de desenvolvimento e tente novamente.",
+  "84da4a267b180590": "Compile o app web nesta pasta. A janela recarrega quando o index.html aparecer.",
+  "248cca9d2ff58753": "Frontend personalizado indisponível",
+  "54aa046892677e0e": "Tentar novamente",
+  "986a47a9a75b3176": "Usar o frontend incluído",
   "90ccaf218f2b1927": "Configurar Gravação de Tela",
   "bec9cd92b8557fb9": "Configurar Acessibilidade",
   "b4083a48aa3b4572": "Configurar Acesso Total ao Disco",
@@ -192,6 +199,7 @@
   "124158efd50f261b": "O macOS impediu o T3 Code de usar seu microfone",
   "f000bce73720651f": "O macOS impediu o T3 Code de usar sua câmera",
   "c345d00924a92be1": "Abrir",
+  "744985ab3a0d1e4e": "Cancelar",
   "7fbe6d61df6b59b8": [
     "Abrir este link ",
     [
@@ -280,60 +288,27 @@
   "936b24e87270b744": "Nightly",
   "e0b83984bb26f730": "Estável",
   "401d077e95c45668": "Você está atualizado!",
-  "1ed61b0f1ade120f": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is currently the newest version available."
-  ],
-  "c38ec1ad5100c82e": "Atualização manual necessária",
-  "e63b9fa18a099b0c": [
-    "T3 Code ",
-    [
-      "version"
-    ],
-    " is available."
-  ],
-  "50423d47fe8e463f": "Esta cópia não pode instalar atualizações. Execute o AppImage diretamente ou instale o pacote .deb no Ubuntu ou Debian.",
-  "9836bb67559ddebc": "Abrir página de downloads",
-  "e821adbeb7085e2f": "Depois",
   "bc180ba81f137d59": "Atualização disponível",
-  "2966f8651501df00": "Há uma nova versão do Sele disponível.",
-  "481098f2ec978040": [
-    "Sele ",
+  "e63b9fa18a099b0c": [
+    "O T3 Code ",
     [
       "version"
     ],
-    " is available."
-  ],
-  "b669800102494057": [
-    "You're running Sele ",
-    [
-      "version"
-    ],
-    "."
+    " está disponível."
   ],
   "716c7a6c7bba40ad": "Baixar",
+  "e821adbeb7085e2f": "Depois",
   "6b1b0f96f8c91702": "Baixando atualização",
-  "4f92adac93d139fc": "Uma nova versão do Sele já está sendo baixada.",
-  "1543f7cd069c68e3": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is already downloading."
-  ],
   "e53efea34895f488": "Atualização pronta",
-  "505e8b95a38c95af": "Uma nova versão do Sele está pronta para instalar.",
-  "308bdb1f7f18327c": [
-    "Sele ",
+  "5565c71b971fc3dd": "Uma nova versão do T3 Code está pronta para instalar.",
+  "302750b9666e25e9": [
+    "O T3 Code ",
     [
       "version"
     ],
-    " is ready to install."
+    " está pronto para instalar."
   ],
-  "97240e7a5fa85703": "O Sele será reiniciado para instalá-la. As tarefas em execução serão interrompidas.",
+  "20e91b9d22c2f46f": "O T3 Code será reiniciado para instalá-la. As tarefas em execução serão interrompidas.",
   "2a756fa33474e953": "Reiniciar",
   "ff98238d55935e08": "Falha ao verificar atualizações",
   "fd5639b545281ae6": "Não foi possível verificar atualizações.",
@@ -426,19 +401,59 @@
   "5b9857a9cd0e7a6f": "Termos de Serviço",
   "da5fddb339325f89": "Guia de interfaces personalizadas",
   "cb27bf7770f47446": "Confiar e usar",
-  "248cca9d2ff58753": "Frontend personalizado indisponível",
-  "8d0e24a49eef1cd1": "Verifique o servidor de desenvolvimento e tente novamente.",
-  "84da4a267b180590": "Compile o app web nesta pasta. A janela recarrega quando o index.html aparecer.",
-  "54aa046892677e0e": "Tentar novamente",
-  "986a47a9a75b3176": "Usar o frontend incluído",
-  "b98a6454af6f04d4": "O HTTP sem criptografia pode expor seu código e o tráfego de recarregamento a quente. Use HTTPS ou Tailscale em redes compartilhadas.",
-  "4a406815f8830c75": "Compare esta impressão digital com a exibida no terminal do servidor. Só continue se forem iguais e você confiar na rede.",
   "0b5b18ce5695dd0c": "A identidade do servidor da interface mudou",
   "15966797423d9820": "Confiar neste servidor de interface?",
+  "b98a6454af6f04d4": "O HTTP sem criptografia pode expor seu código e o tráfego de recarregamento a quente. Use HTTPS ou Tailscale em redes compartilhadas.",
+  "4a406815f8830c75": "Compare esta impressão digital com a exibida no terminal do servidor. Só continue se forem iguais e você confiar na rede.",
   "45e4a6de6b15817b": "Nenhuma sugestão",
   "65f3b974446a77d7": "Copiar link",
   "699e785bd8e7ccee": "Copiar endereço de e-mail",
   "7b82ecc522028dbb": "Copiar imagem",
   "a99041bf11de0677": "Configuração do desktop",
-  "4188ef53a7b02ef1": "Imagens"
+  "4188ef53a7b02ef1": "Imagens",
+  "c38ec1ad5100c82e": "Atualização manual necessária",
+  "50423d47fe8e463f": "Esta cópia não pode instalar atualizações. Execute o AppImage diretamente ou instale o pacote .deb no Ubuntu ou Debian.",
+  "9836bb67559ddebc": "Abrir página de downloads",
+  "a123a6271c6fcf21": "A política gerenciada da sua organização impediu o Sele de iniciar. Envie os detalhes abaixo para o administrador de TI.",
+  "a62592565a02e8e6": [
+    "Version ",
+    [
+      "version"
+    ],
+    ". Sele tries again in the background. Logs: ",
+    [
+      "logDir"
+    ]
+  ],
+  "3bf7c00679246699": "O Sele não pôde iniciar",
+  "1ed61b0f1ade120f": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is currently the newest version available."
+  ],
+  "2966f8651501df00": "Há uma nova versão do Sele disponível.",
+  "481098f2ec978040": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is available."
+  ],
+  "b669800102494057": [
+    "You're running Sele ",
+    [
+      "version"
+    ],
+    "."
+  ],
+  "4f92adac93d139fc": "Uma nova versão do Sele já está sendo baixada.",
+  "1543f7cd069c68e3": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is already downloading."
+  ]
 }

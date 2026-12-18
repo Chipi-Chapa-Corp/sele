@@ -8,7 +8,8 @@ import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { CURSOR_USAGE_WINDOWS, type LimitPoolWindow } from "@t3tools/shared/usageLimits";
 import { limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 
-import { m, type MessageResolver } from "~/i18n/messages";
+import { mSource } from "gt-react";
+import { type MessageResolver } from "~/i18n/messages";
 import {
   resolveThreadDetailsLimits,
   resolveThreadHttpQuotas,
@@ -222,7 +223,7 @@ export function resolveSidebarUsageModel(
     readonly now: number;
     readonly defaultTitle?: string;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): SidebarUsageModel | null {
   const { providerInstanceId, model, providers, sources, now } = input;
   const resolved = resolveThreadDetailsLimits(providerInstanceId, model, providers, sources, now);

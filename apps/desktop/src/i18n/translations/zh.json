@@ -21,7 +21,6 @@
       "requestedApp"
     ]
   ],
-  "744985ab3a0d1e4e": "取消",
   "a1f25b9eb19f653d": [
     "无法切换到 ",
     [
@@ -58,27 +57,30 @@
       "version"
     ]
   ],
-  "d60dd57ca37e16d5": [
-    "Downloading ",
+  "6c20f0e321c37953": [
+    "正在下载 ",
     [
       "version"
     ],
-    ". Sele restarts when the download is done."
+    "。"
   ],
-  "163256598c864555": [
-    "Downloading ",
+  "c94fd55a1205c79a": [
+    "正在下载 ",
     [
       "version"
     ],
-    " (",
+    "（",
     [
       "percent"
     ],
-    "%). Sele restarts when the download is done."
+    "%）。"
   ],
   "542df728e6d87def": "请前往发布页面查看更新。",
   "c53bda742e62e95f": "打开发布页面",
-  "a123a6271c6fcf21": "你的组织托管策略阻止了 Sele 启动。请将以下详细信息发送给你的 IT 管理员。",
+  "1b72f23fba113a64": "此版本的 T3 Code 不支持该数据库的迁移历史记录。请使用上次向此数据库写入数据的版本，或安装兼容的更新。",
+  "2a1bb6d6e945a5e9": "复制详情",
+  "36376190a4b2e0fa": "退出",
+  "8ac85f6f6b935f15": "服务器没有输出任何内容。",
   "4b99117c06a10209": [
     "版本 ",
     [
@@ -89,27 +91,19 @@
       "logDir"
     ]
   ],
-  "a62592565a02e8e6": [
-    "Version ",
-    [
-      "version"
-    ],
-    ". Sele tries again in the background. Logs: ",
-    [
-      "logDir"
-    ]
-  ],
-  "3bf7c00679246699": "Sele 无法启动",
-  "2a1bb6d6e945a5e9": "复制详情",
-  "36376190a4b2e0fa": "退出",
-  "8ac85f6f6b935f15": "服务器没有输出任何内容。",
-  "1b72f23fba113a64": "此版本的 T3 Code 不支持该数据库的迁移历史记录。请使用上次向此数据库写入数据的版本，或安装兼容的更新。",
   "4f12f349194f1c68": "WSL 后端仍不可用",
   "1f0546c43b56fda7": "本次启动 T3 Code 将使用 Windows 后端，并在下次启动应用时重试 WSL。",
   "1d2cdba7f33a334f": "WSL 后端无法启动",
   "c3833e8fb4e7d79b": "正在回退到 Windows 后端，以便打开 T3 Code。修复 WSL 发行版后，请在“设置 > 共享与访问”中重新启用 WSL 后端。",
   "f2fcf18e12c0e62e": "另一个 T3 Code 服务器（例如后台服务）正在使用此数据目录，或此目录已配置旧版后台服务。请停止该服务器，或尝试 `t3 update`。如果旧版启动器无法更新，请运行 `t3 service uninstall`，并可使用当前 CLI 运行 `t3 service install` 重新安装。如果 `t3` 缺失或过旧，请使用 `npx t3@latest`，并在每条命令中通过 `--base-dir` 指定该服务的 T3 主目录。然后重新打开 T3 Code。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。",
-  "f8a451b31416092a": [
+  "f0c0472d40ded9c8": [
+    "另一个 T3 Code 服务器（例如后台服务）正在使用此数据目录，或此目录已配置旧版后台服务。请停止该服务器，或尝试 `t3 update`。如果旧版启动器无法更新，请运行 `t3 service uninstall`，并可使用当前 CLI 运行 `t3 service install` 重新安装。如果 `t3` 缺失或过旧，请使用 `npx t3@latest`，并在每条命令中传入 `",
+    [
+      "flag"
+    ],
+    "`。然后重新打开 T3 Code。你也可以设置单独的 T3CODE_HOME，并与正在运行的服务器配对。"
+  ],
+  "da633553704329ef": [
     "T3 Code 后台服务正在使用此 T3 主目录（PID ",
     [
       "pid"
@@ -122,9 +116,13 @@
     [
       "version"
     ],
-    "）。请使用 `t3 service uninstall` 停止它，并通过 `--base-dir` 传入此 T3 主目录，然后重新打开 T3 Code。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
+    "）。请使用 `",
+    [
+      "command"
+    ],
+    "` 停止它，然后重新打开 T3 Code。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
   ],
-  "d330689bf4d09b3c": [
+  "8d2a42527fff502b": [
     "T3 Code 后台服务正在使用此 T3 主目录（PID ",
     [
       "pid"
@@ -133,7 +131,11 @@
     [
       "port"
     ],
-    "）。请使用 `t3 service uninstall` 停止它，并通过 `--base-dir` 传入此 T3 主目录，然后重新打开 T3 Code。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
+    "）。请使用 `",
+    [
+      "command"
+    ],
+    "` 停止它，然后重新打开 T3 Code。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
   ],
   "57a607f86f2e172e": [
     "另一个 T3 Code 服务器（例如 `t3 serve`，或通过 SSH 启动的服务器）正在使用此 T3 主目录（PID ",
@@ -161,6 +163,11 @@
     ],
     "）。如果是另一台机器上的 T3 Code 应用通过 SSH 启动了它，该应用会重新启动它：请在那里移除或断开该 SSH 环境，或退出该应用。然后停止该服务器，并重新打开 T3 Code。你也可以设置单独的 T3CODE_HOME 并与正在运行的服务器配对。"
   ],
+  "8d0e24a49eef1cd1": "请检查开发服务器，然后重试。",
+  "84da4a267b180590": "将 Web 应用构建到此文件夹。出现 index.html 后窗口会重新加载。",
+  "248cca9d2ff58753": "自定义前端不可用",
+  "54aa046892677e0e": "重试",
+  "986a47a9a75b3176": "使用内置前端",
   "90ccaf218f2b1927": "设置屏幕录制",
   "bec9cd92b8557fb9": "设置辅助功能",
   "b4083a48aa3b4572": "设置完全磁盘访问权限",
@@ -192,6 +199,7 @@
   "124158efd50f261b": "macOS 已阻止 T3 Code 使用你的麦克风",
   "f000bce73720651f": "macOS 已阻止 T3 Code 使用你的摄像头",
   "c345d00924a92be1": "打开",
+  "744985ab3a0d1e4e": "取消",
   "7fbe6d61df6b59b8": [
     "要打开此 ",
     [
@@ -281,60 +289,27 @@
   "936b24e87270b744": "Nightly 版",
   "e0b83984bb26f730": "稳定版",
   "401d077e95c45668": "已是最新版本！",
-  "1ed61b0f1ade120f": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is currently the newest version available."
-  ],
-  "c38ec1ad5100c82e": "需要手动更新",
+  "bc180ba81f137d59": "有可用更新",
   "e63b9fa18a099b0c": [
     "T3 Code ",
     [
       "version"
     ],
-    " is available."
-  ],
-  "50423d47fe8e463f": "此副本无法安装更新。请直接运行 AppImage，或在 Ubuntu 或 Debian 上安装 .deb 软件包。",
-  "9836bb67559ddebc": "打开下载页面",
-  "e821adbeb7085e2f": "稍后",
-  "bc180ba81f137d59": "有可用更新",
-  "2966f8651501df00": "Sele 有新版本可用。",
-  "481098f2ec978040": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is available."
-  ],
-  "b669800102494057": [
-    "You're running Sele ",
-    [
-      "version"
-    ],
-    "."
+    " 可用。"
   ],
   "716c7a6c7bba40ad": "下载",
+  "e821adbeb7085e2f": "稍后",
   "6b1b0f96f8c91702": "正在下载更新",
-  "4f92adac93d139fc": "Sele 的新版本已在下载中。",
-  "1543f7cd069c68e3": [
-    "Sele ",
-    [
-      "version"
-    ],
-    " is already downloading."
-  ],
   "e53efea34895f488": "更新已就绪",
-  "505e8b95a38c95af": "Sele 的新版本已准备好安装。",
-  "308bdb1f7f18327c": [
-    "Sele ",
+  "5565c71b971fc3dd": "T3 Code 的新版本已准备好安装。",
+  "302750b9666e25e9": [
+    "T3 Code ",
     [
       "version"
     ],
-    " is ready to install."
+    " 已准备好安装。"
   ],
-  "97240e7a5fa85703": "Sele 将重启以安装更新，正在运行的任务会被中断。",
+  "20e91b9d22c2f46f": "T3 Code 将重启以安装更新，正在运行的任务会被中断。",
   "2a756fa33474e953": "重启",
   "ff98238d55935e08": "检查更新失败",
   "fd5639b545281ae6": "无法检查更新。",
@@ -427,19 +402,59 @@
   "5b9857a9cd0e7a6f": "服务条款",
   "da5fddb339325f89": "自定义前端指南",
   "cb27bf7770f47446": "信任并使用",
-  "248cca9d2ff58753": "自定义前端不可用",
-  "8d0e24a49eef1cd1": "请检查开发服务器，然后重试。",
-  "84da4a267b180590": "将 Web 应用构建到此文件夹。出现 index.html 后窗口会重新加载。",
-  "54aa046892677e0e": "重试",
-  "986a47a9a75b3176": "使用内置前端",
-  "b98a6454af6f04d4": "使用未加密的 HTTP 可能会暴露你的代码和热重载流量。在共享网络上请使用 HTTPS 或 Tailscale。",
-  "4a406815f8830c75": "请将此指纹与服务器终端显示的指纹进行比较。仅当两者一致且你信任该网络时才继续。",
   "0b5b18ce5695dd0c": "前端服务器的身份已更改",
   "15966797423d9820": "信任此前端服务器？",
+  "b98a6454af6f04d4": "使用未加密的 HTTP 可能会暴露你的代码和热重载流量。在共享网络上请使用 HTTPS 或 Tailscale。",
+  "4a406815f8830c75": "请将此指纹与服务器终端显示的指纹进行比较。仅当两者一致且你信任该网络时才继续。",
   "45e4a6de6b15817b": "无建议",
   "65f3b974446a77d7": "复制链接",
   "699e785bd8e7ccee": "复制邮箱地址",
   "7b82ecc522028dbb": "复制图片",
   "a99041bf11de0677": "桌面配置",
-  "4188ef53a7b02ef1": "图片"
+  "4188ef53a7b02ef1": "图片",
+  "c38ec1ad5100c82e": "需要手动更新",
+  "50423d47fe8e463f": "此副本无法安装更新。请直接运行 AppImage，或在 Ubuntu 或 Debian 上安装 .deb 软件包。",
+  "9836bb67559ddebc": "打开下载页面",
+  "a123a6271c6fcf21": "你的组织托管策略阻止了 Sele 启动。请将以下详细信息发送给你的 IT 管理员。",
+  "a62592565a02e8e6": [
+    "Version ",
+    [
+      "version"
+    ],
+    ". Sele tries again in the background. Logs: ",
+    [
+      "logDir"
+    ]
+  ],
+  "3bf7c00679246699": "Sele 无法启动",
+  "1ed61b0f1ade120f": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is currently the newest version available."
+  ],
+  "2966f8651501df00": "Sele 有新版本可用。",
+  "481098f2ec978040": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is available."
+  ],
+  "b669800102494057": [
+    "You're running Sele ",
+    [
+      "version"
+    ],
+    "."
+  ],
+  "4f92adac93d139fc": "Sele 的新版本已在下载中。",
+  "1543f7cd069c68e3": [
+    "Sele ",
+    [
+      "version"
+    ],
+    " is already downloading."
+  ]
 }

@@ -24,8 +24,10 @@ export function resolveSidebarStageBackdropVariant(
 }
 
 export function useEnvironmentStageLabel(): string {
-  const primaryServerVersion =
-    useAtomValue(primaryServerConfigAtom)?.environment.serverVersion ?? null;
+  const primaryServerVersion = useAtomValue(
+    primaryServerConfigAtom,
+    (config) => config?.environment.serverVersion ?? null,
+  );
 
   return resolveServerBackedAppStageLabel({
     primaryServerVersion,

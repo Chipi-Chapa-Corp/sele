@@ -1,7 +1,6 @@
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import type { ThreadPreviewState } from "../../previewStateStore";
 import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
 import { act, render } from "../../../test/render";
 import { useRightPanelActions } from "./useRightPanelActions";
@@ -9,20 +8,6 @@ import { useRightPanelActions } from "./useRightPanelActions";
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => vi.fn(),
 }));
-
-const EMPTY_PREVIEW_STATE: ThreadPreviewState = {
-  snapshot: null,
-  sessions: {},
-  suppressedTabIds: new Set<string>(),
-  closingTabIds: new Set<string>(),
-  activeTabId: null,
-  desktopOverlay: null,
-  desktopByTabId: {},
-  recentlySeenUrls: [],
-  listLoaded: false,
-  serverEpoch: null,
-  serverRevision: 0,
-};
 
 const THREAD_REF = {
   environmentId: EnvironmentId.make("env-1"),
@@ -43,7 +28,6 @@ async function mountActions(overrides: Partial<Parameters<typeof useRightPanelAc
         workspaceRoot: "/repo",
       } as unknown as Parameters<typeof useRightPanelActions>[0]["activeProject"],
       activeRightPanelSurface: null,
-      activePreviewState: EMPTY_PREVIEW_STATE,
       serverSettings: {
         enableDeviceSupport: true,
         deviceOnboardingCompleted: true,

@@ -35,9 +35,9 @@ function ThreadFindProvider({
 
 export function ThreadFind({
   onClose,
+  stepRef,
   clearTitlebarControls = false,
-}: {
-  onClose: () => void;
+}: Pick<ComponentProps<typeof ThreadFindBar>, "onClose" | "stepRef"> & {
   clearTitlebarControls?: boolean;
 }) {
   const bar = use(ThreadFindBarContext);
@@ -46,6 +46,7 @@ export function ThreadFind({
     <ThreadFindBar
       {...bar}
       clearTitlebarControls={clearTitlebarControls}
+      stepRef={stepRef}
       onClose={() => {
         bar.onClose();
         onClose();
