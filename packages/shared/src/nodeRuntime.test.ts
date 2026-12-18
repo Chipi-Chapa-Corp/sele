@@ -132,7 +132,12 @@ describe("Node runtime selection", () => {
         const expectedShim = path.join(home, ".t3", "bin", "flatpak-self");
         expect(invocation).toEqual({ command: expectedShim, entrypoint: undefined });
         const content = yield* fs.readFileString(expectedShim);
-        expect(content).toContain("exec flatpak run --env=ELECTRON_RUN_AS_NODE=1");
+        expect(content).toContain(
+          "ELECTRON_RUN_AS_NODE=1 exec '/app/lib/com.chipichapa.sele/sele'",
+        );
+        expect(content).toContain(
+          "exec flatpak run --no-documents-portal --no-a11y-bus --die-with-parent --env=ELECTRON_RUN_AS_NODE=1",
+        );
         expect(content).toContain("--command='/app/lib/com.chipichapa.sele/sele'");
         expect(content).toContain("'com.chipichapa.sele'");
         expect(content).toContain(

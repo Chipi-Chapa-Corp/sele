@@ -47,9 +47,9 @@ function ensureFlatpakSelfShim(input: {
   const content = [
     "#!/bin/sh",
     'if [ -n "${FLATPAK_ID:-}" ]; then',
-    `  exec ${shellQuote(input.command)}${entryArg} "$@"`,
+    `  ELECTRON_RUN_AS_NODE=1 exec ${shellQuote(input.command)}${entryArg} "$@"`,
     "fi",
-    `exec flatpak run --env=ELECTRON_RUN_AS_NODE=1 --command=${shellQuote(input.command)} ${shellQuote(input.flatpakId)}${entryArg} "$@"`,
+    `exec flatpak run --no-documents-portal --no-a11y-bus --die-with-parent --env=ELECTRON_RUN_AS_NODE=1 --command=${shellQuote(input.command)} ${shellQuote(input.flatpakId)}${entryArg} "$@"`,
     "",
   ].join("\n");
   try {
