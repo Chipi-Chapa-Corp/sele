@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.9.1" date="2026-12-18">
+      <description>
+        <p>Fixed Flatpak self-invocation (MCP bridge, ACP fallback, and terminal helpers) failing when the document portal mount is unavailable, and ensured spawned Flatpak helper processes exit when their parent agent closes.</p>
+      </description>
+    </release>
     <release version="4.9.0" date="2026-12-18">
       <description>
         <p>Synced with upstream T3 Code, adding thread group icons, colors, and tinted backgrounds, Broadcast mode to mask sensitive details on screen, inline pasted API key review and securing in the composer, shared right-panel width across threads, inline expandable background work details, Ctrl+Tab recent thread switching, colon skill expansion, GitHub PR artifact previews, TanStack Source support, automatic provider CLI updates, and broad performance and stability improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
