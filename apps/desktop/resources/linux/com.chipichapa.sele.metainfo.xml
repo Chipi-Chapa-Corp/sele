@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.9.0" date="2026-12-18">
+      <description>
+        <p>Synced with upstream T3 Code, adding thread group icons, colors, and tinted backgrounds, Broadcast mode to mask sensitive details on screen, inline pasted API key review and securing in the composer, shared right-panel width across threads, inline expandable background work details, Ctrl+Tab recent thread switching, colon skill expansion, GitHub PR artifact previews, TanStack Source support, automatic provider CLI updates, and broad performance and stability improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
+      </description>
+    </release>
     <release version="4.8.0" date="2026-12-18">
       <description>
         <p>Replaced the Thread Details popover with dedicated Lineage, Servers, Automations, and Tasks tabs in the right panel, and added per-tab Always show / Used only / Never show visibility controls in Chat settings.</p>
