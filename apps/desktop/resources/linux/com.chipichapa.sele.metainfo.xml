@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.10.0" date="2026-12-19">
+      <description>
+        <p>Synced with upstream T3 Code, adding /fork to branch from the latest agent reply, Cohere Transcribe 2 and Cohere Transcribe 2 Nano local dictation models, compact multi-environment filtering in the sidebar header, Bitbucket Pipelines check inspection and re-runs, owner/repository-scoped source control accounts, improved pending feedback in file and search pickers, expandable long error toasts, and broad performance and reliability improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
+      </description>
+    </release>
     <release version="4.9.1" date="2026-12-18">
       <description>
         <p>Fixed Flatpak self-invocation (MCP bridge, ACP fallback, and terminal helpers) failing when the document portal mount is unavailable, and ensured spawned Flatpak helper processes exit when their parent agent closes.</p>
