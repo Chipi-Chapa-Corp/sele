@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.10.1" date="2026-12-19">
+      <description>
+        <p>Fixed macOS release packaging by installing web Office font and engine dependencies needed for differential update asset unpacking.</p>
+      </description>
+    </release>
     <release version="4.10.0" date="2026-12-19">
       <description>
         <p>Synced with upstream T3 Code, adding /fork to branch from the latest agent reply, Cohere Transcribe 2 and Cohere Transcribe 2 Nano local dictation models, compact multi-environment filtering in the sidebar header, Bitbucket Pipelines check inspection and re-runs, owner/repository-scoped source control accounts, improved pending feedback in file and search pickers, expandable long error toasts, and broad performance and reliability improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
