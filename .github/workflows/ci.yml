@@ -347,7 +347,7 @@ jobs:
       - name: Setup dependencies
         uses: ./.github/actions/setup-ci-deps
         with:
-          install-args: --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+          install-args: --filter=@t3tools/desktop... --filter=@t3tools/scripts... --filter=@t3tools/web...
 
       - name: Test unsigned macOS updater
         working-directory: apps/desktop
