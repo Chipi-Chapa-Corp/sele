@@ -110,8 +110,10 @@ export default function ProjectScriptsControl({
   const groupAnchorRef = React.useRef<HTMLDivElement | null>(null);
   const skipMenuFinalFocusRef = React.useRef(false);
   const keybindings =
-    useAtomValue(serverEnvironment.configValueAtom(environmentId))?.keybindings ??
-    DEFAULT_RESOLVED_KEYBINDINGS;
+    useAtomValue(
+      serverEnvironment.configValueAtom(environmentId),
+      (config) => config?.keybindings,
+    ) ?? DEFAULT_RESOLVED_KEYBINDINGS;
   const [actionsMenuOpen, setActionsMenuOpen] = useState({
     presentation,
     scripts: false,

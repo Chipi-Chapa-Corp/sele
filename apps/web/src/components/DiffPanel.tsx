@@ -123,7 +123,6 @@ const THREAD_FOLDER = "__thread_folder__";
 const NO_GIT_REPOSITORIES: ReturnType<typeof threadChangedRepositories> = Object.freeze([]);
 const NO_TURN_DIFF_SECTIONS: ReadonlyArray<TurnDiffSection> = [];
 
-
 function useRetainedScopedValue<T>(
   scopeKey: string | null,
   value: T | null,

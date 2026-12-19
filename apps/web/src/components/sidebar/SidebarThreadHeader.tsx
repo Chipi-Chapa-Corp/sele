@@ -14,6 +14,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { textDirection } from "~/textDirection";
 
 export interface SidebarHeaderActionsProps {
+  environmentFilter?: ReactNode;
   searchOpen: boolean;
   onToggleSearch: () => void;
   onNewWithoutProject: () => void;
@@ -25,6 +26,7 @@ export interface SidebarHeaderActionsProps {
 }
 
 export function SidebarHeaderActions({
+  environmentFilter,
   searchOpen,
   onToggleSearch,
   onNewWithoutProject,
@@ -44,6 +46,7 @@ export function SidebarHeaderActions({
 
   return (
     <>
+      {environmentFilter}
       <SidebarHeaderIconButton
         label={gt`Search threads`}
         tooltip={gt({ context: "search field placeholder" })`Search`}

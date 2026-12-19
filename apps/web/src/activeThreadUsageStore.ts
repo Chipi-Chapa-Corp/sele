@@ -1,8 +1,11 @@
+import type { ServerProvider } from "@t3tools/contracts";
 import { create } from "zustand";
 
 import type { ThreadDetailsUsageInput } from "./components/chat/ThreadDetailsUsage";
 
-export type ActiveThreadUsage = Omit<ThreadDetailsUsageInput, "contextWindow">;
+export interface ActiveThreadUsage extends Omit<ThreadDetailsUsageInput, "contextWindow"> {
+  readonly providers: readonly ServerProvider[];
+}
 
 /** The main view's thread usage, for the sidebar, which renders outside that view. */
 export const useActiveThreadUsageStore = create<{ usage: ActiveThreadUsage | null }>(() => ({
