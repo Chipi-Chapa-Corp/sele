@@ -305,9 +305,9 @@ it("opens Edit on the first destination prompt and triggers conversation rewind 
       />
     </RegistryContext>,
   );
-  const edits = screen.getByRole("button", { name: "Edit from here" });
+  const edits = screen.getByRole("button", { name: "Edit message" });
   await expect.element(edits.nth(1)).toBeEnabled();
-  await edits.first().click();
+  await edits.nth(1).click();
   expect(onRevertToTurnCount).toHaveBeenCalledWith(1, MessageId.make("destination"));
 });
 

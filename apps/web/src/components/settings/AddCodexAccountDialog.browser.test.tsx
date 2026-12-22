@@ -38,6 +38,7 @@ vi.mock(import("../../state/server"), async (original) => {
   const actual = await original();
   return {
     ...actual,
+    providersIgnoringCheckedAtAtom: (() => queries.providers) as never,
     serverEnvironment: {
       ...actual.serverEnvironment,
       providersValueAtom: (() => queries.providers) as never,
@@ -57,7 +58,10 @@ vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),
   useEnvironmentScope: () => true,
   readEnvironmentScope: () => true,
-  readPreparedConnection: (() => ({ httpBaseUrl: "http://localhost:5000" })) as never,
+  readPreparedConnection: (() => ({
+    httpBaseUrl: "http://localhost:5000",
+    target: { _tag: "DirectConnectionTarget" },
+  })) as never,
 }));
 vi.mock(import("../../state/environments"), async (original) => ({
   ...(await original()),

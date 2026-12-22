@@ -125,7 +125,7 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
   persist(
     (set, get) => ({
       byThreadKey: {},
-      defaultScope: "branch",
+      defaultScope: "unstaged",
       branchBaseRefByThreadKey: {},
       branchBaseRefByRepository: {},
       lastScope: "unstaged",

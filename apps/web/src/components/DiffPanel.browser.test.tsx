@@ -81,11 +81,23 @@ vi.mock("~/state/review", () => ({
     diffFilePatch: ({
       input,
     }: {
-      input: { request: { ignoreWhitespace?: boolean; file: { path: string } } };
-    }) =>
-      state.patchesByKey.get(
-        `${input.request.file.path}:${input.request.ignoreWhitespace ? "ws" : "raw"}`,
-      ) ?? state.patch,
+      input: {
+        request: {
+          ignoreWhitespace?: boolean;
+          file?: { path: string };
+          files?: ReadonlyArray<{ path: string }>;
+        };
+      };
+    }) => {
+      const requestedPath = input.request.file?.path ?? input.request.files?.[0]?.path;
+      return (
+        (requestedPath
+          ? state.patchesByKey.get(
+              `${requestedPath}:${input.request.ignoreWhitespace ? "ws" : "raw"}`,
+            )
+          : undefined) ?? state.patch
+      );
+    },
     diffFileContents: {},
   },
 }));
@@ -347,10 +359,15 @@ function setup(failedBaseRef: string | null) {
 
 it("opens a new thread's diff on uncommitted changes", async () => {
   using context = setup("origin/orphan");
-  useDiffPanelStore.getState().removeThread(context.threadRef);
+  useDiffPanelStore.setState(useDiffPanelStore.getInitialState(), true);
   await using screen = await render(
     <RegistryContext.Provider value={context.registry}>
-      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      <DiffPanel
+        threadRef={context.threadRef}
+        composerDraftTarget={context.threadRef}
+        workspaceMutationId={null}
+        visible
+      />
     </RegistryContext.Provider>,
   );
   await expect
@@ -363,21 +380,25 @@ it("remembers the last scope and comparison branch when opening a different thre
   using context = setup("origin/orphan");
   const panel = () => (
     <RegistryContext.Provider value={context.registry}>
-      <DiffPanel composerDraftTarget={state.threadRef!} workspaceMutationId={null} visible />
+      <DiffPanel
+        threadRef={state.threadRef!}
+        composerDraftTarget={state.threadRef!}
+        workspaceMutationId={null}
+        visible
+      />
     </RegistryContext.Provider>
   );
   await using screen = await render(panel());
   const changes = screen.getByRole("button", { name: "Diff scope: Changes" });
   await userEvent.click(changes);
-  await userEvent.click(page.getByRole("menuitemradio", { name: "Latest turn", exact: true }));
-  const latest = screen.getByRole("button", { name: "Diff scope: Latest turn" });
-  await expect.element(latest).toBeVisible();
-  await expect.element(screen.getByText("No completed turns yet.")).toBeVisible();
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Uncommitted", exact: true }));
+  const uncommitted = screen.getByRole("button", { name: "Diff scope: Uncommitted" });
+  await expect.element(uncommitted).toBeVisible();
 
   state.threadRef = { ...context.threadRef, threadId: ThreadId.make("new-thread") };
   await screen.rerender(panel());
-  await expect.element(latest).toBeVisible();
-  await userEvent.click(latest);
+  await expect.element(uncommitted).toBeVisible();
+  await userEvent.click(uncommitted);
   await userEvent.click(page.getByRole("menuitemradio", { name: "Changes", exact: true }));
   await userEvent.click(screen.getByRole("combobox", { name: /Change comparison target/ }));
   await userEvent.click(page.getByRole("option", { name: "main", exact: true }));
@@ -411,7 +432,12 @@ it.each([
     using context = setup(failedBaseRef);
     await using screen = await render(
       <RegistryContext.Provider value={context.registry}>
-        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+        <DiffPanel
+          threadRef={context.threadRef}
+          composerDraftTarget={context.threadRef}
+          workspaceMutationId={null}
+          visible
+        />
       </RegistryContext.Provider>,
     );
     await expect.element(screen.getByText(errorMessage, { exact: true })).toBeVisible();
@@ -451,7 +477,12 @@ it("opens a changed file in a resizable diff popup instead of a new tab", async 
   useDiffPanelStore.getState().selectBranchBaseRef(context.threadRef, "main");
   await using screen = await render(
     <RegistryContext.Provider value={context.registry}>
-      <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+      <DiffPanel
+        threadRef={context.threadRef}
+        composerDraftTarget={context.threadRef}
+        workspaceMutationId={null}
+        visible
+      />
     </RegistryContext.Provider>,
   );
   await userEvent.click(screen.getByRole("treeitem", { name: path, exact: true }));
@@ -562,7 +593,12 @@ it("reloads an open file beyond the initial batch when toggling whitespace in th
   await using screen = await render(
     <RegistryContext.Provider value={context.registry}>
       <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
-        <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+        <DiffPanel
+          threadRef={context.threadRef}
+          composerDraftTarget={context.threadRef}
+          workspaceMutationId={null}
+          visible
+        />
       </div>
     </RegistryContext.Provider>,
   );
@@ -745,6 +781,7 @@ it("shows a turn's repositories in a folder that is not a Git repository", async
       <div style={{ height: 600, width: 390, display: "flex", flexDirection: "column" }}>
         <DiffPanel
           mode="embedded"
+          threadRef={context.threadRef}
           composerDraftTarget={context.threadRef}
           workspaceMutationId={null}
           visible
@@ -792,7 +829,12 @@ it.each([
     await using _screen = await render(
       <RegistryContext.Provider value={context.registry}>
         <div style={{ height: 600, display: "flex", flexDirection: "column" }}>
-          <DiffPanel composerDraftTarget={context.threadRef} workspaceMutationId={null} visible />
+          <DiffPanel
+            threadRef={context.threadRef}
+            composerDraftTarget={context.threadRef}
+            workspaceMutationId={null}
+            visible
+          />
         </div>
       </RegistryContext.Provider>,
     );
@@ -1097,11 +1139,13 @@ it("preserves unsaved annotation drafts across hide and reopen without reading w
     </RegistryContext.Provider>,
   );
 
-  const addedLine = screen.getByText("after", { exact: true });
+  await userEvent.click(screen.getByRole("treeitem", { name: path, exact: true }));
+  const popup = page.getByRole("dialog", { name: "annotated.ts" });
+  const addedLine = popup.getByText("after", { exact: true });
   await expect.element(addedLine).toBeVisible();
   await userEvent.hover(addedLine);
   const gutterButton = await vi.waitFor(() => {
-    const button = screen.container
+    const button = document
       .querySelector("diffs-container")
       ?.shadowRoot?.querySelector<HTMLButtonElement>("[data-utility-button]");
     expect(button).not.toBeNull();
@@ -1109,7 +1153,7 @@ it("preserves unsaved annotation drafts across hide and reopen without reading w
   });
   await userEvent.click(gutterButton);
 
-  const draftBox = screen.getByRole("textbox", { name: "Draft review comment", exact: true });
+  const draftBox = page.getByRole("textbox", { name: "Draft review comment", exact: true });
   await expect.element(draftBox).toBeVisible();
   await userEvent.fill(draftBox, "Keep this unsaved comment");
   await expect.element(draftBox).toHaveValue("Keep this unsaved comment");

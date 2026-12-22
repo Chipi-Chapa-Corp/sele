@@ -557,7 +557,7 @@ it("retains each thread's diff selection when returning from another thread or S
     kind: "unstaged",
   });
 
-  await act(() => useDiffPanelStore.getState().selectTurn(aRef, a.runs[0]!.id));
+  await act(() => useDiffPanelStore.getState().selectBranchBaseRef(aRef, "origin/feature"));
   await act(() => router.navigate({ to: "/settings/general" }));
   await expect
     .element(page.getByRole("heading", { name: "Time format", exact: true }))
@@ -569,9 +569,9 @@ it("retains each thread's diff selection when returning from another thread or S
     }),
   );
   await expect.element(page.getByText(`Answer 0 for ${a.id}.`)).toBeVisible();
-  expect(selectThreadDiffPanelSelection(useDiffPanelStore.getState(), aRef)).toMatchObject({
-    kind: "turn",
-    turnId: a.runs[0]!.id,
+  expect(selectThreadDiffPanelSelection(useDiffPanelStore.getState(), aRef)).toEqual({
+    kind: "branch",
+    baseRef: "origin/feature",
   });
 });
 it("a stashed prompt ending in a file chip restores with the chip", async () => {
@@ -1393,7 +1393,9 @@ it("opening the right panel keeps the chat on screen", async () => {
 
   // The chat once rendered forever here, and the app's error screen replaced both.
   await vi.waitFor(() =>
-    expect(document.querySelector("[data-active-tab='true']")).toHaveTextContent("Diff"),
+    expect(
+      document.querySelector("[data-right-panel-group='git'][aria-pressed='true']"),
+    ).not.toBeNull(),
   );
   await expect.element(page.getByTestId("composer-editor")).toBeVisible();
 });
@@ -1451,9 +1453,7 @@ it("a delegated thread names its source by the environment's current name in bot
   });
 
   await expect.element(page.getByText("Subagent of")).toBeVisible();
-  await expect
-    .element(page.getByText(/^From /), { timeout: 5_000 })
-    .toHaveTextContent("From Render scenarios");
+  await expect.element(page.getByText("Parent on Render scenarios")).toBeVisible();
 });
 
 it.each([
