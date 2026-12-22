@@ -132,7 +132,6 @@
   ],
   "020d18c320e5dd3f": "Move down",
   "02149a5e94cf92b9": "This device can't open localhost pages",
-  "02157f2744ed96c4": "OpenRouter didn’t accept this sign-in. Sign in again.",
   "02158996aa76f7f1": "Searching…",
   "0227b7751f2891ac": [
     [
@@ -2188,7 +2187,6 @@
   "291a1b5125111d07": "File actions",
   "292cccd1075abd6e": "The provider has no record of which subagents this call started.",
   "293787b26fcef422": "Pending review · Tap to edit",
-  "293d38ac52586556": "Couldn’t reach OpenRouter. Try again.",
   "29489e2aaa5dfbda": "Watch a pull request",
   "295506a7f56f39ef": "Paused",
   "2966a0d97a92dcbe": "Current",
@@ -4691,6 +4689,7 @@
     ]
   ],
   "589f0207741dde84": "Send response",
+  "ca87f950d188f7b2": "Open the sign-in page and paste the authorization code here.",
   "58b82eb1b1c08051": ["Downloaded ", ["fileName"]],
   "58bba35acd5e6ed1": ["Unsupported image type for '", ["name"], "'."],
   "58d242340f308726": "Browse host files, search workspaces, and inspect local changes.",
@@ -9955,7 +9954,6 @@
   "af6e57d78920b33c": "Chat messages, headings, and prose scale with this size and typeface.",
   "af8f2a96e9672196": [["error"], " Save the ZIP to open it in another app."],
   "afb937fdab286709": [["label"], " in ", ["elapsed"]],
-  "afbadb4e8f9cf280": "Finish signing in on OpenRouter, then come back here.",
   "afbd60f79b703561": ["Asks: ", ["question"]],
   "afbfe24dc5a37287": "Some context is unavailable",
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -12886,7 +12884,6 @@
     },
     "% used by now"
   ],
-  "e395a22746810e5d": "This OpenRouter sign-in expired. Sign in again.",
   "e3a01750ea5d09a5": ["Enter ", ["code"]],
   "e3bd74271920fc48": ["Expand details for ", ["environment"]],
   "e3c5b4c1821c139f": "Could not copy the request. Try again.",
@@ -13502,7 +13499,6 @@
   "efc1c9bd6297535c": "Reset tabs",
   "efdbea5c2d108c35": "Live Activities enabled",
   "efe351f7ec99eea8": "Could not read this response.",
-  "efe494823426a7f9": "Sign in again",
   "efecdbff3e0124d7": "Compacts first",
   "f000b56920d8deae": "Starting",
   "f00677a25c67c859": "Cancelled",

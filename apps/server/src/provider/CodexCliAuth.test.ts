@@ -71,7 +71,7 @@ const makeHarness = Effect.fn("CodexCliAuth.test.makeHarness")(function* (
 
 const provide = Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer));
 
-it.live("completes ChatGPT browser sign-in on the matching login notification", () =>
+it.live("completes ChatGPT device-code sign-in on the matching login notification", () =>
   Effect.gen(function* () {
     const h = yield* makeHarness("complete");
     yield* h.controller.start("owner", undefined, undefined, undefined, "server");
@@ -80,42 +80,13 @@ it.live("completes ChatGPT browser sign-in on the matching login notification", 
     assert.strictEqual(h.changed(), 1);
     const methods = (yield* h.requests).map((request) => request.method);
     assert.deepEqual(methods.slice(1), ["initialized", "account/login/start", "account/read"]);
-    assert.deepEqual((yield* h.requests)[2]!.params, { type: "chatgpt" });
+    assert.deepEqual((yield* h.requests)[2]!.params, { type: "chatgptDeviceCode" });
   }).pipe(Effect.scoped, provide),
 );
 
-it.live.each([
-  [
-    "server",
-    {
-      type: "browser",
-      id: "browser",
-      url: "https://auth.openai.com/oauth/authorize?state=s",
-      requiresConsent: false,
-      acceptsCallback: false,
-    },
-  ],
-  [
-    "client",
-    {
-      type: "deviceCode",
-      id: "deviceCode",
-      url: "https://auth.openai.com/codex/device",
-      userCode: "ABCD-1234",
-    },
-  ],
-  [
-    undefined,
-    {
-      type: "deviceCode",
-      id: "deviceCode",
-      url: "https://auth.openai.com/codex/device",
-      userCode: "ABCD-1234",
-    },
-  ],
-] as const)(
-  "publishes the %s callback step and cancel stops the Codex login",
-  ([callbackMode, interaction]) =>
+it.live.each(["server", "client", undefined] as const)(
+  "always publishes the headless device-code step for callbackMode=%s and cancel stops the Codex login",
+  (callbackMode) =>
     Effect.gen(function* () {
       const h = yield* makeHarness("hang");
       const started = yield* h.controller.start(
@@ -126,14 +97,19 @@ it.live.each([
         callbackMode,
       );
       const waiting = yield* h.phase("waiting");
-      assert.deepEqual(waiting.interaction, interaction);
+      assert.deepEqual(waiting.interaction, {
+        type: "deviceCode",
+        id: "deviceCode",
+        url: "https://auth.openai.com/codex/device",
+        userCode: "ABCD-1234",
+      });
       const pid = yield* h.pid;
       yield* h.controller.cancel("owner", started.flowId!);
       const cancel = (yield* h.requests).find(
         (request) => request.method === "account/login/cancel",
       );
       assert.deepEqual(cancel?.params, {
-        loginId: callbackMode === "server" ? "login-browser" : "login-device",
+        loginId: "login-device",
       });
       assert.isFalse(isAlive(pid));
       assert.strictEqual(h.changed(), 0);

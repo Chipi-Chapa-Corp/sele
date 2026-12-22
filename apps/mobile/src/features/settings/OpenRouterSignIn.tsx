@@ -1,12 +1,9 @@
 import type { PreparedConnection } from "@t3tools/client-runtime/connection";
-import {
-  finishOpenRouterSignIn,
-  getOpenRouterSignInStatus,
-  startOpenRouterSignIn,
-} from "@t3tools/client-runtime/voice-input";
+import { finishOpenRouterSignIn, startOpenRouterSignIn } from "@t3tools/client-runtime/voice-input";
+import * as Clipboard from "expo-clipboard";
 import { useGT } from "gt-react-native";
-import { useEffect, useState } from "react";
-import { AppState, TextInput, View } from "react-native";
+import { useState } from "react";
+import { TextInput, View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { Button } from "../../components/ui/Button";
@@ -16,12 +13,11 @@ import { runSpeech } from "../voice-input/voiceDestination";
 type Phase =
   | { readonly kind: "idle" }
   | { readonly kind: "starting" }
-  | { readonly kind: "waiting"; readonly state: string }
-  | { readonly kind: "code"; readonly state: string };
+  | { readonly kind: "code"; readonly state: string; readonly url: string };
 
 /**
- * Signs in with OpenRouter, which creates a key for the environment. OpenRouter returns to the
- * environment when it can; otherwise it shows a code to paste here.
+ * Headless sign-in with OpenRouter: returns a copyable sign-in URL and accepts the one-time code
+ * OpenRouter shows once the user approves access.
  */
 export function OpenRouterSignIn({
   prepared,
@@ -33,49 +29,21 @@ export function OpenRouterSignIn({
   const gt = useGT();
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [code, setCode] = useState("");
+  const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
 
   const start = async () => {
     setError("");
+    setCopied(false);
     setPhase({ kind: "starting" });
     const signIn = await runSpeech(startOpenRouterSignIn(prepared)).catch(() => null);
-    const opened =
-      signIn !== null && (await tryOpenExternalUrl(signIn.authorizationUrl, "provider-auth"));
-    if (!signIn || !opened) {
+    if (!signIn) {
       setError(gt`Couldn’t start signing in with OpenRouter. Try again.`);
       setPhase({ kind: "idle" });
       return;
     }
-    setPhase({ kind: signIn.pasteCode ? "code" : "waiting", state: signIn.state });
+    setPhase({ kind: "code", state: signIn.state, url: signIn.authorizationUrl });
   };
-
-  const waitingFor = phase.kind === "waiting" ? phase.state : null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- OpenRouter finishes in the browser; returning to the app is when the sign-in may have finished.
-  useEffect(() => {
-    if (waitingFor === null) return;
-    // Asks about this sign-in, not whether a key exists, so replacing a saved key works too.
-    const subscription = AppState.addEventListener("change", (appState) => {
-      if (appState !== "active") return;
-      void runSpeech(getOpenRouterSignInStatus(prepared, waitingFor)).then(
-        ({ status }) => {
-          if (status === "signed-in") return onSignedIn();
-          if (status === "pending") return;
-          setError(
-            status === "rejected"
-              ? gt`OpenRouter didn’t accept this sign-in. Sign in again.`
-              : status === "unavailable"
-                ? gt`Couldn’t reach OpenRouter. Try again.`
-                : gt`This OpenRouter sign-in expired. Sign in again.`,
-          );
-          setPhase({ kind: "idle" });
-        },
-        () => {
-          // Checked again the next time the app comes back.
-        },
-      );
-    });
-    return () => subscription.remove();
-  }, [waitingFor, prepared, onSignedIn, gt]);
 
   const finish = async (state: string) => {
     setError("");
@@ -95,6 +63,31 @@ export function OpenRouterSignIn({
     <View className="gap-3">
       {phase.kind === "code" ? (
         <>
+          <View className="flex-row flex-wrap gap-2">
+            <Button
+              label={gt`Open sign-in page`}
+              tone="contrast"
+              size="compact"
+              onPress={() => {
+                void tryOpenExternalUrl(phase.url, "provider-auth").then((opened) => {
+                  if (!opened) setError(gt`Could not open the sign-in page.`);
+                });
+              }}
+            />
+            <Button
+              label={copied ? gt`Copied` : gt`Copy sign-in link`}
+              size="compact"
+              onPress={() => {
+                void Clipboard.setStringAsync(phase.url).then(
+                  () => {
+                    setError("");
+                    setCopied(true);
+                  },
+                  () => setError(gt`Could not copy the sign-in link.`),
+                );
+              }}
+            />
+          </View>
           <TextInput
             accessibilityLabel={gt`Code from OpenRouter`}
             placeholder={gt`Code from OpenRouter`}
@@ -114,18 +107,13 @@ export function OpenRouterSignIn({
         </>
       ) : (
         <Button
-          label={phase.kind === "waiting" ? gt`Sign in again` : gt`Sign in with OpenRouter`}
+          label={gt`Sign in with OpenRouter`}
           tone="contrast"
           size="compact"
           leading={<ProviderIcon provider="openrouter" size={16} />}
           disabled={phase.kind === "starting"}
           onPress={() => void start()}
         />
-      )}
-      {phase.kind === "waiting" && (
-        <Text textRole="footnote" className="text-foreground-muted">
-          {gt`Finish signing in on OpenRouter, then come back here.`}
-        </Text>
       )}
       {error ? (
         <Text accessibilityRole="alert" className="text-danger-foreground">

@@ -138,7 +138,6 @@
   ],
   "020d18c320e5dd3f": "Przenieś w dół",
   "02149a5e94cf92b9": "To urządzenie nie może otwierać stron localhost",
-  "02157f2744ed96c4": "OpenRouter nie zaakceptował tego logowania. Zaloguj się ponownie.",
   "02158996aa76f7f1": "Szukanie…",
   "0227b7751f2891ac": [
     [
@@ -2297,7 +2296,6 @@
   "291a1b5125111d07": "Akcje pliku",
   "292cccd1075abd6e": "Dostawca nie ma zapisu, które subagenty uruchomiło to wywołanie.",
   "293787b26fcef422": "Oczekujący przegląd · Dotknij, aby edytować",
-  "293d38ac52586556": "Nie udało się połączyć z OpenRouter. Spróbuj ponownie.",
   "29489e2aaa5dfbda": "Obserwuj pull requesta",
   "295506a7f56f39ef": "Wstrzymane",
   "2966a0d97a92dcbe": "Bieżący",
@@ -4977,6 +4975,7 @@
     ]
   ],
   "589f0207741dde84": "Wyślij odpowiedź",
+  "ca87f950d188f7b2": "Open the sign-in page and paste the authorization code here.",
   "58b82eb1b1c08051": ["Pobrano ", ["fileName"]],
   "58bba35acd5e6ed1": ["Nieobsługiwany typ obrazu dla '", ["name"], "'."],
   "58d242340f308726": "Przeglądanie plików hosta, przeszukiwanie obszarów roboczych i sprawdzanie lokalnych zmian.",
@@ -10836,7 +10835,6 @@
   "af6e57d78920b33c": "Chat messages, headings, and prose scale with this size and typeface.",
   "af8f2a96e9672196": [["error"], " Zapisz ZIP, aby otworzyć go w innej aplikacji."],
   "afb937fdab286709": [["label"], " w ", ["elapsed"]],
-  "afbadb4e8f9cf280": "Dokończ logowanie w OpenRouter, a potem wróć tutaj.",
   "afbd60f79b703561": ["Pyta: ", ["question"]],
   "afbfe24dc5a37287": "Część kontekstu jest niedostępna",
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -14137,7 +14135,6 @@
     },
     "% wykorzystano do tej pory"
   ],
-  "e395a22746810e5d": "To logowanie przez OpenRouter wygasło. Zaloguj się ponownie.",
   "e3a01750ea5d09a5": ["Wpisz ", ["code"]],
   "e3bd74271920fc48": ["Rozwiń szczegóły ", ["environment"]],
   "e3c5b4c1821c139f": "Nie udało się skopiować żądania. Spróbuj ponownie.",
@@ -14789,7 +14786,6 @@
   "efc1c9bd6297535c": "Resetuj karty",
   "efdbea5c2d108c35": "Live Activities włączone",
   "efe351f7ec99eea8": "Nie udało się odczytać tej odpowiedzi.",
-  "efe494823426a7f9": "Zaloguj się ponownie",
   "efecdbff3e0124d7": "Najpierw kompaktuje",
   "f000b56920d8deae": "Uruchamianie",
   "f00677a25c67c859": "Anulowane",

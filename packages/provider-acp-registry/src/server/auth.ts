@@ -66,6 +66,19 @@ const describeFailure = (error: ProviderSetupError): string => {
 };
 
 const MAX_LOGIN_OUTPUT_LINES = 5;
+const HTTPS_TOKEN = /https:\/\/\S+/gu;
+const TRAILING_URL_PUNCTUATION = /[.,;:!?)>\]"']+$/u;
+
+const extractTerminalWebUrl = (
+  output: string,
+  normalize: (value: string) => string | undefined,
+): string | undefined => {
+  for (const match of NodeUtil.stripVTControlCharacters(output).matchAll(HTTPS_TOKEN)) {
+    const candidate = normalize(match[0].replace(TRAILING_URL_PUNCTUATION, ""));
+    if (candidate !== undefined) return candidate;
+  }
+  return undefined;
+};
 
 const lastPrintedLines = (output: string): string => {
   const lines = NodeUtil.stripVTControlCharacters(output)
@@ -237,6 +250,7 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
     resolved: AcpRegistrySupport.ResolvedAcpRegistryAgent,
     method: Extract<AcpSchema.AuthMethod, { readonly type: "terminal" }>,
     context: ProviderAuthFlow.ProviderAuthFlowContext,
+    normalizeWebUrl: (value: string) => string | undefined,
   ) {
     if (Option.isNone(pty))
       return yield* failure(
@@ -245,6 +259,11 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
       );
     const exited = yield* Deferred.make<number>();
     const output = yield* Queue.sliding<string>(64);
+    const {
+      DISPLAY: _display,
+      WAYLAND_DISPLAY: _wayland,
+      ...mergedEnv
+    } = { ...options.environment, ...resolved.spawn.env, ...method.env };
     const process = yield* pty.value
       .spawn({
         shell: resolved.spawn.command,
@@ -252,7 +271,11 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
         cwd: options.cwd,
         cols: 80,
         rows: 24,
-        env: { ...options.environment, ...resolved.spawn.env, ...method.env },
+        env: {
+          ...mergedEnv,
+          BROWSER: "true",
+          SSH_CONNECTION: mergedEnv.SSH_CONNECTION || "127.0.0.1 0 127.0.0.1 0",
+        },
       })
       .pipe(
         Effect.mapError((cause) =>
@@ -279,9 +302,16 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
     );
     let transcript = "";
     let outputOffset = 0;
+    let detectedUrl: string | undefined;
     const update = () =>
       context.setInteraction(
-        { type: "terminal", id: "terminal", output: transcript, outputOffset },
+        {
+          type: "terminal",
+          id: "terminal",
+          ...(detectedUrl !== undefined ? { url: detectedUrl } : {}),
+          output: transcript,
+          outputOffset,
+        },
         (response) =>
           response.type === "terminal"
             ? Effect.try({
@@ -300,6 +330,7 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
       Effect.flatMap((data) => {
         outputOffset += data.length;
         transcript = (transcript + data).slice(-16_384);
+        detectedUrl = extractTerminalWebUrl(transcript, normalizeWebUrl) ?? detectedUrl;
         return update();
       }),
       Effect.forever,
@@ -369,7 +400,9 @@ export const makeAcpRegistryAuth = Effect.fn("makeAcpRegistryAuth")(function* (o
           return yield* failure("start", "The agent no longer advertises this sign-in method.");
         if (method.type === "terminal") {
           yield* Scope.close(runtimeScope, Exit.void);
-          yield* runTerminal(resolved, method, context).pipe(Effect.scoped);
+          yield* runTerminal(resolved, method, context, normalizeAcpRegistryWebUrl).pipe(
+            Effect.scoped,
+          );
           // Terminal login is a separate invocation. Reconnect after it exits so
           // the ACP process reads the credentials its login command persisted.
           const verifiedRuntime = yield* makeRuntime(resolved.spawn);

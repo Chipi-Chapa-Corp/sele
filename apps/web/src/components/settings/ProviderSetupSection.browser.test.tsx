@@ -137,7 +137,7 @@ async function renderSetup(options: SectionOptions = {}) {
   const screen = await render(section(options));
   const { container } = screen;
   const button = (label: string) =>
-    [...container.querySelectorAll("button")].find(
+    [...document.body.querySelectorAll("button")].find(
       (element) => element.textContent === label || element.getAttribute("aria-label") === label,
     ) ?? null;
   return Object.assign(screen, {
@@ -150,7 +150,7 @@ async function renderSetup(options: SectionOptions = {}) {
     },
     occurrences: (text: string) => (container.textContent ?? "").split(text).length - 1,
     callbackInput: () =>
-      container.querySelector<HTMLInputElement>(`[id="provider-callback-${instanceId}"]`)!,
+      document.body.querySelector<HTMLInputElement>(`[id="provider-callback-${instanceId}"]`)!,
   });
 }
 

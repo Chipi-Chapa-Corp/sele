@@ -289,16 +289,26 @@ it.effect(
         cwd: "/workspace",
         cols: 80,
         rows: 24,
-        env: { PATH: "/tools", OVERRIDE: "method", AGENT_HOME: "/custom/home", LOGIN: "yes" },
+        env: {
+          PATH: "/tools",
+          OVERRIDE: "method",
+          AGENT_HOME: "/custom/home",
+          LOGIN: "yes",
+          BROWSER: "true",
+          SSH_CONNECTION: "127.0.0.1 0 127.0.0.1 0",
+        },
       });
-      h.data("Enter code: ");
+      const promptLine = "Visit \u001b[4mhttps://auth.example.com/device\u001b[0m and enter code: ";
+      h.data(promptLine);
       const output = yield* h.state(
         (value) =>
-          value.interaction?.type === "terminal" && value.interaction.output === "Enter code: ",
+          value.interaction?.type === "terminal" &&
+          value.interaction.url === "https://auth.example.com/device",
       );
+      assert.strictEqual(output.authorizationUrl, "https://auth.example.com/device");
       assert.strictEqual(
         output.interaction?.type === "terminal" && output.interaction.outputOffset,
-        12,
+        promptLine.length,
       );
       yield* h.controller.respond!("owner", {
         instanceId,

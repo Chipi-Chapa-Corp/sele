@@ -335,8 +335,7 @@ export const make = Effect.fn("ProviderAuthFlow.make")(function* (options: {
                 yield* publish(flow, {
                   phase: "waiting",
                   interaction,
-                  authorizationUrl:
-                    interaction.type === "terminal" ? null : (interaction.url ?? null),
+                  authorizationUrl: interaction.url ?? null,
                   message: "Complete sign-in to continue.",
                 });
               }),

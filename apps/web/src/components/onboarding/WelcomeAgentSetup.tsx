@@ -890,6 +890,25 @@ function StepBody({
     }
   };
 
+  const copySignInLink = (url: string) => {
+    setError(null);
+    copyToClipboard(url, undefined);
+    const interaction = auth?.interaction;
+    if (interaction?.type === "browser" && interaction.requiresConsent && flowId) {
+      void send(() =>
+        respond({
+          environmentId,
+          input: {
+            instanceId,
+            flowId,
+            interactionId: interaction.id,
+            response: { type: "browser", action: "accept" },
+          },
+        }),
+      );
+    }
+  };
+
   const otherWays = current ? (
     <OtherWaysToSignIn
       auth={auth}
@@ -911,13 +930,12 @@ function StepBody({
       {shownError}
     </p>
   ) : null;
-  const copyLink =
-    unopenedUrl !== null ? (
-      <Button size="xs" variant="outline" onClick={() => copyToClipboard(unopenedUrl, undefined)}>
-        {isCopied ? <CheckIcon /> : <CopyIcon />}
-        <T>Copy link</T>
-      </Button>
-    ) : null;
+  const copyLinkButton = (url: string) => (
+    <Button size="xs" variant="outline" disabled={disabled} onClick={() => copySignInLink(url)}>
+      {isCopied ? <CheckIcon /> : <CopyIcon />}
+      <T>Copy link</T>
+    </Button>
+  );
 
   switch (step.kind) {
     case "install":
@@ -1079,7 +1097,7 @@ function StepBody({
           <>
             <StepTitle done>{gt`Sign in at ${{ host }}`}</StepTitle>
             <StepText>{unopenedMessage}</StepText>
-            <StepActions>{copyLink}</StepActions>
+            <StepActions>{copyLinkButton(step.url)}</StepActions>
           </>
         );
       }
@@ -1091,6 +1109,10 @@ function StepBody({
               ·{" "}
               <InlineButton tone="muted" onClick={() => openPage(step.url)}>
                 <T>Open again</T>
+              </InlineButton>{" "}
+              ·{" "}
+              <InlineButton tone="muted" onClick={() => copySignInLink(step.url)}>
+                {isCopied ? <T>Copied</T> : <T>Copy link</T>}
               </InlineButton>
             </span>
           </StepTitle>
@@ -1116,7 +1138,7 @@ function StepBody({
                 {gt`Open ${{ host }}`}
               </Button>
             )}
-            {copyLink}
+            {copyLinkButton(step.url)}
             {otherWays}
           </StepActions>
           {errorLine}
@@ -1218,7 +1240,7 @@ function StepBody({
                 {gt`Open ${{ host }}`}
               </Button>
             )}
-            {copyLink}
+            {copyLinkButton(step.url)}
             {otherWays}
           </StepActions>
           {errorLine}

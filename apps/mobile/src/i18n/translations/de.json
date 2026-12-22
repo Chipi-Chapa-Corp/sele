@@ -137,7 +137,6 @@
   ],
   "020d18c320e5dd3f": "Nach unten",
   "02149a5e94cf92b9": "Dieses Gerät kann keine localhost-Seiten öffnen",
-  "02157f2744ed96c4": "OpenRouter hat diese Anmeldung nicht akzeptiert. Melde dich erneut an.",
   "02158996aa76f7f1": "Wird gesucht…",
   "0227b7751f2891ac": [
     [
@@ -2226,7 +2225,6 @@
   "291a1b5125111d07": "Dateiaktionen",
   "292cccd1075abd6e": "Der Anbieter hat keine Aufzeichnung darüber, welche Subagenten dieser Aufruf gestartet hat.",
   "293787b26fcef422": "Ausstehendes Review · Zum Bearbeiten tippen",
-  "293d38ac52586556": "OpenRouter ist nicht erreichbar. Versuche es erneut.",
   "29489e2aaa5dfbda": "Pull Request beobachten",
   "295506a7f56f39ef": "Pausiert",
   "2966a0d97a92dcbe": "Aktuell",
@@ -4781,6 +4779,7 @@
     ]
   ],
   "589f0207741dde84": "Antwort senden",
+  "ca87f950d188f7b2": "Open the sign-in page and paste the authorization code here.",
   "58b82eb1b1c08051": [["fileName"], " heruntergeladen"],
   "58bba35acd5e6ed1": ["Nicht unterstützter Bildtyp für „", ["name"], "“."],
   "58d242340f308726": "Dateien des Hosts durchsuchen, Arbeitsbereiche durchsuchen und lokale Änderungen prüfen.",
@@ -10117,7 +10116,6 @@
     " Speichere die ZIP-Datei, um sie in einer anderen App zu öffnen."
   ],
   "afb937fdab286709": [["label"], " in ", ["elapsed"]],
-  "afbadb4e8f9cf280": "Schließe die Anmeldung bei OpenRouter ab und komm dann hierher zurück.",
   "afbd60f79b703561": ["Fragt: ", ["question"]],
   "afbfe24dc5a37287": "Ein Teil des Kontexts ist nicht verfügbar",
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -13108,7 +13106,6 @@
     },
     " % sollten jetzt verbraucht sein"
   ],
-  "e395a22746810e5d": "Diese OpenRouter-Anmeldung ist abgelaufen. Melde dich erneut an.",
   "e3a01750ea5d09a5": [["code"], " eingeben"],
   "e3bd74271920fc48": ["Details für ", ["environment"], " ausklappen"],
   "e3c5b4c1821c139f": "Die Anfrage konnte nicht kopiert werden. Versuch es erneut.",
@@ -13756,7 +13753,6 @@
   "efc1c9bd6297535c": "Tabs zurücksetzen",
   "efdbea5c2d108c35": "Live-Aktivitäten aktiviert",
   "efe351f7ec99eea8": "Diese Antwort konnte nicht vorgelesen werden.",
-  "efe494823426a7f9": "Erneut anmelden",
   "efecdbff3e0124d7": "Komprimiert zuerst",
   "f000b56920d8deae": "Wird gestartet",
   "f00677a25c67c859": "Abgebrochen",

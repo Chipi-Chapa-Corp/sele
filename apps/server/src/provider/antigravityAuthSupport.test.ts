@@ -143,8 +143,8 @@ describe("Antigravity process environment", () => {
     expect(business.GEMINI_API_KEY).toBeUndefined();
     expect(business.GOOGLE_API_KEY).toBeUndefined();
 
-    // Only the Google account method has the `--login` sign-in that works without the keyring.
-    for (const env of [geminiKey, vertexKey, business]) {
+    // Only browser-based Google methods use `--login` and force profile-local file token storage.
+    for (const env of [geminiKey, vertexKey]) {
       expect(env.SSH_CONNECTION).toBeUndefined();
       expect(env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBeUndefined();
     }
@@ -154,8 +154,10 @@ describe("Antigravity process environment", () => {
       gcpProject: "",
       gcpLocation: "",
     });
-    expect(personal.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
-    expect(personal.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBe("1");
+    for (const env of [personal, business]) {
+      expect(env.SSH_CONNECTION).toBe("127.0.0.1 0 127.0.0.1 0");
+      expect(env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBe("1");
+    }
   });
 });
 

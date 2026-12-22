@@ -210,7 +210,6 @@
   ],
   "020d18c320e5dd3f": "Move down",
   "02115dc63dd76d95": "Reset default browser access to default",
-  "02157f2744ed96c4": "OpenRouter didn’t accept this sign-in. Sign in again.",
   "02158996aa76f7f1": "Searching…",
   "0215dca0f25dada7": "Preview supports version 4 notebooks with up to 500 cells.",
   "02256f26e92f2669": "Certificate hostname mismatch",
@@ -3514,7 +3513,6 @@
   "292e4d639a9c548c": "Could not load sign-in",
   "293377eb25ebdf48": "Preview annotation",
   "293a67c240bdb33b": "Finished",
-  "293d38ac52586556": "Couldn’t reach OpenRouter. Try again.",
   "293f5b8cb9b64943": [
     "Review ",
     [
@@ -3823,11 +3821,6 @@
   "2ce5b965862599cc": "You have uncommitted changes. They'll carry over to the other branch, or block the switch if they conflict.",
   "2cf067643b7be5e5": ["Linked ", ["target"]],
   "2cf70b56d2730517": "Copy full trace ID",
-  "2cf71d200399706e": [
-    "This opens ",
-    ["host"],
-    " in a new tab. Sign in with your account, then come back here."
-  ],
   "2d026c2e19cc1dfc": "The device hub failed to start.",
   "2d06ff26e89863c0": "Reset default browser zoom to default",
   "2d16a9e7dc76fa4f": "Default pull request merge method",
@@ -4796,7 +4789,6 @@
   ],
   "366c2e196d62d437": "The provider detects your language automatically.",
   "366db3049be070cc": "Exposed on all interfaces.",
-  "366e370da9d8b04c": "Open browser",
   "366e6c777b0ab795": ["Show details: ", ["title"]],
   "367731ba52fe87d8": "None",
   "3679cb3d5dfacae3": "Copy options from a built-in model",
@@ -7639,6 +7631,9 @@
   "5361d09fdf72c0cd": "this computer",
   "5363258747067212": "Relay returned a descriptor for a different environment.",
   "536600a490636d3b": "Failed to copy Provider sign-in link to the clipboard.",
+  "4c1fdaa577df7517": "Clipboard API is unavailable while copying Device code.",
+  "e6a987f5797d405f": "Failed to copy Device code to the clipboard.",
+  "e98ebd11ebec2476": "Could not copy the sign-in code.",
   "5366f6bf29b3653b": "Unable to open logs folder.",
   "536afa69113b3cdc": "PRs Requesting My Review",
   "536d19946cd9f550": "The current titles already fit these threads.",
@@ -10351,13 +10346,6 @@
   "719979312f837062": "Add an optional comment...",
   "7199856a5d1f82f9": "Paste the URL from the sign-in tab",
   "71a445a24349db4f": "That extension package has unsupported ZIP64 metadata.",
-  "71aecae4e088c882": [
-    "Sign out of ",
-    ["provider"],
-    " on ",
-    ["environment"],
-    "? This stops running threads that share this sign-in. Thread history is kept."
-  ],
   "71b051cc106b540c": [
     [
       "count",
@@ -12095,6 +12083,8 @@
   "83690272e2be1308": "Last user message",
   "837993cecee361ca": "Conversation",
   "8379d108a0f6c0ab": "Failed to copy sign-in code to the clipboard.",
+  "46fd71e0086fa165": "Clipboard API is unavailable while copying sign-in link.",
+  "13373c4a0ba528a5": "Failed to copy sign-in link to the clipboard.",
   "837fdf5088c8882a": "t3 connect devices approve deny trust revoke pairing code security account",
   "8393d630bdc22274": [
     [
@@ -16123,7 +16113,6 @@
   "afb2d6c9004a4265": "Could not search this PDF.",
   "afb67daf39eb03dc": ["Use ", ["shortcut"], " from another app to capture a window."],
   "afb937fdab286709": [["label"], " in ", ["elapsed"]],
-  "afbadb4e8f9cf280": "Finish signing in on OpenRouter, then come back here.",
   "afbbef0baf3004c3": "Code",
   "afbd60f79b703561": ["Asks: ", ["question"]],
   "afc05571f465a89b": [
@@ -20956,7 +20945,6 @@
   "e3738ef0423ddfe7": "Reset to default",
   "e37677a15b1dc4dc": "Dev artwork",
   "e38cfe6e90541f57": "Path to the Codex binary used by this instance.",
-  "e395a22746810e5d": "This OpenRouter sign-in expired. Sign in again.",
   "e39a57514be028e9": "Review",
   "e39e295ef3422539": "Addresses",
   "e3a45cb8f4591ace": "Include app text",
@@ -22161,7 +22149,6 @@
   ],
   "efe0ddbb5f1a3c1c": "No cookies found",
   "efe351f7ec99eea8": "Could not read this response.",
-  "efe494823426a7f9": "Sign in again",
   "efea9381e4240de0": ["Move ", ["name"], " down"],
   "efebda9f5ae6d428": [["title"], " on ", ["environment"]],
   "eff1b91c43c2b398": "Waiting for installer",
@@ -22241,6 +22228,11 @@
   "f106196e1bc1a00a": "Unable to pop out preview",
   "f10b3c4292c41962": "Wake now",
   "f1163af4ee00a757": ["Finish signing in at ", ["host"], ". This page updates when you are done."],
+  "2cf71d200399706e": [
+    "This opens ",
+    ["host"],
+    " in a new tab. Sign in with your account, then come back here."
+  ],
   "f119b08bc6441449": "Use a client you registered with the server, for servers such as Google's that don't let T3 Code register one.",
   "f121312ffb55e385": [
     "This device's session on ",

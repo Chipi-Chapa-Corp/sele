@@ -209,7 +209,6 @@
   ],
   "020d18c320e5dd3f": "Mover para baixo",
   "02115dc63dd76d95": "Redefinir o acesso padrão ao navegador para o padrão",
-  "02157f2744ed96c4": "O OpenRouter não aceitou este login. Entre novamente.",
   "02158996aa76f7f1": "Pesquisando…",
   "0215dca0f25dada7": "A pré-visualização suporta notebooks na versão 4 com até 500 células.",
   "02256f26e92f2669": "O nome do host não corresponde ao certificado",
@@ -3552,7 +3551,6 @@
   "292e4d639a9c548c": "Não foi possível carregar o login",
   "293377eb25ebdf48": "Anotação da pré-visualização",
   "293a67c240bdb33b": "Terminou",
-  "293d38ac52586556": "Não foi possível acessar o OpenRouter. Tente novamente.",
   "293f5b8cb9b64943": [
     "Revisar ",
     [
@@ -3861,11 +3859,6 @@
   "2ce5b965862599cc": "Você tem alterações sem commit. Elas vão junto para o outro branch ou bloqueiam a troca se houver conflito.",
   "2cf067643b7be5e5": [["target"], " vinculado"],
   "2cf70b56d2730517": "Copiar ID completo do trace",
-  "2cf71d200399706e": [
-    "Isso abre ",
-    ["host"],
-    " em uma nova aba. Entre com sua conta e depois volte aqui."
-  ],
   "2d026c2e19cc1dfc": "Falha ao iniciar o device hub.",
   "2d06ff26e89863c0": "Redefinir o zoom padrão do navegador para o padrão",
   "2d16a9e7dc76fa4f": "Método de merge padrão de pull requests",
@@ -4832,7 +4825,6 @@
   ],
   "366c2e196d62d437": "O provedor detecta seu idioma automaticamente.",
   "366db3049be070cc": "Exposto em todas as interfaces.",
-  "366e370da9d8b04c": "Abrir navegador",
   "366e6c777b0ab795": ["Mostrar detalhes: ", ["title"]],
   "367731ba52fe87d8": "Nenhum",
   "3679cb3d5dfacae3": "Copiar opções de um modelo integrado",
@@ -7692,6 +7684,9 @@
   "5361d09fdf72c0cd": "este computador",
   "5363258747067212": "O relay retornou um descritor de outro ambiente.",
   "536600a490636d3b": "Falha ao copiar o link de login do provedor para a área de transferência.",
+  "4c1fdaa577df7517": "Clipboard API is unavailable while copying Device code.",
+  "e6a987f5797d405f": "Failed to copy Device code to the clipboard.",
+  "e98ebd11ebec2476": "Could not copy the sign-in code.",
   "5366f6bf29b3653b": "Não foi possível abrir a pasta de logs.",
   "536afa69113b3cdc": "PRs que pedem minha revisão",
   "536d19946cd9f550": "Os títulos atuais já combinam com estas threads.",
@@ -10469,13 +10464,6 @@
   "719979312f837062": "Adicione um comentário opcional...",
   "7199856a5d1f82f9": "Cole a URL da aba de login",
   "71a445a24349db4f": "Esse pacote de extensão tem metadados ZIP64 não compatíveis.",
-  "71aecae4e088c882": [
-    "Sair de ",
-    ["provider"],
-    " em ",
-    ["environment"],
-    "? Isso interrompe as threads em execução que compartilham este login. O histórico das threads é mantido."
-  ],
   "71b051cc106b540c": [
     [
       "count",
@@ -12233,6 +12221,8 @@
   "83690272e2be1308": "Última mensagem do usuário",
   "837993cecee361ca": "Conversa",
   "8379d108a0f6c0ab": "Falha ao copiar o código de login para a área de transferência.",
+  "46fd71e0086fa165": "Clipboard API is unavailable while copying sign-in link.",
+  "13373c4a0ba528a5": "Failed to copy sign-in link to the clipboard.",
   "837fdf5088c8882a": "t3 connect dispositivos aprovar negar confiar revogar código de pareamento segurança conta",
   "8393d630bdc22274": [
     [
@@ -16318,7 +16308,6 @@
   "afb2d6c9004a4265": "Não foi possível pesquisar neste PDF.",
   "afb67daf39eb03dc": ["Use ", ["shortcut"], " a partir de outro app para capturar uma janela."],
   "afb937fdab286709": [["label"], " em ", ["elapsed"]],
-  "afbadb4e8f9cf280": "Conclua o login no OpenRouter e depois volte aqui.",
   "afbbef0baf3004c3": "Código",
   "afbd60f79b703561": ["Pergunta: ", ["question"]],
   "afc05571f465a89b": [
@@ -21212,7 +21201,6 @@
   "e3738ef0423ddfe7": "Redefinir para o padrão",
   "e37677a15b1dc4dc": "Arte do Dev",
   "e38cfe6e90541f57": "Caminho do binário do Codex usado por esta instância.",
-  "e395a22746810e5d": "Este login do OpenRouter expirou. Entre novamente.",
   "e39a57514be028e9": "Revisar",
   "e39e295ef3422539": "Endereços",
   "e3a45cb8f4591ace": "Incluir texto do app",
@@ -22423,7 +22411,6 @@
   ],
   "efe0ddbb5f1a3c1c": "Nenhum cookie encontrado",
   "efe351f7ec99eea8": "Não foi possível ler esta resposta.",
-  "efe494823426a7f9": "Entrar novamente",
   "efea9381e4240de0": ["Mover ", ["name"], " para baixo"],
   "efebda9f5ae6d428": [["title"], " em ", ["environment"]],
   "eff1b91c43c2b398": "Aguardando o instalador",
@@ -22506,6 +22493,11 @@
     "Termine de entrar em ",
     ["host"],
     ". Esta página é atualizada quando você terminar."
+  ],
+  "2cf71d200399706e": [
+    "This opens ",
+    ["host"],
+    " in a new tab. Sign in with your account, then come back here."
   ],
   "f119b08bc6441449": "Use um cliente que você registrou no servidor, para servidores como os do Google que não deixam o T3 Code registrar um.",
   "f121312ffb55e385": [

@@ -338,6 +338,7 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
   const runSignIn = Effect.fn("AntigravityAuth.runSignIn")(
     function* (flow: AuthFlow, stopSessions: Effect.Effect<void, ProviderSetupError>) {
       yield* stopSessions.pipe(Effect.ensuring(stopOwnedProcesses));
+      const codeLoginHint = yield* publishStartingHint(flow, STARTUP_HINT_MS, NOT_STARTED_MESSAGE);
       const signedIn = yield* Effect.scoped(
         Effect.gen(function* () {
           const login = yield* (
@@ -350,7 +351,7 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
           yield* login.completed;
           return true;
         }),
-      );
+      ).pipe(Effect.ensuring(Fiber.interrupt(codeLoginHint)));
       const runtime = yield* options.makeRuntime(
         signedIn
           ? {}
@@ -674,6 +675,7 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
                   ? {
                       type: "credentials" as const,
                       id: state.flowId,
+                      url: state.authorizationUrl,
                       fields: [
                         {
                           name: LOGIN_CODE_FIELD,

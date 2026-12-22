@@ -378,6 +378,7 @@ it("signs in to Claude Code with a pasted code, opening claude.ai only when aske
   await vi.waitFor(() => expect(pageText()).toContain("Step 2 of 3"));
   expect(pageText()).toContain("Installed · 1.0.0");
   expect(pageText()).toContain("This opens claude.ai in a new tab.");
+  expect(pageText()).toContain("Copy link");
   expect(state.openExternal).not.toHaveBeenCalled();
   expect(state.startProviderInstall).not.toHaveBeenCalled();
 

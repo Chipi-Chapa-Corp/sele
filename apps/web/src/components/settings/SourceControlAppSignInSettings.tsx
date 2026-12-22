@@ -124,6 +124,14 @@ export function SourceControlAppSignInSettings({
       failureMessage: msg("Failed to copy sign-in code to the clipboard."),
     },
   });
+  const { copyToClipboard: copySignInLink, isCopied: isLinkCopied } = useCopyToClipboard({
+    timeout: 1500,
+    target: {
+      target: "sign-in link",
+      unavailableMessage: msg("Clipboard API is unavailable while copying sign-in link."),
+      failureMessage: msg("Failed to copy sign-in link to the clipboard."),
+    },
+  });
   const [state, setState] = useState<SignInState>({ status: "idle" });
 
   const signIn = async () => {
@@ -247,16 +255,30 @@ export function SourceControlAppSignInSettings({
             </Button>
           </div>
           <div className="grid gap-2 sm:justify-items-end">
-            <Button
-              size="sm"
-              render={
-                <a href={waiting.verificationUri} target="_blank" rel="noreferrer noopener" />
-              }
-              onClick={() => copyToClipboard(waiting.userCode, undefined)}
-            >
-              <T>Copy code & open GitHub</T>
-              <ExternalLinkIcon aria-hidden className="size-3.5" />
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="sm"
+                render={
+                  <a href={waiting.verificationUri} target="_blank" rel="noreferrer noopener" />
+                }
+                onClick={() => copyToClipboard(waiting.userCode, undefined)}
+              >
+                <T>Copy code & open GitHub</T>
+                <ExternalLinkIcon aria-hidden className="size-3.5" />
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => copySignInLink(waiting.verificationUri, undefined)}
+              >
+                {isLinkCopied ? (
+                  <CheckIcon className="size-3.5" />
+                ) : (
+                  <CopyIcon className="size-3.5" />
+                )}
+                {isLinkCopied ? <T>Copied</T> : <T>Copy link</T>}
+              </Button>
+            </div>
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span aria-hidden className="size-1.5 rounded-full bg-warning" />
               <T>

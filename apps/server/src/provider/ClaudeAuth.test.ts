@@ -8,23 +8,14 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
-import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import {
-  claudeSignInUrl,
-  claudeSignInUsesLoopbackCallback,
-  extractClaudeSignInUrl,
-  makeClaudeAuth,
-} from "./ClaudeAuth.ts";
+import { claudeSignInUrl, extractClaudeSignInUrl, makeClaudeAuth } from "./ClaudeAuth.ts";
 
 const testLayer = Layer.mergeAll(NodeServices.layer, NodeCrypto.layer);
 const owner = "session-1";
 const PRINTED_URL = "https://claude.ai/oauth/authorize?abc123";
 const OPENED_URL =
   "https://claude.com/cai/oauth/authorize?code=true&redirect_uri=http%3A%2F%2Flocalhost%3A40123%2Fcallback&state=s";
-const OPENED_CODE_URL =
-  "https://claude.ai/oauth/authorize?code=true&redirect_uri=https%3A%2F%2Fconsole.anthropic.com%2Foauth%2Fcode%2Fcallback&state=s";
 
 // Mirrors `claude auth` 2.1.337 over pipes: a link, a prompt, then the code on stdin.
 // In "browser" mode it opens $BROWSER and waits for the localhost callback, a FIFO here.
@@ -126,46 +117,23 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 
-  it.live("finishes through the localhost callback when the browser runs on this machine", () =>
+  it.live("always uses headless code-paste even when server callbackMode is requested", () =>
     Effect.gen(function* () {
-      const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-      const { fs, dir, controller, waiting, finished } = yield* makeHarness();
-      yield* spawner.exitCode(ChildProcess.make("mkfifo", [`${dir}/callback`]));
-      yield* controller.start(owner, Effect.void, undefined, undefined, "server");
-      const prompt = yield* waiting;
-      assert.deepInclude(prompt.interaction, { url: OPENED_URL, acceptsCallback: false });
-      // The browser follows the link and claude.ai redirects to the CLI's own listener.
-      yield* fs.writeFileString(`${dir}/callback`, "done\n");
-      assert.strictEqual((yield* finished).phase, "succeeded");
-      assert.strictEqual((yield* fs.readFileString(`${dir}/method`)).trim(), "--claudeai");
-    }).pipe(Effect.scoped, Effect.provide(testLayer)),
-  );
-
-  it.live.each([
-    {
-      label: "opened URL uses a code callback (with $BROWSER flags)",
-      options: { openedUrl: OPENED_CODE_URL, browserFlags: "--new-tab" },
-      expectedUrl: OPENED_CODE_URL,
-    },
-    {
-      label: "CLI skips $BROWSER and prints an ANSI-wrapped link",
-      options: { skipBrowser: true, printedLine: `\u001b[36mVisit: ${PRINTED_URL}\u001b[0m` },
-      expectedUrl: PRINTED_URL,
-    },
-  ])("accepts a pasted auth code in server mode when $label", ({ options, expectedUrl }) =>
-    Effect.gen(function* () {
-      const { fs, dir, controller, waiting, finished } = yield* makeHarness(options);
+      const { fs, dir, controller, waiting, finished } = yield* makeHarness({
+        printedLine: `\u001b[36mVisit: ${PRINTED_URL}\u001b[0m`,
+      });
       yield* controller.start(owner, Effect.void, undefined, undefined, "server");
       const prompt = yield* waiting;
       assert.deepInclude(prompt.interaction, {
         type: "browser",
-        url: expectedUrl,
+        url: PRINTED_URL,
         acceptsCallback: true,
         callbackKind: "code",
       });
       yield* controller.complete(owner, { flowId: prompt.flowId!, callbackUrl: "good-code" });
       assert.strictEqual((yield* finished).phase, "succeeded");
       assert.strictEqual(yield* fs.readFileString(`${dir}/received`), "good-code");
+      assert.strictEqual((yield* fs.readFileString(`${dir}/method`)).trim(), "--claudeai");
     }).pipe(Effect.scoped, Effect.provide(testLayer)),
   );
 
@@ -236,28 +204,7 @@ describe.skipIf(HostProcess.Platform.defaultValue() === "win32")("Claude Code si
     }
   });
 
-  it("detects whether a Claude sign-in URL uses a loopback callback or a code page", () => {
-    const withRedirect = (uri: string) =>
-      `https://claude.ai/oauth/authorize?redirect_uri=${encodeURIComponent(uri)}`;
-    assert.isTrue(claudeSignInUsesLoopbackCallback(OPENED_URL));
-    for (const uri of [
-      "http://127.0.0.1:54321/cb",
-      "http://[::1]:54321/cb",
-      "http://localhost.:54321/cb",
-    ]) {
-      assert.isTrue(claudeSignInUsesLoopbackCallback(withRedirect(uri)));
-    }
-    for (const uri of [
-      "https://console.anthropic.com/oauth/code/callback",
-      "https://platform.claude.com/oauth/code/callback",
-      "https://localhost:40123/callback",
-      "http://localhost:0/callback",
-      "http://user:pass@localhost:40123/callback",
-      "http://localhost.evil.test:40123/callback",
-    ]) {
-      assert.isFalse(claudeSignInUsesLoopbackCallback(withRedirect(uri)));
-    }
-    assert.isFalse(claudeSignInUsesLoopbackCallback(PRINTED_URL));
+  it("extracts ANSI-wrapped Anthropic sign-in links from CLI output", () => {
     assert.strictEqual(
       extractClaudeSignInUrl(`\u001b[4mOpen (${PRINTED_URL}).\u001b[0m`),
       PRINTED_URL,

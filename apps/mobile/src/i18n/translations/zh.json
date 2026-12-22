@@ -130,7 +130,6 @@
   ],
   "020d18c320e5dd3f": "下移",
   "02149a5e94cf92b9": "此设备无法打开 localhost 页面",
-  "02157f2744ed96c4": "OpenRouter 未接受此次登录。请重新登录。",
   "02158996aa76f7f1": "正在搜索…",
   "0227b7751f2891ac": [
     [
@@ -2065,7 +2064,6 @@
   "291a1b5125111d07": "文件操作",
   "292cccd1075abd6e": "提供方没有记录这次调用启动了哪些子智能体。",
   "293787b26fcef422": "审查待提交 · 轻点以编辑",
-  "293d38ac52586556": "无法连接到 OpenRouter。请重试。",
   "29489e2aaa5dfbda": "关注 PR",
   "295506a7f56f39ef": "已暂停",
   "2966a0d97a92dcbe": "当前",
@@ -4405,6 +4403,7 @@
     ]
   ],
   "589f0207741dde84": "发送响应",
+  "ca87f950d188f7b2": "Open the sign-in page and paste the authorization code here.",
   "58b82eb1b1c08051": ["已下载 ", ["fileName"]],
   "58bba35acd5e6ed1": ["“", ["name"], "”的图片类型不受支持。"],
   "58d242340f308726": "浏览主机文件、搜索工作区和查看本地更改。",
@@ -9332,7 +9331,6 @@
   "af6e57d78920b33c": "Chat messages, headings, and prose scale with this size and typeface.",
   "af8f2a96e9672196": [["error"], " 保存 ZIP 后在其他应用中打开。"],
   "afb937fdab286709": [["label"], "，用时 ", ["elapsed"]],
-  "afbadb4e8f9cf280": "在 OpenRouter 上完成登录，然后回到这里。",
   "afbd60f79b703561": ["提问：", ["question"]],
   "afbfe24dc5a37287": "部分上下文不可用",
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -12025,7 +12023,6 @@
     },
     "%"
   ],
-  "e395a22746810e5d": "此次 OpenRouter 登录已过期。请重新登录。",
   "e3a01750ea5d09a5": ["输入 ", ["code"]],
   "e3bd74271920fc48": ["展开 ", ["environment"], " 的详情"],
   "e3c5b4c1821c139f": "无法复制请求。请重试。",
@@ -12614,7 +12611,6 @@
   "efc1c9bd6297535c": "重置标签",
   "efdbea5c2d108c35": "实时活动已启用",
   "efe351f7ec99eea8": "无法朗读此回复。",
-  "efe494823426a7f9": "重新登录",
   "efecdbff3e0124d7": "先压缩",
   "f000b56920d8deae": "正在启动",
   "f00677a25c67c859": "已取消",

@@ -10,11 +10,9 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
-import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
@@ -48,7 +46,6 @@ const CLAUDE_AUTH_METHODS: ReadonlyArray<ProviderAuthMethod> = [
 ];
 
 const STATUS_TIMEOUT = "30 seconds";
-const OPENED_URL_FALLBACK_GRACE = "1 second";
 const MAX_URL_LENGTH = 16_384;
 const MAX_CODE_LENGTH = 4_096;
 const SIGN_IN_HOSTS = /(?:^|\.)(?:claude\.ai|claude\.com|anthropic\.com)$/u;
@@ -82,26 +79,6 @@ export function extractClaudeSignInUrl(text: string): string | undefined {
   return undefined;
 }
 
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]", "::1"]);
-
-/** True when the sign-in URL redirects back to a local listener instead of showing a code to paste. */
-export function claudeSignInUsesLoopbackCallback(value: string): boolean {
-  const redirect = URL.parse(value)?.searchParams.get("redirect_uri");
-  const parsed = redirect ? URL.parse(redirect) : null;
-  return (
-    parsed !== null &&
-    parsed.protocol === "http:" &&
-    parsed.username === "" &&
-    parsed.password === "" &&
-    parsed.port !== "0" &&
-    LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase().replace(/\.$/u, ""))
-  );
-}
-
-function quoteShellArgument(value: string): string {
-  return `'${value.replaceAll("'", `'"'"'`)}'`;
-}
-
 export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
   readonly instanceId: ProviderInstanceId;
   /** Instances that share one Claude config directory share one sign-in. */
@@ -114,8 +91,6 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
 }) {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const fileSystem = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const platform = yield* HostProcess.Platform;
   const home = yield* HostProcess.HomeDirectory;
   const failure = (operation: string, detail: string, cause?: unknown) =>
     new ProviderSetupError({
@@ -173,13 +148,6 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
     methodId: string,
     context: ProviderAuthFlow.ProviderAuthFlowContext,
   ) {
-    // "server": the client's browser runs on this machine, so the CLI's localhost callback works.
-    // Anything else gets claude.ai's code page, and the client pastes the code back.
-    const sameMachine = context.callbackMode === "server";
-    // A helper stands in for the browser and records the link the CLI wanted to open, so no
-    // browser ever opens on this machine. Windows has no portable helper, so it always gets the
-    // pasted-code flow; a CLI that ignores BROWSER=true there opens the browser as it did before.
-    const capturesBrowser = platform !== "win32";
     const directory = yield* fileSystem
       .makeTempDirectoryScoped({ prefix: "t3-claude-login-" })
       .pipe(
@@ -187,55 +155,9 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
           failure("start", "Could not prepare Claude Code sign-in.", cause),
         ),
       );
-    const capturedPath = path.join(directory, "url");
-    const env: NodeJS.ProcessEnv = { ...options.environment };
-    const openedUrl = yield* Deferred.make<string>();
-    const readCaptured = fileSystem.readFileString(capturedPath).pipe(
-      Effect.map((text) =>
-        text
-          .split(/\r?\n/u)
-          .map(claudeSignInUrl)
-          .find((u) => u !== undefined),
-      ),
-      Effect.orElseSucceed(() => undefined),
-      Effect.flatMap((url) =>
-        url === undefined ? Effect.void : Deferred.succeed(openedUrl, url).pipe(Effect.asVoid),
-      ),
-    );
-    // Cleared when the folder watch fails, so the flow uses the link the CLI prints.
-    let capturing = capturesBrowser;
-    if (capturesBrowser) {
-      const helper = path.join(directory, "browser");
-      const partial = path.join(directory, "url.partial");
-      yield* fileSystem
-        .writeFileString(
-          helper,
-          `#!/bin/sh\nprintf '%s\\n' "$@" > ${quoteShellArgument(partial)} && mv ${quoteShellArgument(partial)} ${quoteShellArgument(capturedPath)}\n`,
-          { mode: 0o700 },
-        )
-        .pipe(
-          Effect.mapError((cause) =>
-            failure("start", "Could not prepare Claude Code sign-in.", cause),
-          ),
-        );
-      env.BROWSER = helper;
-      const watching = yield* Deferred.make<void>();
-      const markWatching = () => Deferred.doneUnsafe(watching, Exit.void);
-      yield* fileSystem.watch(directory, { onReady: markWatching }).pipe(
-        Stream.runForEach(() => readCaptured),
-        Effect.catch(() =>
-          Effect.sync(() => {
-            capturing = false;
-          }),
-        ),
-        Effect.ensuring(Effect.sync(markWatching)),
-        Effect.forkScoped,
-      );
-      yield* Deferred.await(watching);
-    } else {
-      // The CLI reads BROWSER=true as "no browser" and only prints its link.
-      env.BROWSER = "true";
-    }
+    const { DISPLAY: _display, WAYLAND_DISPLAY: _wayland, ...baseEnv } = options.environment;
+    // Always run headless: BROWSER=true suppresses browser launches and prints the one-time code link.
+    const env: NodeJS.ProcessEnv = { ...baseEnv, BROWSER: "true" };
 
     // Set once the CLI runs: it can save an account even when the flow is cancelled.
     let changePending = false;
@@ -284,36 +206,7 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
         Effect.fail(failure("start", "Claude Code stopped before it showed a sign-in link.")),
       ),
     );
-    const useOpenedUrl = sameMachine && capturing;
-    // If Claude skips $BROWSER in server mode (e.g. headless/SSH), fall back to the printed link.
-    const [url, fromOpenedBrowser] = yield* Effect.raceFirst(
-      useOpenedUrl
-        ? Effect.raceFirst(
-            Deferred.await(openedUrl).pipe(
-              Effect.map((u): readonly [string, boolean] => [u, true]),
-            ),
-            Deferred.await(printedUrl).pipe(
-              Effect.flatMap((u) =>
-                Effect.sleep(OPENED_URL_FALLBACK_GRACE).pipe(
-                  Effect.andThen(readCaptured),
-                  Effect.andThen(Deferred.poll(openedUrl)),
-                  Effect.flatMap((opt) =>
-                    Option.isSome(opt)
-                      ? opt.value.pipe(
-                          Effect.map((opened): readonly [string, boolean] => [opened, true]),
-                        )
-                      : Effect.succeed<readonly [string, boolean]>([u, false]),
-                  ),
-                ),
-              ),
-            ),
-          )
-        : Deferred.await(printedUrl).pipe(
-            Effect.map((u): readonly [string, boolean] => [u, false]),
-          ),
-      stoppedEarly,
-    );
-    const acceptsCodeCallback = !fromOpenedBrowser || !claudeSignInUsesLoopbackCallback(url);
+    const url = yield* Effect.raceFirst(Deferred.await(printedUrl), stoppedEarly);
     let submitted = false;
     yield* context.setInteraction(
       {
@@ -321,32 +214,26 @@ export const makeClaudeAuth = Effect.fn("ClaudeAuth.make")(function* (options: {
         id: context.flowId,
         url,
         requiresConsent: false,
-        // A localhost redirect completes automatically; claude.ai's code page shows a code to paste back.
-        acceptsCallback: acceptsCodeCallback,
+        acceptsCallback: true,
         callbackKind: "code",
       },
       undefined,
-      acceptsCodeCallback
-        ? // Untraced, and never logged: the argument is the one-time code.
-          Effect.fnUntraced(function* (pasted: string) {
-            const code = pasted.trim();
-            if (submitted) {
-              return yield* failure(
-                "complete",
-                "A code was already sent. Start sign-in again to retry.",
-              );
-            }
-            if (code.length === 0 || code.length > MAX_CODE_LENGTH || /\s/u.test(code)) {
-              return yield* failure(
-                "complete",
-                "Paste the code that claude.ai shows, then try again.",
-              );
-            }
-            submitted = true;
-            yield* Queue.offer(stdin, `${code}\n`);
-            yield* context.verifying;
-          })
-        : undefined,
+      // Untraced, and never logged: the argument is the one-time code.
+      Effect.fnUntraced(function* (pasted: string) {
+        const code = pasted.trim();
+        if (submitted) {
+          return yield* failure(
+            "complete",
+            "A code was already sent. Start sign-in again to retry.",
+          );
+        }
+        if (code.length === 0 || code.length > MAX_CODE_LENGTH || /\s/u.test(code)) {
+          return yield* failure("complete", "Paste the code that claude.ai shows, then try again.");
+        }
+        submitted = true;
+        yield* Queue.offer(stdin, `${code}\n`);
+        yield* context.verifying;
+      }),
     );
 
     const exitCode = yield* Fiber.join(exited);

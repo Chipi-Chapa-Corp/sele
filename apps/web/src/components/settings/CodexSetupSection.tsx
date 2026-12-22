@@ -30,6 +30,8 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { waitForQuerySettled } from "../../state/waitForQuerySettled";
 import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { WizardFooter, WizardHeader, WizardPanel, WizardPopup } from "../ui/wizard";
 import { ChatGptConnectionButton } from "./ChatGptConnectionButton";
 import { ChatGptUsageButton } from "./ChatGptUsageButton";
 import { ChatGptAccountPicker } from "./ChatGptAccountPicker";
@@ -51,8 +53,8 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 
 const noop = () => undefined;
 
-function shouldPasteSignInRedirect(methodId: string, hasSavedAccount: boolean) {
-  return methodId === "chatgpt-change-account" || (methodId === "chatgpt" && !hasSavedAccount);
+function shouldPasteSignInRedirect(_methodId: string, _hasSavedAccount: boolean) {
+  return true;
 }
 interface CodexSetupSectionProps {
   readonly environmentId: EnvironmentId;
@@ -158,6 +160,10 @@ function ManagedCodexSetup({
   );
   const auth = handoffQuery.data?.phase === "auth" ? handoffQuery.data.state : authQuery.data;
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
+  const [signInDialogDismissedFlowId, setSignInDialogDismissedFlowId] = useState<string | null>(
+    null,
+  );
+  const [signInDialogRequested, setSignInDialogRequested] = useState(false);
   const [requestedMethodId, setRequestedMethodId] = useState(
     addingAccount ? "chatgpt-change-account" : "chatgpt",
   );
@@ -704,6 +710,8 @@ function ManagedCodexSetup({
       }}
       onSelect={(methodId) => {
         setAccountPickerOpen(false);
+        setSignInDialogDismissedFlowId(null);
+        setSignInDialogRequested(true);
         void setup(
           auth?.methods?.some((method) => method.id === methodId)
             ? methodId
@@ -716,6 +724,32 @@ function ManagedCodexSetup({
   const logoutWarning =
     auth?.phase === "idle" && auth.message?.startsWith("Signed out locally.") ? auth.message : null;
 
+  const signInDismissed =
+    signInDialogDismissedFlowId !== null &&
+    auth?.flowId !== null &&
+    auth?.flowId === signInDialogDismissedFlowId;
+  const signInDialogOpen =
+    !addingAccount &&
+    auth?.phase !== "succeeded" &&
+    (authActive ? !signInDismissed : signInDialogRequested && !signInDismissed && error !== null);
+
+  const dismissSignInDialog = () => {
+    setSignInDialogRequested(false);
+    if (auth?.flowId) setSignInDialogDismissedFlowId(auth.flowId);
+  };
+
+  const cancelSignInAndClose = () => {
+    if (!handoff && !auth?.flowId) {
+      dismissSignInDialog();
+      return;
+    }
+    setSignInDialogRequested(false);
+    if (auth?.flowId) setSignInDialogDismissedFlowId(auth.flowId);
+    abortOperation();
+    void cancelSignIn();
+    onSignInCancelled?.();
+  };
+
   return (
     <section aria-label={gt`Codex setup`} className="divide-y divide-border/50">
       {accountPicker}
@@ -725,25 +759,48 @@ function ManagedCodexSetup({
         control={
           <div className="flex max-w-88 flex-wrap items-center justify-end gap-2">
             {authActive ? (
-              <>
-                {waitingControl}
-                {copySignInControl}
-                {!finishingSignIn && (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={pending || readOnly}
-                    onClick={() => {
-                      if (!handoff && !auth?.flowId) return;
-                      abortOperation();
-                      void cancelSignIn();
-                      onSignInCancelled?.();
-                    }}
-                  >
-                    <T>Cancel</T>
-                  </Button>
-                )}
-              </>
+              addingAccount ? (
+                <>
+                  {waitingControl}
+                  {copySignInControl}
+                  {!finishingSignIn && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={pending || readOnly}
+                      onClick={cancelSignInAndClose}
+                    >
+                      <T>Cancel</T>
+                    </Button>
+                  )}
+                </>
+              ) : (
+                <>
+                  {!signInDialogOpen ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={pending || readOnly}
+                      onClick={() => {
+                        setSignInDialogDismissedFlowId(null);
+                        setSignInDialogRequested(true);
+                      }}
+                    >
+                      <T>Continue</T>
+                    </Button>
+                  ) : null}
+                  {!finishingSignIn && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={pending || readOnly}
+                      onClick={cancelSignInAndClose}
+                    >
+                      <T>Cancel</T>
+                    </Button>
+                  )}
+                </>
+              )
             ) : installActive ? (
               <Button
                 size="sm"
@@ -804,7 +861,11 @@ function ManagedCodexSetup({
                   }
                   onClick={() => {
                     if (hasSavedAccount) setAccountPickerOpen(true);
-                    else void setup();
+                    else {
+                      setSignInDialogDismissedFlowId(null);
+                      setSignInDialogRequested(true);
+                      void setup();
+                    }
                   }}
                 >
                   {pending
@@ -818,7 +879,11 @@ function ManagedCodexSetup({
                     size="sm"
                     variant="ghost"
                     disabled={unavailable || busy}
-                    onClick={() => void setup("chatgpt-change-account")}
+                    onClick={() => {
+                      setSignInDialogDismissedFlowId(null);
+                      setSignInDialogRequested(true);
+                      void setup("chatgpt-change-account");
+                    }}
                   >
                     <T>Use a different account</T>
                   </Button>
@@ -848,14 +913,60 @@ function ManagedCodexSetup({
           {logoutWarning}
         </p>
       ) : null}
-      {callbackFallback ? <div className="px-3 py-3 sm:px-4">{callbackFallback}</div> : null}
-      {error || authQuery.error || installQuery.error || installation?.phase === "failed" ? (
+      {addingAccount && callbackFallback ? (
+        <div className="px-3 py-3 sm:px-4">{callbackFallback}</div>
+      ) : null}
+      {!signInDialogOpen &&
+      (error || authQuery.error || installQuery.error || installation?.phase === "failed") ? (
         <p role="alert" className="px-3 py-2 text-xs text-destructive sm:px-4">
           {error ??
             (installation?.phase === "failed"
               ? installation.message
               : gt`Could not read Codex setup status. Reconnect and try again.`)}
         </p>
+      ) : null}
+      {!addingAccount ? (
+        <Dialog
+          open={signInDialogOpen}
+          onOpenChange={(open) => {
+            if (!open) dismissSignInDialog();
+          }}
+        >
+          <WizardPopup size="wide">
+            <WizardHeader
+              title={provider?.displayName?.trim() || gt`ChatGPT account`}
+              description={accountDescription}
+            />
+            <WizardPanel>
+              <div className="grid gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  {waitingControl}
+                  {copySignInControl}
+                </div>
+                {callbackFallback}
+                {error || authQuery.error ? (
+                  <p role="alert" className="text-xs text-destructive [overflow-wrap:anywhere]">
+                    {error ?? gt`Could not read Codex setup status. Reconnect and try again.`}
+                  </p>
+                ) : null}
+              </div>
+            </WizardPanel>
+            <WizardFooter>
+              {!finishingSignIn ? (
+                <Button
+                  variant="ghost-muted"
+                  disabled={pending || readOnly}
+                  onClick={cancelSignInAndClose}
+                >
+                  <T>Cancel</T>
+                </Button>
+              ) : null}
+              <Button variant="outline" onClick={dismissSignInDialog}>
+                <T>Finish later</T>
+              </Button>
+            </WizardFooter>
+          </WizardPopup>
+        </Dialog>
       ) : null}
     </section>
   );

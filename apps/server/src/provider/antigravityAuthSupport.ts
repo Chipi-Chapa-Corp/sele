@@ -228,7 +228,7 @@ function antigravityEnvironment(
     // The 1.5 CLI ignores AGY_ACP_FORCE_FILE_STORAGE and keeps Google sign-ins in one OS keyring
     // entry for every profile; 1.5.30+ also refuses `--login` while a terminal session is active.
     // Forced file storage keeps sign-in, chat and logout in the profile; older 1.5 needs SSH_CONNECTION.
-    ...(auth.authMethod === "oauth-personal"
+    ...(antigravityAuthUsesBrowser(auth.authMethod)
       ? {
           SSH_CONNECTION: baseEnv.SSH_CONNECTION || "127.0.0.1 0 127.0.0.1 0",
           AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "1",
@@ -791,6 +791,17 @@ export function buildAntigravityAcpSpawnInput(input: {
 
 /** Where `agy acp --login` sends Google; the page shows a code the user pastes back. */
 const ANTIGRAVITY_CODE_REDIRECT_URI = "https://antigravity.google/oauth-callback";
+const ANSI_ESCAPE = /\u001b(?:\][^\u0007\u001b]*(?:\u0007|\u001b\\)|\[[0-9;?]*[ -/]*[@-~])/gu;
+const GOOGLE_AUTH_URL_TOKEN = /https:\/\/accounts\.google\.com\/\S+/gu;
+const TRAILING_URL_PUNCTUATION = /[.,;:!?)>\]"']+$/u;
+
+export function extractAntigravityAuthorizationUrl(text: string): string | undefined {
+  for (const match of text.replace(ANSI_ESCAPE, "").matchAll(GOOGLE_AUTH_URL_TOKEN)) {
+    const candidate = match[0].replace(TRAILING_URL_PUNCTUATION, "");
+    if (candidate.length > 0 && candidate.length <= maxAuthorizationUrlLength) return candidate;
+  }
+  return undefined;
+}
 
 export const parseAntigravityAuthorizationUrl = Effect.fn("parseAntigravityAuthorizationUrl")(
   function* (

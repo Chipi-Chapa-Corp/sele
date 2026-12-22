@@ -516,10 +516,12 @@ function AppSignInRow(props: {
       ),
       [
         { title: mNow(msg("Cancel")), style: "cancel" },
+        { title: mNow(msg("Copy link")) },
         { title: mNow(msg`Open ${{ host: "GitHub" }}`) },
       ],
     ).then((index) => {
-      if (index === 1) openUrl(prompt.verificationUri);
+      if (index === 2) openUrl(prompt.verificationUri);
+      else if (index === 1) copyText(prompt.verificationUri);
       else if (index === 0) {
         attempt.current = null;
         setPending(null);

@@ -1087,6 +1087,18 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Antigravity inst
           version: null,
         });
 
+        // A PATH agy that exits 0 with non-CLI output (such as the Antigravity IDE launcher)
+        // must not be treated as an installed ACP runtime.
+        const ideDir = path.join(baseDir, "ide-bin");
+        yield* fs.makeDirectory(ideDir);
+        yield* fs.writeFileString(
+          path.join(ideDir, "agy"),
+          "#!/bin/sh\nprintf '1.105.0\\nabcdef123\\narm64\\n'\n",
+          { mode: 0o755 },
+        );
+        const ideError = yield* Effect.flip(installation.resolve(undefined, { PATH: ideDir }));
+        expect(ideError.detail).toContain("Antigravity ACP runtime is not installed");
+
         const { installation: windows } = yield* makeHarness({ baseDir, platform: "win32" });
         for (const name of ["agy.EXE", "agy.cmd"]) {
           const windowsDirectory = path.join(baseDir, `windows-${name}`);

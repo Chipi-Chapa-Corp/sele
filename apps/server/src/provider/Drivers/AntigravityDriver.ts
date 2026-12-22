@@ -71,6 +71,7 @@ import {
   antigravityAuthLabel,
   antigravityAuthUsesBrowser,
   buildAntigravityAcpSpawnInput,
+  extractAntigravityAuthorizationUrl,
   isAntigravitySignInRequiredError,
   prepareAntigravityProfile,
   resolveAntigravityInstanceDirectories,
@@ -869,7 +870,7 @@ export const AntigravityDriver: ProviderDriver<
     const codeLogin = Effect.fn("AntigravityDriver.codeLogin")(function* (input: {
       readonly onAuthorizationUrl: (url: string) => Effect.Effect<void, AcpErrors.AcpError>;
     }) {
-      if (auth.authMethod !== "oauth-personal") return undefined;
+      if (!antigravityAuthUsesBrowser(auth.authMethod)) return undefined;
       const cwd = yield* fileSystem
         .makeTempDirectoryScoped({ prefix: "t3-antigravity-login-" })
         .pipe(
@@ -909,23 +910,41 @@ export const AntigravityDriver: ProviderDriver<
         Effect.ignore,
         Effect.forkScoped,
       );
+      let sawAuthorizationUrl = false;
+      let diagnosticTail = "";
+      const rememberDiagnostic = (line: string) => {
+        const trimmed = line.trim();
+        if (trimmed.length === 0 || trimmed.includes("accounts.google.com")) return;
+        diagnosticTail = `${diagnosticTail}\n${trimmed}`.slice(-512);
+      };
+      const handleLine = (line: string) => {
+        const extracted = extractAntigravityAuthorizationUrl(line);
+        if (extracted !== undefined) {
+          sawAuthorizationUrl = true;
+          return input.onAuthorizationUrl(extracted);
+        }
+        rememberDiagnostic(line);
+        return Effect.void;
+      };
       const output = yield* child.stdout.pipe(
         Stream.decodeText(),
         Stream.splitLines,
-        Stream.map((line) => line.trim()),
-        Stream.runForEach((line) =>
-          line.startsWith("https://accounts.google.com/")
-            ? input.onAuthorizationUrl(line)
-            : Effect.void,
-        ),
+        Stream.runForEach(handleLine),
         Effect.forkScoped,
       );
-      yield* Stream.runDrain(child.stderr).pipe(Effect.ignore, Effect.forkScoped);
+      const stderrOutput = yield* child.stderr.pipe(
+        Stream.decodeText(),
+        Stream.splitLines,
+        Stream.runForEach(handleLine),
+        Effect.forkScoped,
+      );
       return {
         submit: (response: string) => Deferred.succeed(code, response).pipe(Effect.asVoid),
         completed: Effect.gen(function* () {
-          // Stdout closes when the process exits, or this fails first on an unusable link.
-          yield* Fiber.join(output).pipe(
+          // Stdout/stderr close when the process exits, or fail first on an unusable link.
+          yield* Effect.all([Fiber.join(output), Fiber.join(stderrOutput)], {
+            concurrency: "unbounded",
+          }).pipe(
             Effect.mapError((cause) =>
               failed("Antigravity returned an invalid Google sign-in link.", cause),
             ),
@@ -933,6 +952,15 @@ export const AntigravityDriver: ProviderDriver<
           const exitCode = yield* child.exitCode.pipe(
             Effect.mapError((cause) => failed("Antigravity sign-in stopped unexpectedly.", cause)),
           );
+          if (!sawAuthorizationUrl) {
+            const unsupportedLogin =
+              /unknown flag|flag provided but not defined|unrecognized/i.test(diagnosticTail);
+            return yield* failed(
+              unsupportedLogin
+                ? "This Antigravity executable does not support headless sign-in (`agy acp --login`). Install the managed runtime or update the Antigravity CLI."
+                : "Antigravity exited without showing a Google sign-in link. Check that the Antigravity CLI (not the IDE) is selected, or install the managed runtime.",
+            );
+          }
           if (Number(exitCode) !== 0) {
             return yield* failed(
               "Antigravity could not finish Google sign-in. Start sign-in again.",

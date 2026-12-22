@@ -132,7 +132,6 @@
   ],
   "020d18c320e5dd3f": "Mover para baixo",
   "02149a5e94cf92b9": "Este dispositivo não consegue abrir páginas de localhost",
-  "02157f2744ed96c4": "O OpenRouter não aceitou este login. Entre novamente.",
   "02158996aa76f7f1": "Pesquisando…",
   "0227b7751f2891ac": [
     [
@@ -2228,7 +2227,6 @@
   "291a1b5125111d07": "Ações do arquivo",
   "292cccd1075abd6e": "O provedor não tem registro de quais subagentes esta chamada iniciou.",
   "293787b26fcef422": "Revisão pendente · Toque para editar",
-  "293d38ac52586556": "Não foi possível acessar o OpenRouter. Tente novamente.",
   "29489e2aaa5dfbda": "Acompanhar um pull request",
   "295506a7f56f39ef": "Pausada",
   "2966a0d97a92dcbe": "Atual",
@@ -4758,6 +4756,7 @@
     ]
   ],
   "589f0207741dde84": "Enviar resposta",
+  "ca87f950d188f7b2": "Open the sign-in page and paste the authorization code here.",
   "58b82eb1b1c08051": [["fileName"], " baixado"],
   "58bba35acd5e6ed1": ["Tipo de imagem não suportado para '", ["name"], "'."],
   "58d242340f308726": "Navegar pelos arquivos do host, pesquisar workspaces e inspecionar alterações locais.",
@@ -10092,7 +10091,6 @@
   "af6e57d78920b33c": "Chat messages, headings, and prose scale with this size and typeface.",
   "af8f2a96e9672196": [["error"], " Salve o ZIP para abri-lo em outro app."],
   "afb937fdab286709": [["label"], " em ", ["elapsed"]],
-  "afbadb4e8f9cf280": "Conclua o login no OpenRouter e depois volte aqui.",
   "afbd60f79b703561": ["Pergunta: ", ["question"]],
   "afbfe24dc5a37287": "Parte do contexto está indisponível",
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -13074,7 +13072,6 @@
     },
     "% usado até agora"
   ],
-  "e395a22746810e5d": "Este login do OpenRouter expirou. Entre novamente.",
   "e3a01750ea5d09a5": ["Digite ", ["code"]],
   "e3bd74271920fc48": ["Expandir detalhes de ", ["environment"]],
   "e3c5b4c1821c139f": "Não foi possível copiar a solicitação. Tente novamente.",
@@ -13711,7 +13708,6 @@
   "efc1c9bd6297535c": "Redefinir abas",
   "efdbea5c2d108c35": "Live Activities ativadas",
   "efe351f7ec99eea8": "Não foi possível ler esta resposta.",
-  "efe494823426a7f9": "Entrar novamente",
   "efecdbff3e0124d7": "Compacta primeiro",
   "f000b56920d8deae": "Iniciando",
   "f00677a25c67c859": "Cancelada",

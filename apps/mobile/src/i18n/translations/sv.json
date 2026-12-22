@@ -135,7 +135,6 @@
   ],
   "020d18c320e5dd3f": "Flytta ned",
   "02149a5e94cf92b9": "Den här enheten kan inte öppna localhost-sidor",
-  "02157f2744ed96c4": "OpenRouter godtog inte den här inloggningen. Logga in igen.",
   "02158996aa76f7f1": "Söker…",
   "0227b7751f2891ac": [
     [
@@ -2210,7 +2209,6 @@
   "291a1b5125111d07": "Filåtgärder",
   "292cccd1075abd6e": "Leverantören har ingen uppgift om vilka subagenter det här anropet startade.",
   "293787b26fcef422": "Väntande granskning · Tryck för att redigera",
-  "293d38ac52586556": "Det gick inte att nå OpenRouter. Försök igen.",
   "29489e2aaa5dfbda": "Bevaka en pull request",
   "295506a7f56f39ef": "Pausad",
   "2966a0d97a92dcbe": "Aktuell",
@@ -4711,6 +4709,7 @@
     ]
   ],
   "589f0207741dde84": "Skicka svar",
+  "ca87f950d188f7b2": "Open the sign-in page and paste the authorization code here.",
   "58b82eb1b1c08051": ["Laddade ned ", ["fileName"]],
   "58bba35acd5e6ed1": ["Bildtypen för ”", ["name"], "” stöds inte."],
   "58d242340f308726": "Bläddra bland värdens filer, söka i arbetsytor och granska lokala ändringar.",
@@ -10018,7 +10017,6 @@
   "af6e57d78920b33c": "Chat messages, headings, and prose scale with this size and typeface.",
   "af8f2a96e9672196": [["error"], " Spara ZIP-filen för att öppna den i en annan app."],
   "afb937fdab286709": [["label"], " på ", ["elapsed"]],
-  "afbadb4e8f9cf280": "Slutför inloggningen hos OpenRouter och kom sedan tillbaka hit.",
   "afbd60f79b703561": ["Frågar: ", ["question"]],
   "afbfe24dc5a37287": "Viss kontext är inte tillgänglig",
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -12957,7 +12955,6 @@
     },
     " % använt vid det här laget"
   ],
-  "e395a22746810e5d": "Den här OpenRouter-inloggningen har gått ut. Logga in igen.",
   "e3a01750ea5d09a5": ["Ange ", ["code"]],
   "e3bd74271920fc48": ["Fäll ut detaljer för ", ["environment"]],
   "e3c5b4c1821c139f": "Kunde inte kopiera begäran. Försök igen.",
@@ -13585,7 +13582,6 @@
   "efc1c9bd6297535c": "Återställ flikar",
   "efdbea5c2d108c35": "Liveaktiviteter aktiverade",
   "efe351f7ec99eea8": "Det gick inte att läsa upp det här svaret.",
-  "efe494823426a7f9": "Logga in igen",
   "efecdbff3e0124d7": "Komprimerar först",
   "f000b56920d8deae": "Startar",
   "f00677a25c67c859": "Avbruten",

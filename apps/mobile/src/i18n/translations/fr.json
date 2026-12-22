@@ -139,7 +139,6 @@
   ],
   "020d18c320e5dd3f": "Descendre",
   "02149a5e94cf92b9": "Cet appareil ne peut pas ouvrir les pages localhost",
-  "02157f2744ed96c4": "OpenRouter n’a pas accepté cette connexion. Reconnectez-vous.",
   "02158996aa76f7f1": "Recherche…",
   "0227b7751f2891ac": [
     [
@@ -2236,7 +2235,6 @@
   "291a1b5125111d07": "Actions sur le fichier",
   "292cccd1075abd6e": "Le fournisseur n’a aucune trace des sous-agents lancés par cet appel.",
   "293787b26fcef422": "Revue en attente · Touchez pour modifier",
-  "293d38ac52586556": "Impossible de joindre OpenRouter. Réessayez.",
   "29489e2aaa5dfbda": "Suivre une pull request",
   "295506a7f56f39ef": "En pause",
   "2966a0d97a92dcbe": "Actuelle",
@@ -4782,6 +4780,7 @@
     ]
   ],
   "589f0207741dde84": "Envoyer la réponse",
+  "ca87f950d188f7b2": "Open the sign-in page and paste the authorization code here.",
   "58b82eb1b1c08051": [["fileName"], " téléchargé"],
   "58bba35acd5e6ed1": ["Type d’image non pris en charge pour « ", ["name"], " »."],
   "58d242340f308726": "Parcourir les fichiers de l’hôte, rechercher dans les espaces de travail et inspecter les modifications locales.",
@@ -10124,7 +10123,6 @@
   "af6e57d78920b33c": "Chat messages, headings, and prose scale with this size and typeface.",
   "af8f2a96e9672196": [["error"], " Enregistrez le ZIP pour l’ouvrir dans une autre app."],
   "afb937fdab286709": [["label"], " en ", ["elapsed"]],
-  "afbadb4e8f9cf280": "Terminez la connexion sur OpenRouter, puis revenez ici.",
   "afbd60f79b703561": ["Demande : ", ["question"]],
   "afbfe24dc5a37287": "Une partie du contexte est indisponible",
   "afdd4f7405c2b82b": [["size"], " Mo"],
@@ -13119,7 +13117,6 @@
     },
     " % utilisé à ce stade"
   ],
-  "e395a22746810e5d": "Cette connexion OpenRouter a expiré. Reconnectez-vous.",
   "e3a01750ea5d09a5": ["Saisissez ", ["code"]],
   "e3bd74271920fc48": ["Développer les détails de ", ["environment"]],
   "e3c5b4c1821c139f": "Impossible de copier la demande. Réessayez.",
@@ -13767,7 +13764,6 @@
   "efc1c9bd6297535c": "Réinitialiser les onglets",
   "efdbea5c2d108c35": "Live Activities activées",
   "efe351f7ec99eea8": "Impossible de lire cette réponse.",
-  "efe494823426a7f9": "Se reconnecter",
   "efecdbff3e0124d7": "Compacte d’abord",
   "f000b56920d8deae": "Démarrage",
   "f00677a25c67c859": "Annulée",

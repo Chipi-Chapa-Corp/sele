@@ -10,6 +10,7 @@ import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
   PROVIDER_DISPLAY_NAMES,
+  providerAuthSignInUrl,
   type EnvironmentId,
   type ProviderAuthResponse,
   type ServerProvider,
@@ -28,7 +29,7 @@ import { GroupedRow, GroupedSection } from "../../ui/Grouped.tsx";
 import { OpenLink } from "../../ui/OpenLink.tsx";
 import { Pressable } from "../../ui/Pressable.tsx";
 import { useTheme } from "../../ui/theme.ts";
-import { promptSecret, showAlert } from "../../ui/uikit.ts";
+import { copyText, promptSecret, showAlert } from "../../ui/uikit.ts";
 import { ProviderIcon } from "../modelPicker/ProviderIcon.tsx";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts.tsx";
 import { CLAUDE_DRIVER } from "./claudeAccounts.ts";
@@ -169,10 +170,7 @@ function ProviderAccount(props: {
   const canSignOut =
     !active && signedIn && (provider.auth.canLogout ?? provider.setup?.canAuthenticate) === true;
   const disabled = pending || authError !== null || discovering || state === null;
-  const url: string | null =
-    (interaction?.type === "browser" || interaction?.type === "deviceCode"
-      ? interaction.url
-      : state?.authorizationUrl) ?? null;
+  const url = providerAuthSignInUrl(state);
   const needsConsent =
     interaction?.type === "browser" && interaction.requiresConsent && consented !== interaction.id;
   const showCallback =
@@ -219,11 +217,14 @@ function ProviderAccount(props: {
   };
   const start = (methodId?: string) =>
     void run(() =>
-      runAtomCommand(
-        appAtomRegistry,
-        serverEnvironment.startProviderAuth,
-        methodId === undefined ? target : { environmentId, input: { instanceId, methodId } },
-      ),
+      runAtomCommand(appAtomRegistry, serverEnvironment.startProviderAuth, {
+        environmentId,
+        input: {
+          instanceId,
+          callbackMode: "client",
+          ...(methodId === undefined ? {} : { methodId }),
+        },
+      }),
     );
 
   const status =
@@ -287,20 +288,42 @@ function ProviderAccount(props: {
           <View layout={{ marginLeft: 18, marginRight: 18, marginBottom: 10 }}>
             <OpenLink url={url} label={m(msg("Open sign-in page"))} />
           </View>
+          <ActionRow
+            icon="doc.on.doc"
+            title={m(msg("Copy sign-in link"))}
+            disabled={disabled}
+            onPress={() => copyText(url)}
+          />
         </>
       ) : null}
       {needsConsent ? (
-        <ActionRow
-          icon="globe"
-          title={m(msg("Allow and show the sign-in link"))}
-          disabled={disabled}
-          onPress={() => {
-            const id = interaction.id;
-            void send({ type: "browser", action: "accept" }).then((sent) => {
-              if (sent) setConsented(id);
-            });
-          }}
-        />
+        <>
+          <ActionRow
+            icon="globe"
+            title={m(msg("Allow and show the sign-in link"))}
+            disabled={disabled}
+            onPress={() => {
+              const id = interaction.id;
+              void send({ type: "browser", action: "accept" }).then((sent) => {
+                if (sent) setConsented(id);
+              });
+            }}
+          />
+          {url !== null ? (
+            <ActionRow
+              icon="doc.on.doc"
+              title={m(msg("Copy sign-in link"))}
+              disabled={disabled}
+              onPress={() => {
+                const id = interaction.id;
+                copyText(url);
+                void send({ type: "browser", action: "accept" }).then((sent) => {
+                  if (sent) setConsented(id);
+                });
+              }}
+            />
+          ) : null}
+        </>
       ) : null}
       {interaction?.type === "terminal" ? (
         <>
@@ -325,17 +348,26 @@ function ProviderAccount(props: {
       ) : null}
       {interaction?.type === "credentials" ? (
         <>
+          {interaction.url ? (
+            <TextBlock
+              lines={[m(msg("Open the sign-in page and paste the authorization code here."))]}
+            />
+          ) : null}
           {interaction.fields.map((entry) => (
             <FieldRow
               key={`${draftId}:${entry.name}`}
-              placeholder={entry.label}
+              placeholder={
+                interaction.url && entry.name === "code"
+                  ? m(msg("Authorization code"))
+                  : entry.label
+              }
               defaultValue=""
               onChange={(text) => setField(entry.name, text)}
             />
           ))}
           <ActionRow
             icon="person.crop.circle"
-            title={m(msg("Connect"))}
+            title={interaction.url ? m(msg("Finish sign-in")) : m(msg("Connect"))}
             disabled={disabled}
             onPress={() =>
               void send({ type: "credentials", values: fields }).then((sent) => {

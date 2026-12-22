@@ -221,6 +221,7 @@ interface ProbedExternalAntigravity {
   readonly version: string | null;
   readonly supportsAcp: boolean;
   readonly retryable?: boolean;
+  readonly nonCli?: boolean;
 }
 
 function isRunning(state: ProviderInstallState) {
@@ -863,7 +864,15 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
           }
           const version =
             versionResult.output === null ? null : parseAntigravityCliVersion(versionResult.output);
-          if (version === null) return null;
+          if (version === null) {
+            return versionResult.output !== null && versionResult.output.trim().length > 0
+              ? ({
+                  version: null,
+                  supportsAcp: false,
+                  nonCli: true,
+                } satisfies ProbedExternalAntigravity)
+              : null;
+          }
           const acpResult = yield* runExternalProbeCommand(
             executablePath,
             ["acp", "--help"],
@@ -877,9 +886,11 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
           } satisfies ProbedExternalAntigravity;
         }),
       });
-      return probed === null || probed.version === null
+      if (probed === null) return null;
+      if (probed.nonCli) return { _tag: "nonCli" as const };
+      return probed.version === null
         ? null
-        : { version: probed.version, supportsAcp: probed.supportsAcp };
+        : { _tag: "probed" as const, version: probed.version, supportsAcp: probed.supportsAcp };
     },
     Effect.orElseSucceed(() => null),
   );
@@ -1042,6 +1053,7 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
         };
         continue;
       }
+      if (probed._tag === "nonCli") continue;
       const executable = {
         executablePath: candidate,
         source: "path" as const,

@@ -147,28 +147,18 @@ export const setCloudSpeechKey = (
   });
 
 /**
- * Starts signing in with OpenRouter on the environment, which creates and saves its key. OpenRouter
- * returns to the environment when it can reach it (https, or this machine); otherwise it shows a
- * code to finish with `finishOpenRouterSignIn`, and `pasteCode` is set.
+ * Starts headless sign-in with OpenRouter on the environment. OpenRouter shows a one-time code to
+ * finish with `finishOpenRouterSignIn`, so the link works from any browser or device.
  */
-export const startOpenRouterSignIn = (prepared: PreparedConnection) => {
-  let callbackUrl: string | null = null;
-  return request({
+export const startOpenRouterSignIn = (prepared: PreparedConnection) =>
+  request({
     group: "voice",
     prepared,
     method: "POST",
-    path: (urls) => {
-      const callback = new URL(urls.openRouterCallback());
-      callbackUrl =
-        callback.protocol === "https:" || callback.hostname === "localhost"
-          ? callback.toString()
-          : null;
-      return urls.startOpenRouterSignIn();
-    },
+    path: (urls) => urls.startOpenRouterSignIn(),
     run: ({ client, headers }) =>
-      client.startOpenRouterSignIn({ headers, payload: { callbackUrl } }),
-  }).pipe(Effect.map((signIn) => ({ ...signIn, pasteCode: callbackUrl === null })));
-};
+      client.startOpenRouterSignIn({ headers, payload: { callbackUrl: null } }),
+  }).pipe(Effect.map((signIn) => ({ ...signIn, pasteCode: true })));
 
 /** Finishes an OpenRouter sign-in with the code OpenRouter showed. */
 export const finishOpenRouterSignIn = (prepared: PreparedConnection, state: string, code: string) =>

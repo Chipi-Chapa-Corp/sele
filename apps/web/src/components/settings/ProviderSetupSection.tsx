@@ -42,6 +42,7 @@ interface ProviderSetupSectionProps {
   readonly displayName: string;
   // Antigravity can also download a runtime T3 Code manages, next to a CLI on PATH.
   readonly managedRuntime?: boolean;
+  readonly inline?: boolean;
 }
 
 export function readAntigravityAuthMethod(config: unknown): AntigravityAuthMethod {
@@ -102,6 +103,7 @@ export function ProviderSetupSection(props: ProviderSetupSectionProps) {
           enabled={props.enabled}
           name={name}
           managedRuntime={props.managedRuntime ?? false}
+          inline={props.inline ?? false}
         />
       )}
     </section>
@@ -117,6 +119,7 @@ function ProviderSetupActions({
   binaryPath,
   name,
   managedRuntime,
+  inline,
 }: Pick<
   ProviderSetupSectionProps,
   "environmentId" | "environmentLabel" | "instanceId" | "enabled" | "binaryPath"
@@ -125,6 +128,7 @@ function ProviderSetupActions({
   readonly authMethod: AntigravityAuthMethod;
   readonly name: string;
   readonly managedRuntime: boolean;
+  readonly inline: boolean;
 }) {
   const m = useMessages();
   const gt = useGT();
@@ -356,6 +360,7 @@ function ProviderSetupActions({
         instanceId={instanceId}
         provider={provider}
         readOnly={false}
+        inline={inline}
       />
 
       {error || queryError ? (

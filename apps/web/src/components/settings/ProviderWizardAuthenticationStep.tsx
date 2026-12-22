@@ -56,6 +56,7 @@ export function ProviderWizardAuthenticationStep({
               readOnly={false}
               onEnable={() => undefined}
               displayName={provider.displayName ?? provider.driver}
+              inline
             />
           ) : provider && (canAuthenticate || signedIn) ? (
             <ProviderAuthenticationSection
@@ -72,6 +73,7 @@ export function ProviderWizardAuthenticationStep({
               }}
               readOnly={false}
               autoStart={autoStart ?? false}
+              inline
             />
           ) : (
             <SettingsRow

@@ -50,6 +50,7 @@ export const ProviderAuthInteraction = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("terminal"),
     id: SetupOperationId,
+    url: Schema.optionalKey(SignInUrl),
     output: Schema.String.check(Schema.isMaxLength(16_384)),
     outputOffset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   }),
@@ -138,6 +139,12 @@ export const ProviderAuthState = Schema.Struct({
   credentialOwner: ForwardCompatibleOptional(Schema.Literals(["provider", "t3"])),
 });
 export type ProviderAuthState = typeof ProviderAuthState.Type;
+
+export function providerAuthSignInUrl(
+  auth: Pick<ProviderAuthState, "authorizationUrl" | "interaction"> | null | undefined,
+): string | null {
+  return auth?.interaction?.url ?? auth?.authorizationUrl ?? null;
+}
 
 export const ProviderAuthCompleteInput = Schema.Struct({
   instanceId: ProviderInstanceId,

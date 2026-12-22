@@ -70,6 +70,12 @@ export function AppSignInRow(props: {
           },
         },
         {
+          text: gt`Copy link`,
+          onPress: () => {
+            void Clipboard.setStringAsync(prompt.verificationUri).catch(() => undefined);
+          },
+        },
+        {
           text: gt`Open ${{ host: "GitHub" }}`,
           onPress: () => openUrl(prompt.verificationUri),
         },

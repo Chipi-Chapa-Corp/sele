@@ -106,18 +106,15 @@ export const makeCodexCliAuth = Effect.fn("makeCodexCliAuth")(function* (options
     yield* client.handleServerNotification("account/login/completed", (notification) =>
       Queue.offer(completions, notification).pipe(Effect.asVoid),
     );
-    // Only a client on this machine (server mode) can reach the CLI's localhost callback.
+    // Always use headless device-code sign-in so the link works from any browser or device.
     const started = yield* client
-      .request(
-        "account/login/start",
-        context.callbackMode === "server" ? { type: "chatgpt" } : { type: "chatgptDeviceCode" },
-      )
+      .request("account/login/start", { type: "chatgptDeviceCode" })
       .pipe(
         Effect.mapError((cause) =>
           loginFailure(isRequestError(cause) ? cause.errorMessage : null, cause),
         ),
       );
-    if (started.type !== "chatgpt" && started.type !== "chatgptDeviceCode")
+    if (started.type !== "chatgptDeviceCode")
       return yield* failure("start", "Codex returned an unexpected sign-in response.");
     const { loginId } = started;
     let pending = true;
@@ -129,24 +126,13 @@ export const makeCodexCliAuth = Effect.fn("makeCodexCliAuth")(function* (options
         : Effect.void,
     );
 
-    const url = started.type === "chatgpt" ? started.authUrl : started.verificationUrl;
+    const url = started.verificationUrl;
     if (!SIGN_IN_URL.test(url))
       return yield* failure("start", "Codex returned an invalid sign-in link.");
-    if (started.type === "chatgpt") {
-      // The callback is a localhost port on this machine, which the client shares in server mode.
-      yield* context.setInteraction({
-        type: "browser",
-        id: "browser",
-        url,
-        requiresConsent: false,
-        acceptsCallback: false,
-      });
-    } else {
-      const userCode = started.userCode.trim();
-      if (!userCode || userCode.length > 256)
-        return yield* failure("start", "Codex returned an invalid device code.");
-      yield* context.setInteraction({ type: "deviceCode", id: "deviceCode", url, userCode });
-    }
+    const userCode = started.userCode.trim();
+    if (!userCode || userCode.length > 256)
+      return yield* failure("start", "Codex returned an invalid device code.");
+    yield* context.setInteraction({ type: "deviceCode", id: "deviceCode", url, userCode });
 
     const awaitCompletion = Effect.gen(function* () {
       while (true) {

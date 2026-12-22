@@ -132,7 +132,6 @@
   ],
   "020d18c320e5dd3f": "Bajar",
   "02149a5e94cf92b9": "Este dispositivo no puede abrir páginas de localhost",
-  "02157f2744ed96c4": "OpenRouter no aceptó este inicio de sesión. Vuelve a iniciar sesión.",
   "02158996aa76f7f1": "Buscando…",
   "0227b7751f2891ac": [
     [
@@ -2220,7 +2219,6 @@
   "291a1b5125111d07": "Acciones del archivo",
   "292cccd1075abd6e": "El proveedor no tiene registro de qué subagentes inició esta llamada.",
   "293787b26fcef422": "Revisión pendiente · Toca para editar",
-  "293d38ac52586556": "No se pudo contactar con OpenRouter. Inténtalo de nuevo.",
   "29489e2aaa5dfbda": "Seguir una pull request",
   "295506a7f56f39ef": "En pausa",
   "2966a0d97a92dcbe": "Actual",
@@ -4755,6 +4753,7 @@
     ]
   ],
   "589f0207741dde84": "Enviar respuesta",
+  "ca87f950d188f7b2": "Open the sign-in page and paste the authorization code here.",
   "58b82eb1b1c08051": ["Se descargó ", ["fileName"]],
   "58bba35acd5e6ed1": ["Tipo de imagen no compatible para '", ["name"], "'."],
   "58d242340f308726": "Explorar archivos del host, buscar en espacios de trabajo e inspeccionar cambios locales.",
@@ -10098,7 +10097,6 @@
   "af6e57d78920b33c": "Los mensajes del chat, los encabezados y el texto se escalan con este tamaño y tipografía.",
   "af8f2a96e9672196": [["error"], " Guarda el ZIP para abrirlo en otra app."],
   "afb937fdab286709": [["label"], " en ", ["elapsed"]],
-  "afbadb4e8f9cf280": "Termina de iniciar sesión en OpenRouter y luego vuelve aquí.",
   "afbd60f79b703561": ["Pregunta: ", ["question"]],
   "afbfe24dc5a37287": "Parte del contexto no está disponible",
   "afdd4f7405c2b82b": [["size"], " MB"],
@@ -13087,7 +13085,6 @@
     },
     "% a estas alturas"
   ],
-  "e395a22746810e5d": "Este inicio de sesión de OpenRouter caducó. Vuelve a iniciar sesión.",
   "e3a01750ea5d09a5": ["Introduce ", ["code"]],
   "e3bd74271920fc48": ["Expandir los detalles de ", ["environment"]],
   "e3c5b4c1821c139f": "No se pudo copiar la solicitud. Inténtalo de nuevo.",
@@ -13731,7 +13728,6 @@
   "efc1c9bd6297535c": "Restablecer pestañas",
   "efdbea5c2d108c35": "Actividades en directo activadas",
   "efe351f7ec99eea8": "No se pudo leer esta respuesta.",
-  "efe494823426a7f9": "Volver a iniciar sesión",
   "efecdbff3e0124d7": "Compacta primero",
   "f000b56920d8deae": "Iniciando",
   "f00677a25c67c859": "Cancelada",

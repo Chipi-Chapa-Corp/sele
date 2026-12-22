@@ -10,6 +10,7 @@ import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
   PROVIDER_DISPLAY_NAMES,
+  providerAuthSignInUrl,
   type ProviderAuthResponse,
   type ProviderInstanceId,
   type ServerProvider,
@@ -205,11 +206,7 @@ function ProviderAccount({
     !signedIn &&
     (provider.setup?.canAuthenticate === false ||
       (provider.driver === "acpRegistry" && state?.methods?.length === 0));
-  const url =
-    interaction?.type === "browser" || interaction?.type === "deviceCode"
-      ? interaction.url
-      : state?.authorizationUrl;
-  const copyableUrl = interaction?.type === "browser" && interaction.requiresConsent ? null : url;
+  const url = providerAuthSignInUrl(state);
   const disabled = pending || auth.error !== null || isDiscovering;
   async function run(command: () => Promise<AtomCommandResult<unknown, unknown>>) {
     if (pendingRef.current) return false;
@@ -317,7 +314,16 @@ function ProviderAccount({
       ]
     : [];
   function startSignIn(methodId?: string) {
-    void run(() => start(methodId ? { environmentId, input: { instanceId, methodId } } : target));
+    void run(() =>
+      start({
+        environmentId,
+        input: {
+          instanceId,
+          callbackMode: "client",
+          ...(methodId ? { methodId } : {}),
+        },
+      }),
+    );
   }
   const startAutomatically = useEffectEvent(() => startSignIn());
   const startedAutomatically = useRef(false);
@@ -585,15 +591,18 @@ function ProviderAccount({
           }}
         />
       ) : null}
-      {copyableUrl ? (
+      {url ? (
         <SettingsActionRow
           icon="doc.on.doc"
           label={gt`Copy sign-in link`}
           disabled={disabled}
           onPress={() => {
-            void Clipboard.setStringAsync(copyableUrl).catch(() =>
-              setError(gt`Could not copy the sign-in link.`),
-            );
+            void (async () => {
+              await Clipboard.setStringAsync(url);
+              if (interaction?.type === "browser" && interaction.requiresConsent) {
+                await send({ type: "browser", action: "accept" });
+              }
+            })().catch(() => setError(gt`Could not copy the sign-in link.`));
           }}
         />
       ) : null}
