@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.11.1" date="2026-12-22">
+      <description>
+        <p>Fixed Antigravity Google sign-in detection and stalls on non-CLI launchers, switched provider, GitHub, and OpenRouter authentication flows to headless code/device-code sign-in with copyable links across web, desktop, and mobile, and unified desktop/web provider sign-in into centered modal dialogs.</p>
+      </description>
+    </release>
     <release version="4.11.0" date="2026-12-22">
       <description>
         <p>Synced with upstream T3 Code, adding Claude Opus 5.6 and Sonnet 5.6 models, direct secret attachment from the composer, a setting to keep desktop notifications quiet on finished turns, desktop join requests for T3 Connect, native M4A voice recordings, read-only CLI usage commands, faster batched diff and pull request loading, on-demand MCP startup, kept office document tabs, instant sidebar triage actions, and broad performance and reliability improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
