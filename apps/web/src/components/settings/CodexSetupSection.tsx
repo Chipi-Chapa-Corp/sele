@@ -716,7 +716,6 @@ function ManagedCodexSetup({
   const logoutWarning =
     auth?.phase === "idle" && auth.message?.startsWith("Signed out locally.") ? auth.message : null;
 
-
   return (
     <section aria-label={gt`Codex setup`} className="divide-y divide-border/50">
       {accountPicker}

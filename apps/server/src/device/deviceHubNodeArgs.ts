@@ -1,17 +1,8 @@
+import { rawAsset } from "../rawAsset.ts";
+
 // expo-device-hub detaches emulators without hiding their Windows console. Closing that
 // console terminates the emulator; keep the workaround scoped to the hub process.
-const WINDOWS_EMULATOR_PRELOAD = `
-import childProcess from "node:child_process";
-import { basename } from "node:path";
-const spawn = childProcess.spawn;
-childProcess.spawn = function(command, ...args) {
-  if (typeof command === "string" && basename(command).toLowerCase() === "emulator.exe") {
-    const index = Array.isArray(args[0]) ? 1 : 0;
-    args[index] = { ...args[index], detached: false, windowsHide: true };
-  }
-  return Reflect.apply(spawn, this, [command, ...args]);
-};
-`;
+const WINDOWS_EMULATOR_PRELOAD = rawAsset("device/windowsEmulator.raw.mjs");
 
 // Android Emulator binds gRPC to 8554 on both loopback families by default; if another
 // service (such as RTSP/mediamtx) holds 127.0.0.1:8554, QEMU falls back to [::1]:8554

@@ -3,9 +3,9 @@ import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { projectScriptCwd, projectScriptRuntimeEnv } from "@t3tools/shared/projectScripts";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import { useMessages } from "gt-react";
-import { lazy, memo, Suspense, useEffect } from "react";
+import { memo, Suspense, useEffect } from "react";
 import { useComposerDraftStore } from "../composerDraftStore";
-import { preloadChunk, trackRequiredChunkLoad } from "../lib/chunkReloadGuard";
+import { lazyPanel } from "../lib/lazyPanel";
 import type { TerminalContextSelection } from "../lib/terminalContext";
 import { useRightPanelStore, type RightPanelSurface } from "../rightPanelStore";
 import { useProject, useThreadWorkspace } from "../state/entities";
@@ -13,13 +13,8 @@ import { useKnownTerminalSessions, useTerminalDrawerSessions } from "../state/te
 
 import { resolveTerminalWorktreePath } from "./ChatView.logic";
 
-const loadThreadTerminalDrawer = () => import("./ThreadTerminalDrawer");
-
-const ThreadTerminalDrawer = lazy(() => trackRequiredChunkLoad(loadThreadTerminalDrawer));
-
-export function preloadThreadTerminalDrawer(): void {
-  preloadChunk(loadThreadTerminalDrawer);
-}
+const ThreadTerminalDrawer = lazyPanel(() => import("./ThreadTerminalDrawer"));
+export const preloadThreadTerminalDrawer = ThreadTerminalDrawer.preload;
 
 /** Where a drawer or panel opens new terminals when a script run overrides the thread's own. */
 export type PersistentTerminalLaunchContext = {

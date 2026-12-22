@@ -88,17 +88,18 @@ export function ProviderAuthenticationSection({
   const accountDescription = active
     ? auth?.phase === "starting"
       ? (auth.message ?? (usesCredentials ? gt`Connecting…` : gt`Starting sign-in…`))
-      : auth?.phase === "verifying"
-        ? usesCredentials
-          ? gt`Checking credentials and loading models…`
-          : gt`Checking your account…`
-        : interaction?.type === "terminal"
-          ? gt`Complete sign-in in the terminal below.`
-          : interaction?.type === "credentials"
-            ? interaction.url
-              ? gt`Open the sign-in page and paste the authorization code here.`
-              : gt`Enter your credentials below.`
-            : gt`Finish signing in in your browser.`
+      : ((interaction ? null : auth?.message) ??
+        (auth?.phase === "verifying"
+          ? usesCredentials
+            ? gt`Checking credentials and loading models…`
+            : gt`Checking your account…`
+          : interaction?.type === "terminal"
+            ? gt`Complete sign-in in the terminal below.`
+            : interaction?.type === "credentials"
+              ? interaction.url
+                ? gt`Open the sign-in page and paste the authorization code here.`
+                : gt`Enter your credentials below.`
+              : gt`Finish signing in in your browser.`))
     : signedIn
       ? gt`Signed in.`
       : isDiscovering

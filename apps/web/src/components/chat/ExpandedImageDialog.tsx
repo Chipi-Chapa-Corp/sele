@@ -417,7 +417,9 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 ) : item.source ? (
                   <SnapShotContentsButton source={item.source} expanded />
                 ) : null}
-                {item.onCopySnapshot && <SnapShotCopyButton onCopy={item.onCopySnapshot} expanded />}
+                {item.onCopySnapshot && (
+                  <SnapShotCopyButton onCopy={item.onCopySnapshot} expanded />
+                )}
                 {onAttachFile ? (
                   <AttachPreviewFileButton
                     source={actionsSource}

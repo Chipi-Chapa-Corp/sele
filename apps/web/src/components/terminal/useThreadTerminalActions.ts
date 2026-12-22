@@ -18,7 +18,7 @@ import { useKnownTerminalSessions } from "../../state/terminalSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { selectThreadTerminalUiState, useTerminalUiStateStore } from "../../terminalUiStateStore";
 import { closingTerminalIds, holdTerminalIdWhileClosing } from "./closingTerminals";
-import { terminalInputWriter } from "./terminalInputWriter";
+import { isLegacyPlainWriteAbort, terminalInputWriter } from "./terminalInputWriter";
 
 /** Where a new terminal starts. Omitted fields fall back to the thread's project and worktree. */
 export interface TerminalLaunchLocation {
@@ -142,6 +142,7 @@ export function useThreadTerminalActions(threadRef: ScopedThreadRef | null) {
   const writeToTerminal = async (
     terminalId: string,
     data: string,
+    onBlocked: () => void,
     options?: { readonly waitForShellReady?: boolean },
   ) => {
     if (!threadRef || !canWrite()) return null;
@@ -163,11 +164,19 @@ export function useThreadTerminalActions(threadRef: ScopedThreadRef | null) {
             ...framing,
           },
         });
-        results.push(result);
+        if (framing?.plainWrite === "abort" && isLegacyPlainWriteAbort(result)) return true;
+        const phase = framing?.plainWrite ?? framing?.bracketedPaste;
+        if (phase === undefined || phase === "end" || result._tag === "Failure") {
+          results.push(result);
+        }
         return result._tag === "Success";
       },
+      undefined,
+      () => {
+        if (results.length === 0) onBlocked();
+      },
     );
-    return results.find((result) => result._tag === "Failure") ?? results.at(-1) ?? null;
+    return results[0] ?? null;
   };
 
   return {

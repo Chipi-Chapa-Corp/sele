@@ -445,6 +445,7 @@ export interface FakeIdentityUser {
 }
 
 const makeFakeIdentityProvider = () => {
+  const emailLookups: string[] = [];
   const users = new Map<string, IdentityProvider.IdentityUserEmails>();
   const sessionTokens = new Map<string, { readonly sub?: string; readonly aud?: unknown }>();
   const oauthTokens = new Map<string, { readonly sub: string }>();
@@ -496,6 +497,7 @@ const makeFakeIdentityProvider = () => {
           );
     },
     getUserEmails: (userId) => {
+      emailLookups.push(userId);
       const user = users.get(userId);
       return user
         ? Effect.succeed(user)
@@ -510,6 +512,7 @@ const makeFakeIdentityProvider = () => {
 
   return {
     users,
+    emailLookups,
     sessionTokens,
     oauthTokens,
     addUser,
