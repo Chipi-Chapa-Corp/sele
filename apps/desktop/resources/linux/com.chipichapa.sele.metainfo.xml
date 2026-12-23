@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.12.1" date="2026-12-23">
+      <description>
+        <p>Fixed the Firefox/Zen MV3 browser extension (v1.2.1, Mozilla-signed) disconnecting every 30 seconds on idle by keeping the event page awake via a parent-process API heartbeat and a 24-second reconnect alarm.</p>
+      </description>
+    </release>
     <release version="4.12.0" date="2026-12-23">
       <description>
         <p>Synced with upstream T3 Code, adding modal dialog previews for Markdown file links in chat (with an option to dock into the right panel or choose the default target in Settings), one-click navigation to origin threads from messages, launches, and notices, native file clipboard copying on desktop, double-click selection for inline code snippets, a Labs option to prune old tool calls to shrink the database, Cursor SDK 1.7.0 with run cancellation during startup, GPU process crash resilience, compressed saved threads, and extensive server, startup, search, and UI performance improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
