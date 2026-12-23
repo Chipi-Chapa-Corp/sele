@@ -151,4 +151,92 @@ describe("Firefox add-on (.xpi) package", () => {
       dataUrl: "data:image/png;base64,abc",
     });
   });
+
+  it("keeps the Firefox MV3 event page alive via a sub-30s alarm and parent API heartbeat", async () => {
+    const event = { addListener: () => {}, removeListener: () => {} };
+    let currentAlarm: { name: string; periodInMinutes: number } | undefined = {
+      name: "sele-reconnect",
+      periodInMinutes: 1,
+    };
+    const alarmGets: string[] = [];
+    const alarmCreates: Array<{ name: string; info: { periodInMinutes: number } }> = [];
+    const intervals: Array<() => void> = [];
+    let heartbeatReady!: () => void;
+    const heartbeatInstalled = new Promise<void>((resolve) => {
+      heartbeatReady = resolve;
+    });
+    const sent: string[] = [];
+
+    class FakeWebSocket {
+      static readonly OPEN = 1;
+      readyState = 1;
+      onopen: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onmessage: ((event: { data: string }) => void) | null = null;
+      constructor() {
+        queueMicrotask(() => this.onopen?.());
+      }
+      send(data: string) {
+        sent.push(data);
+      }
+      close() {}
+    }
+
+    const ready = NodeVM.runInNewContext(
+      `${await NodeFSP.readFile(NodePath.join(extensionRoot, "background.js"), "utf8")}\nready`,
+      {
+        URL,
+        WebSocket: FakeWebSocket,
+        crypto: globalThis.crypto,
+        setInterval: (fn: () => void) => {
+          intervals.push(fn);
+          heartbeatReady();
+          return intervals.length;
+        },
+        clearInterval: () => {},
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        browser: {
+          alarms: {
+            onAlarm: event,
+            get: async (name: string) => {
+              alarmGets.push(name);
+              return currentAlarm;
+            },
+            create: async (name: string, info: { periodInMinutes: number }) => {
+              alarmCreates.push({ name, info });
+              currentAlarm = { name, periodInMinutes: info.periodInMinutes };
+            },
+          },
+          runtime: {
+            getURL: (path: string) =>
+              `moz-extension://4dfc482a-832c-41fd-96f2-79c2bbcf4d64/${path}`,
+            onStartup: event,
+            onInstalled: event,
+            onMessage: event,
+          },
+          storage: {
+            local: {
+              get: async () => ({ selePairingV1: "ws://127.0.0.1:39035/extension?token=abc" }),
+              set: async () => {},
+            },
+            session: { get: async () => ({}), set: async () => {} },
+          },
+          tabs: { onUpdated: event, onRemoved: event },
+        },
+      },
+    ) as Promise<void>;
+
+    await ready;
+    await heartbeatInstalled;
+
+    expect(alarmCreates).toEqual([{ name: "sele-reconnect", info: { periodInMinutes: 0.4 } }]);
+    expect(intervals).toHaveLength(1);
+
+    const getsBeforeBeat = alarmGets.length;
+    intervals[0]!();
+    expect(sent).toContain(JSON.stringify({ method: "ping" }));
+    expect(alarmGets.slice(getsBeforeBeat)).toEqual(["sele-reconnect"]);
+  });
 });

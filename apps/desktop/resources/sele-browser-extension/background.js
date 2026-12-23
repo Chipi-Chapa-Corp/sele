@@ -16,6 +16,7 @@ let connectionError = "";
 const PAIRING_KEY = "selePairingV1";
 const SESSION_KEY = "seleSharingV1";
 const RECONNECT_ALARM = "sele-reconnect";
+const RECONNECT_PERIOD_MINUTES = firefox ? 0.4 : 1;
 let storageError = null;
 let writes = Promise.resolve();
 let savedSession = "";
@@ -56,8 +57,9 @@ function persistSession() {
   return write;
 }
 async function ensureAlarm() {
-  if (!(await chrome.alarms.get(RECONNECT_ALARM)))
-    await chrome.alarms.create(RECONNECT_ALARM, { periodInMinutes: 1 });
+  const existing = await chrome.alarms.get(RECONNECT_ALARM);
+  if (existing?.periodInMinutes !== RECONNECT_PERIOD_MINUTES)
+    await chrome.alarms.create(RECONNECT_ALARM, { periodInMinutes: RECONNECT_PERIOD_MINUTES });
 }
 async function bootstrap() {
   if (!firefox) {
@@ -289,7 +291,10 @@ async function connect(endpoint, reconnect = false) {
   });
   if (socket !== connection) return;
   connectionError = "";
-  heartbeat = setInterval(() => send({ method: "ping" }), 20000);
+  heartbeat = setInterval(() => {
+    send({ method: "ping" });
+    if (firefox) void chrome.alarms.get(RECONNECT_ALARM).catch(() => {});
+  }, 20000);
   connection.onerror = () => {
     connectionError = "Connection failed.";
   };
