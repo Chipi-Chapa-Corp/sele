@@ -194,13 +194,6 @@ export class ElectronUpdaterQuitAndInstallError extends Schema.TaggedError<Elect
   }
 }
 
-export const ElectronUpdaterError = Schema.Union([
-  ElectronUpdaterCheckForUpdatesError,
-  ElectronUpdaterDownloadUpdateError,
-  ElectronUpdaterQuitAndInstallError,
-]);
-export type ElectronUpdaterError = typeof ElectronUpdaterError.Type;
-
 export class ElectronUpdater extends Context.Service<
   ElectronUpdater,
   {
