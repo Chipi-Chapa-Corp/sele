@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.12.0" date="2026-12-23">
+      <description>
+        <p>Synced with upstream T3 Code, adding modal dialog previews for Markdown file links in chat (with an option to dock into the right panel or choose the default target in Settings), one-click navigation to origin threads from messages, launches, and notices, native file clipboard copying on desktop, double-click selection for inline code snippets, a Labs option to prune old tool calls to shrink the database, Cursor SDK 1.7.0 with run cancellation during startup, GPU process crash resilience, compressed saved threads, and extensive server, startup, search, and UI performance improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
+      </description>
+    </release>
     <release version="4.11.1" date="2026-12-22">
       <description>
         <p>Fixed Antigravity Google sign-in detection and stalls on non-CLI launchers, switched provider, GitHub, and OpenRouter authentication flows to headless code/device-code sign-in with copyable links across web, desktop, and mobile, and unified desktop/web provider sign-in into centered modal dialogs.</p>
