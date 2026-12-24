@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.13.1" date="2026-12-24">
+      <description>
+        <p>Added full file upload parity across paired Chrome, Opera (v1.4.2), and Firefox/Zen (v1.2.2, Mozilla-signed): intercepts file pickers opened by agent clicks and key presses (including hidden, dynamically created detached, Shadow DOM, and iframe inputs), supports direct CSS selector and label/dropzone ref uploads, preserves MIME types, and automatically falls back to inline DataTransfer transfer when a sandboxed browser (such as Flatpak Chrome) cannot directly read a host file path.</p>
+      </description>
+    </release>
     <release version="4.13.0" date="2026-12-24">
       <description>
         <p>Synced with upstream T3 Code, adding cross-environment Sharing &amp; access management in Settings, row-based argument editing and per-project editing for MCP servers, MCP gateway and Simlock pools graduated out of Labs, applying a setting to every environment from the layers menu, removing projects from the Settings project list, OpenAI Sound clip playback in Codex threads, new Read Aloud voices with automatic audio.cpp updates, remembered pull request comment sort order, wider right-panel resize handle, major mobile Settings management upgrades (providers, ACP registry agents, ChatGPT sign-in, tools, and pairing links), and substantial tool-call rendering, terminal memory, and server performance improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
