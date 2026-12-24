@@ -1,4 +1,8 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Create temporary upload fixtures on disk for connection tests.
 import * as NodeEvents from "node:events";
+import * as NodeFSP from "node:fs/promises";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { WebSocket } from "ws";
 import { PairedBrowserConnection, type Pairing } from "./PairedBrowserConnection.ts";
@@ -319,5 +323,230 @@ describe("paired browser tabs", () => {
     expect(restarted.status.status).toBe("connected");
     await restarted.disconnect();
     expect(await store.load()).toBeNull();
+  });
+
+  it("handles intercepted Chromium file choosers, sandbox DataTransfer fallback, and Firefox selector uploads", async () => {
+    const tempDir = await NodeFSP.mkdtemp(NodePath.join(NodeOS.tmpdir(), "sele-upload-unit-"));
+    const fileA = NodePath.join(tempDir, "photo.png");
+    const fileB = NodePath.join(tempDir, "notes.txt");
+    await NodeFSP.writeFile(fileA, Buffer.from([1, 2, 3, 4]));
+    await NodeFSP.writeFile(fileB, "hello");
+
+    try {
+      const chrome = browser("Chrome");
+      await chrome.pair();
+      const socket = new WebSocket(chrome.pairingAddress!, { origin: extensionOrigin });
+      let sandboxed = false;
+      const calls: Array<{ method: string; params: Record<string, unknown> }> = [];
+      let nextObject = 0;
+
+      socket.on("message", (raw) => {
+        const { id, method, params } = JSON.parse(raw.toString());
+        let result: unknown = {};
+        if (method === "createTab") {
+          result = {
+            id: 1,
+            url: "https://example.com/",
+            title: "Upload",
+            active: false,
+            owner: params.owner,
+          };
+        } else if (method === "getTabs") {
+          result = [
+            { id: 1, url: "https://example.com/", title: "Upload", active: false, owner: "chat-a" },
+          ];
+        } else if (method === "executeCdp") {
+          calls.push({ method: params.method, params: params.params ?? {} });
+          if (
+            params.method === "Input.dispatchMouseEvent" &&
+            params.params?.type === "mouseReleased"
+          ) {
+            socket.send(
+              JSON.stringify({
+                event: {
+                  type: "fileChooser",
+                  tabId: 1,
+                  frameId: "main",
+                  multiple: false,
+                  backendNodeId: 42,
+                },
+              }),
+            );
+          } else if (params.method === "DOM.resolveNode") {
+            result = { object: { objectId: `obj-${++nextObject}` } };
+          } else if (params.method === "Runtime.evaluate") {
+            result = { result: { objectId: `obj-${++nextObject}` } };
+          } else if (params.method === "Runtime.callFunctionOn") {
+            const fn = String(params.params?.functionDeclaration ?? "");
+            if (fn.includes("this.accept")) {
+              result = { result: { value: "image/png" } };
+            } else if (fn.includes("isFileInput")) {
+              result = {
+                result: {
+                  value: { isFileInput: true, disabled: false, multiple: false, isConnected: true },
+                },
+              };
+            } else if (fn.includes("expectedSizes")) {
+              result = { result: { value: !sandboxed } };
+            } else if (fn.includes("DataTransfer") || fn === "function() { return []; }") {
+              result = { result: { objectId: `obj-${++nextObject}` } };
+            } else {
+              result = { result: { value: undefined } };
+            }
+          }
+        }
+        socket.send(JSON.stringify({ id, result }));
+      });
+      await NodeEvents.EventEmitter.once(socket, "open");
+
+      const { tabId } = await chrome.invoke("chat-a", {
+        type: "open",
+        url: "https://example.com/",
+      });
+      const clicked = await chrome.invoke("chat-a", { type: "click", tabId: tabId!, x: 10, y: 10 });
+      expect(clicked.fileChooser).toEqual({ multiple: false, accept: "image/png" });
+      expect(clicked.description).toContain("File chooser opened");
+
+      const statusWithChooser = await chrome.invoke("chat-a", { type: "status" });
+      expect(statusWithChooser.tabs?.[0]?.fileChooser).toEqual({
+        multiple: false,
+        accept: "image/png",
+      });
+
+      // Single-file chooser rejects 2 files without dropping the pending chooser.
+      await expect(
+        chrome.invoke("chat-a", { type: "upload", tabId: tabId!, paths: [fileA, fileB] }),
+      ).rejects.toThrow("one file");
+      await expect(
+        chrome.invoke("chat-a", {
+          type: "upload",
+          tabId: tabId!,
+          paths: [NodePath.join(tempDir, "missing.png")],
+        }),
+      ).rejects.toThrow("not found");
+
+      // Sandboxed Chrome (probe returns false) falls back to DataTransfer with bytes + MIME type.
+      sandboxed = true;
+      await chrome.invoke("chat-a", { type: "upload", tabId: tabId!, paths: [fileA] });
+      expect(
+        calls.some(
+          (call) =>
+            call.method === "Runtime.callFunctionOn" &&
+            String(call.params.functionDeclaration ?? "").includes("new File(") &&
+            (call.params.arguments as Array<{ value?: unknown }> | undefined)?.some(
+              (arg) => arg.value === "image/png",
+            ),
+        ),
+      ).toBe(true);
+
+      // Chooser is cleared after successful upload.
+      await expect(
+        chrome.invoke("chat-a", { type: "upload", tabId: tabId!, paths: [fileA] }),
+      ).rejects.toThrow("No file picker is open");
+
+      // Direct selector upload uses native DOM.setFileInputFiles when browser can read the file.
+      sandboxed = false;
+      await chrome.invoke("chat-a", {
+        type: "upload",
+        tabId: tabId!,
+        selector: "#avatar",
+        paths: [fileA],
+      });
+      expect(
+        calls.some(
+          (call) =>
+            call.method === "DOM.setFileInputFiles" &&
+            Array.isArray(call.params.files) &&
+            call.params.files[0] === fileA,
+        ),
+      ).toBe(true);
+
+      // Firefox click returns fileChooser and upload answers it without ref, plus selector upload works.
+      const firefox = browser("Firefox");
+      await firefox.pair();
+      const ffSocket = new WebSocket(firefox.pairingAddress!, { origin: firefoxOrigin });
+      const ffActions: Array<Record<string, unknown>> = [];
+      ffSocket.on("message", (raw) => {
+        const { id, method, params } = JSON.parse(raw.toString());
+        let result: unknown = {};
+        if (method === "createTab") {
+          result = {
+            id: 2,
+            url: "https://example.com/",
+            title: "Upload",
+            active: false,
+            owner: params.owner,
+          };
+        } else if (method === "getTabs") {
+          result = [
+            { id: 2, url: "https://example.com/", title: "Upload", active: false, owner: "chat-a" },
+          ];
+        } else if (method === "operateFirefox") {
+          ffActions.push(params.action);
+          if (params.action.type === "click") {
+            result = { fileChooser: { multiple: true, accept: ".png" } };
+          } else if (params.action.type === "upload" && params.action.files.length === 0) {
+            result = { cancelled: true };
+          }
+        }
+        ffSocket.send(JSON.stringify({ id, result }));
+      });
+      await NodeEvents.EventEmitter.once(ffSocket, "open");
+      const ffTab = await firefox.invoke("chat-a", { type: "open", url: "https://example.com/" });
+      const ffClicked = await firefox.invoke("chat-a", {
+        type: "click",
+        tabId: ffTab.tabId!,
+        x: 5,
+        y: 5,
+      });
+      expect(ffClicked.fileChooser).toEqual({ multiple: true, accept: ".png" });
+      expect(ffClicked.description).toContain("File chooser opened");
+      await firefox.invoke("chat-a", {
+        type: "upload",
+        tabId: ffTab.tabId!,
+        paths: [fileA],
+      });
+      const ffCancelled = await firefox.invoke("chat-a", {
+        type: "upload",
+        tabId: ffTab.tabId!,
+        paths: [],
+      });
+      expect(ffCancelled.description).toContain("Cancelled file chooser");
+      await firefox.invoke("chat-a", {
+        type: "upload",
+        tabId: ffTab.tabId!,
+        selector: "#hidden-upload",
+        paths: [fileA],
+      });
+      expect(ffActions.slice(1)).toEqual([
+        {
+          type: "upload",
+          files: [
+            {
+              name: "photo.png",
+              data: Buffer.from([1, 2, 3, 4]).toString("base64"),
+              mimeType: "image/png",
+            },
+          ],
+        },
+        {
+          type: "upload",
+          files: [],
+        },
+        {
+          type: "upload",
+          selector: "#hidden-upload",
+          files: [
+            {
+              name: "photo.png",
+              data: Buffer.from([1, 2, 3, 4]).toString("base64"),
+              mimeType: "image/png",
+            },
+          ],
+        },
+      ]);
+    } finally {
+      await NodeFSP.rm(tempDir, { recursive: true, force: true });
+    }
   });
 });

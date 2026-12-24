@@ -29,10 +29,10 @@ const localAgentBrowserEnabled = (): boolean => {
 };
 
 const pairedBrowserGuidance =
-  "status lists open web tabs (owned=true for this chat's tabs, owned=false for the user's open tabs). open creates a background tab (foreground=true to focus). navigate, snapshot (includeImage=true to see PNG, save=true to write PNG), click (ref or CSS viewport x,y, button, clickCount), hover, fill, type, select, scroll, drag, press, evaluate, wait_for, upload (file input ref and absolute local paths), activate, and close require tabId. Close tabs you opened when finished.";
+  "status lists open web tabs (owned=true for this chat's tabs, owned=false for user tabs). open makes a background tab (foreground=true to focus). navigate, snapshot (includeImage=true to see PNG, save=true to write PNG), click (ref or x,y, button, clickCount), hover, fill, type, select, scroll, drag, press, evaluate, wait_for, upload (absolute paths; omit ref/selector to answer an open fileChooser, [] cancels, or pass ref/selector for <input type=file>), activate, and close require tabId. File pickers from agent input are intercepted and reported as fileChooser. Close tabs you opened.";
 
 const chromiumGuidance =
-  "Chrome and Opera also support dialog (status reports pending dialogs), resize (omit width and height to reset), and set_appearance on the selected tab. Call diagnostics once to start collecting console and network errors, then call again to read them.";
+  "Chrome/Opera also support dialog (status reports pending dialogs), resize (omit width/height to reset), set_appearance, and diagnostics (call once to start, again to read).";
 
 export const ChromeTabTool = Tool.make("chrome_tab", {
   parameters,

@@ -1,3 +1,120 @@
+// Runs in the page's MAIN world to intercept file pickers during agent input.
+globalThis.seleFirefoxArmFileChooser = function armFileChooser(leaseMs) {
+  const key = Symbol.for("__seleFirefoxFileChooser");
+  let state = globalThis[key];
+  const isEnabledFileInput = (el) =>
+    Boolean(el) &&
+    el.nodeType === 1 &&
+    el.localName === "input" &&
+    String(el.type).toLowerCase() === "file" &&
+    !el.disabled;
+  const capture = (input) => {
+    state.pending = {
+      id:
+        typeof crypto?.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      input,
+      multiple: Boolean(input.multiple),
+      accept: String(input.accept ?? "").slice(0, 1024),
+      capturedAt: Date.now(),
+    };
+  };
+  if (!state) {
+    state = { until: 0, pending: null };
+    globalThis[key] = state;
+    const origClick = HTMLInputElement.prototype.click;
+    HTMLInputElement.prototype.click = function click() {
+      if (isEnabledFileInput(this) && Date.now() <= state.until) {
+        capture(this);
+        return;
+      }
+      return Reflect.apply(origClick, this, arguments);
+    };
+    const origShowPicker = HTMLInputElement.prototype.showPicker;
+    if (typeof origShowPicker === "function") {
+      HTMLInputElement.prototype.showPicker = function showPicker() {
+        if (isEnabledFileInput(this) && Date.now() <= state.until) {
+          capture(this);
+          return;
+        }
+        return Reflect.apply(origShowPicker, this, arguments);
+      };
+    }
+    document.addEventListener(
+      "click",
+      (event) => {
+        if (event.defaultPrevented || Date.now() > state.until) return;
+        const path =
+          typeof event.composedPath === "function" ? event.composedPath() : [event.target];
+        for (const node of path) {
+          if (isEnabledFileInput(node)) {
+            event.preventDefault();
+            capture(node);
+            return;
+          }
+          if (
+            node?.nodeType === 1 &&
+            node.localName === "label" &&
+            isEnabledFileInput(node.control)
+          ) {
+            event.preventDefault();
+            capture(node.control);
+            return;
+          }
+        }
+      },
+      false,
+    );
+  }
+  state.until = Date.now() + Number(leaseMs ?? 5000);
+  return true;
+};
+
+globalThis.seleFirefoxReadFileChooser = function readFileChooser() {
+  const state = globalThis[Symbol.for("__seleFirefoxFileChooser")];
+  const pending = state?.pending;
+  if (!pending) return null;
+  return {
+    id: pending.id,
+    multiple: Boolean(pending.multiple),
+    accept: pending.accept || "",
+    capturedAt: pending.capturedAt,
+  };
+};
+
+globalThis.seleFirefoxAnswerFileChooser = function answerFileChooser(expectedId, files) {
+  const state = globalThis[Symbol.for("__seleFirefoxFileChooser")];
+  const pending = state?.pending;
+  if (!pending || (expectedId && pending.id !== expectedId)) {
+    return { error: "The file picker is no longer active. Click the upload button again." };
+  }
+  const input = pending.input;
+  if (!files || files.length === 0) {
+    state.pending = null;
+    input.dispatchEvent(new Event("cancel", { bubbles: true }));
+    return { cancelled: true };
+  }
+  if (!input.multiple && files.length > 1) {
+    return { error: "This file picker accepts one file." };
+  }
+  const transfer = new DataTransfer();
+  for (const { name, data, mimeType } of files) {
+    transfer.items.add(
+      new File(
+        [Uint8Array.from(atob(data), (char) => char.charCodeAt(0))],
+        name,
+        mimeType ? { type: mimeType } : undefined,
+      ),
+    );
+  }
+  input.files = transfer.files;
+  state.pending = null;
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  input.dispatchEvent(new Event("change", { bubbles: true }));
+  return {};
+};
+
 // This function is serialized by Firefox and runs in the extension's isolated world.
 globalThis.seleFirefoxPageOperation = function operate(action, expectedUrl) {
   const failure = (error) => ({ error });
@@ -16,14 +133,58 @@ globalThis.seleFirefoxPageOperation = function operate(action, expectedUrl) {
   const excluded = "script,style,template,noscript,[hidden],[inert],[aria-hidden='true']";
 
   const snapshot = globalThis[snapshotKey];
-  const resolveRefElement = (ref) => {
+  const isEnabledFileInput = (element) =>
+    element instanceof HTMLInputElement &&
+    element.type === "file" &&
+    element.isConnected &&
+    !element.matches(":disabled");
+  const collectFileInputs = (root, seen = new Set()) => {
+    const found = [];
+    const visit = (node) => {
+      if (!node || seen.has(node)) return;
+      seen.add(node);
+      if (isEnabledFileInput(node)) found.push(node);
+      if (node.shadowRoot) visit(node.shadowRoot);
+      for (const child of node.children ?? []) visit(child);
+    };
+    visit(root);
+    return found;
+  };
+  const resolveFileInputElement = (element) => {
+    if (!element) return null;
+    if (isEnabledFileInput(element)) return element;
+    if (element instanceof HTMLLabelElement && isEnabledFileInput(element.control)) {
+      return element.control;
+    }
+    const label = element instanceof Element ? element.closest("label") : null;
+    if (label && isEnabledFileInput(label.control)) return label.control;
+    if (element instanceof Element) {
+      const nested = collectFileInputs(element);
+      if (nested.length === 1) return nested[0];
+    }
+    return null;
+  };
+  const queryFileInputs = (selector) => {
+    const matched = new Set();
+    const visit = (root) => {
+      for (const element of root.querySelectorAll(selector)) {
+        const input = resolveFileInputElement(element);
+        if (input) matched.add(input);
+      }
+      for (const element of root.querySelectorAll("*")) {
+        if (element.shadowRoot) visit(element.shadowRoot);
+      }
+    };
+    visit(document);
+    return Array.from(matched);
+  };
+  const resolveRefElement = (ref, allowHiddenFileInput = false) => {
     const element = snapshot?.url === location.href ? snapshot.refs.get(ref) : undefined;
-    if (
-      !element?.isConnected ||
-      element.matches(":disabled") ||
-      element.closest(excluded) ||
-      hidden(element)
-    ) {
+    if (!element?.isConnected || element.matches(":disabled")) return null;
+    if (allowHiddenFileInput && element instanceof HTMLInputElement && element.type === "file") {
+      return element;
+    }
+    if (element.closest(excluded) || hidden(element)) {
       return null;
     }
     return element;
@@ -143,6 +304,29 @@ globalThis.seleFirefoxPageOperation = function operate(action, expectedUrl) {
       }
       lines.push(line);
       length += line.length + 1;
+    }
+    if (!node) {
+      const seenRefs = new Set(refs.values());
+      let hiddenFiles = 0;
+      for (const input of collectFileInputs(document.body ?? document.documentElement)) {
+        if (seenRefs.has(input) || length >= 31_500 || hiddenFiles >= 10) continue;
+        hiddenFiles++;
+        const ref = `${prefix}-${refs.size + 1}`;
+        refs.set(ref, input);
+        const label = text(
+          input.getAttribute("aria-label") ||
+            Array.from(input.labels ?? [])
+              .map((item) => item.textContent)
+              .join(" ") ||
+            input.id ||
+            input.name,
+        );
+        const accept = input.accept ? ` accept=${JSON.stringify(input.accept)}` : "";
+        const multiple = input.multiple ? " multiple" : "";
+        const line = `[${ref}] "input:file" ${JSON.stringify(label)}${accept}${multiple}`;
+        lines.push(line);
+        length += line.length + 1;
+      }
     }
     if (node) lines.push("[truncated]");
     return {
@@ -309,18 +493,47 @@ globalThis.seleFirefoxPageOperation = function operate(action, expectedUrl) {
     return {};
   }
 
+  if (action.type === "find_file_input") {
+    try {
+      return { count: queryFileInputs(String(action.selector ?? "")).length };
+    } catch {
+      return failure("Invalid CSS selector.");
+    }
+  }
+
   if (action.type === "upload") {
-    const element = resolveRefElement(action.ref);
+    let element = null;
+    if (typeof action.selector === "string") {
+      let inputs;
+      try {
+        inputs = queryFileInputs(action.selector);
+      } catch {
+        return failure("Invalid CSS selector.");
+      }
+      if (inputs.length === 0) return failure("No file input matched that selector.");
+      if (inputs.length > 1) {
+        return failure(
+          "Selector matched multiple file inputs; use a more specific selector or ref.",
+        );
+      }
+      element = inputs[0];
+    } else if (typeof action.ref === "string") {
+      element = resolveFileInputElement(resolveRefElement(action.ref, true));
+    }
     if (!(element instanceof HTMLInputElement) || element.type !== "file") {
-      return failure("Use a reference to an enabled file input.");
+      return failure("Use a reference or CSS selector for an enabled file input.");
     }
     if (!element.multiple && action.files.length > 1) {
       return failure("This input accepts one file.");
     }
     const transfer = new DataTransfer();
-    for (const { name, data } of action.files) {
+    for (const { name, data, mimeType } of action.files) {
       transfer.items.add(
-        new File([Uint8Array.from(atob(data), (char) => char.charCodeAt(0))], name),
+        new File(
+          [Uint8Array.from(atob(data), (char) => char.charCodeAt(0))],
+          name,
+          mimeType ? { type: mimeType } : undefined,
+        ),
       );
     }
     element.files = transfer.files;
@@ -420,7 +633,7 @@ globalThis.seleFirefoxPageOperation = function operate(action, expectedUrl) {
   if (!target.dispatchEvent(event) || !keyDown || action.modifiers !== 0) return {};
   if (
     action.key === "Enter" &&
-    target.matches("button,[role='button'],a[href],input[type='submit']")
+    target.matches("button,[role='button'],a[href],input[type='submit'],input[type='file'],label")
   ) {
     target.click();
   } else if (action.key === "Enter" && target instanceof HTMLInputElement && target.form) {

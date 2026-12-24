@@ -118,4 +118,124 @@ describe("paired Chromium extension input", () => {
       { id: 11, owned: true },
     ]);
   });
+
+  it("intercepts file choosers during agent input, forwards them, and restores native pickers after the lease", async () => {
+    const tab = { id: 2, title: "Upload", url: "https://example.com/upload", active: false };
+    type Listener = (source: { tabId: number }, method: string, params: unknown) => void;
+    const listeners: Listener[] = [];
+    const commands: Array<{ method: string; params: Record<string, unknown> | undefined }> = [];
+    const timers: Array<{ fn: () => void; ms: number; cleared: boolean }> = [];
+    const sent: Array<Record<string, unknown>> = [];
+    const event = { addListener: () => {} };
+    const storage = { get: async () => ({}), set: async () => {}, setAccessLevel: async () => {} };
+
+    class FakeWebSocket {
+      static readonly OPEN = 1;
+      readyState = 1;
+      onopen: (() => void) | null = null;
+      onclose: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      onmessage: ((ev: { data: string }) => void) | null = null;
+      constructor() {
+        queueMicrotask(() => this.onopen?.());
+      }
+      send(data: string) {
+        sent.push(JSON.parse(data) as Record<string, unknown>);
+      }
+      close() {}
+    }
+
+    const context = NodeVM.runInNewContext(
+      `${await NodeFSP.readFile(background, "utf8")}\n({ handle, connect })`,
+      {
+        URL,
+        WebSocket: FakeWebSocket,
+        crypto: globalThis.crypto,
+        setInterval: () => 0,
+        clearInterval: () => {},
+        setTimeout: (fn: () => void, ms: number) => {
+          const entry = { fn, ms, cleared: false };
+          timers.push(entry);
+          return entry;
+        },
+        clearTimeout: (entry: { cleared: boolean } | null) => {
+          if (entry) entry.cleared = true;
+        },
+        chrome: {
+          alarms: { onAlarm: event, get: async () => undefined, create: async () => {} },
+          runtime: { onStartup: event, onInstalled: event, onMessage: event },
+          storage: { local: storage, session: storage },
+          tabs: {
+            create: async () => tab,
+            get: async () => tab,
+            onRemoved: event,
+          },
+          debugger: {
+            attach: async () => {},
+            detach: async () => {},
+            onEvent: { addListener: (listener: Listener) => listeners.push(listener) },
+            onDetach: event,
+            sendCommand: async (
+              { tabId }: { tabId: number },
+              method: string,
+              params?: Record<string, unknown>,
+            ) => {
+              commands.push({ method, params });
+              if (method === "Runtime.evaluate" && params?.expression === "0") {
+                for (const listener of listeners) {
+                  listener({ tabId }, "Page.fileChooserOpened", {
+                    frameId: "frame-1",
+                    mode: "selectMultiple",
+                    backendNodeId: 77,
+                  });
+                }
+              }
+              return {};
+            },
+          },
+        },
+      },
+    ) as {
+      handle: (method: string, params: Record<string, unknown>) => Promise<unknown>;
+      connect: (endpoint: string, reconnect?: boolean) => Promise<void>;
+    };
+
+    await context.connect("ws://127.0.0.1:12345/extension?token=abc", true);
+    await context.handle("createTab", { owner: "chat-a" });
+    await context.handle("executeCdp", {
+      owner: "chat-a",
+      tabId: tab.id,
+      method: "Input.dispatchMouseEvent",
+      params: { type: "mousePressed", button: "left" },
+    });
+    await context.handle("executeCdp", {
+      owner: "chat-a",
+      tabId: tab.id,
+      method: "Input.dispatchMouseEvent",
+      params: { type: "mouseReleased", button: "left" },
+    });
+
+    expect(commands).toContainEqual({
+      method: "Page.setInterceptFileChooserDialog",
+      params: { enabled: true },
+    });
+    expect(sent).toContainEqual({
+      event: {
+        type: "fileChooser",
+        tabId: tab.id,
+        frameId: "frame-1",
+        multiple: true,
+        backendNodeId: 77,
+      },
+    });
+
+    const leaseTimer = timers.findLast((timer) => !timer.cleared && timer.ms === 5000);
+    expect(leaseTimer).toBeDefined();
+    leaseTimer!.fn();
+
+    expect(commands).toContainEqual({
+      method: "Page.setInterceptFileChooserDialog",
+      params: { enabled: false },
+    });
+  });
 });

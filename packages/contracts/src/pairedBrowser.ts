@@ -66,7 +66,8 @@ export const PairedBrowserAction = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("upload"),
     ...Tab,
-    ref: Schema.String,
+    ref: Schema.optionalKey(Schema.String),
+    selector: Schema.optionalKey(Schema.String),
     paths: Schema.Array(Schema.String),
   }),
   Schema.Struct({
@@ -123,6 +124,12 @@ export const PairedBrowserAction = Schema.Union([
 ]);
 export type PairedBrowserAction = typeof PairedBrowserAction.Type;
 
+export const PairedBrowserFileChooser = Schema.Struct({
+  multiple: Schema.Boolean,
+  accept: Schema.optionalKey(Schema.String),
+});
+export type PairedBrowserFileChooser = typeof PairedBrowserFileChooser.Type;
+
 export const PairedBrowserTab = Schema.Struct({
   id: Schema.Int,
   url: Schema.String,
@@ -136,6 +143,7 @@ export const PairedBrowserTab = Schema.Struct({
       defaultPrompt: Schema.optionalKey(Schema.String),
     }),
   ),
+  fileChooser: Schema.optionalKey(PairedBrowserFileChooser),
 });
 export type PairedBrowserTab = typeof PairedBrowserTab.Type;
 
@@ -150,6 +158,7 @@ export const PairedBrowserResult = Schema.Struct({
   screenshot: Schema.optionalKey(PairedBrowserScreenshot),
   screenshotPath: Schema.optionalKey(Schema.String),
   viewport: Schema.optionalKey(Schema.Struct({ width: Schema.Int, height: Schema.Int })),
+  fileChooser: Schema.optionalKey(PairedBrowserFileChooser),
 });
 export type PairedBrowserResult = typeof PairedBrowserResult.Type;
 

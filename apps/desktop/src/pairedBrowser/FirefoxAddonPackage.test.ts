@@ -152,6 +152,92 @@ describe("Firefox add-on (.xpi) package", () => {
     });
   });
 
+  it("intercepts Firefox file choosers in MAIN world and answers or cancels them without ref", async () => {
+    const tab = { id: 7, title: "Upload", url: "https://example.com/upload", active: false };
+    const event = { addListener: () => {}, removeListener: () => {} };
+    const storage = { get: async () => ({}), set: async () => {} };
+    let pending: { id: string; multiple: boolean; accept: string; capturedAt: number } | null =
+      null;
+    const answered: Array<{ id: string; files: unknown }> = [];
+    const context = NodeVM.runInNewContext(
+      `${await NodeFSP.readFile(NodePath.join(extensionRoot, "firefox/firefox-page.js"), "utf8")}\n${await NodeFSP.readFile(NodePath.join(extensionRoot, "background.js"), "utf8")}\n({ handle })`,
+      {
+        URL,
+        crypto: globalThis.crypto,
+        browser: {
+          alarms: { onAlarm: event },
+          runtime: {
+            getURL: (path: string) =>
+              `moz-extension://4dfc482a-832c-41fd-96f2-79c2bbcf4d64/${path}`,
+            onStartup: event,
+            onInstalled: event,
+            onMessage: event,
+          },
+          storage: { local: storage, session: storage },
+          tabs: {
+            get: async () => tab,
+            query: async () => [tab],
+            onUpdated: event,
+            onRemoved: event,
+          },
+          scripting: {
+            executeScript: async (details: {
+              world?: string;
+              func: { name?: string };
+              args?: unknown[];
+            }) => {
+              if (details.world === "MAIN") {
+                if (details.func.name === "armFileChooser") return [{ frameId: 0, result: true }];
+                if (details.func.name === "readFileChooser") {
+                  return [{ frameId: 0, result: pending }];
+                }
+                if (details.func.name === "answerFileChooser") {
+                  const [expectedId, files] = details.args as [string, unknown[]];
+                  answered.push({ id: expectedId, files });
+                  pending = null;
+                  return [{ frameId: 0, result: files.length === 0 ? { cancelled: true } : {} }];
+                }
+              }
+              const [action] = details.args as [{ type: string }];
+              if (action.type === "click") {
+                pending = { id: "ff-chooser-1", multiple: true, accept: ".png", capturedAt: 100 };
+              }
+              return [{ frameId: 0, result: {} }];
+            },
+          },
+        },
+      },
+    ) as { handle: (method: string, params: Record<string, unknown>) => Promise<unknown> };
+
+    const clickResult = await context.handle("operateFirefox", {
+      owner: "chat-a",
+      tabId: tab.id,
+      action: { type: "click", x: 10, y: 10 },
+    });
+    expect(clickResult).toEqual({ fileChooser: { multiple: true, accept: ".png" } });
+
+    const tabs = await context.handle("getTabs", { owner: "chat-a" });
+    expect(tabs).toContainEqual(
+      expect.objectContaining({ id: tab.id, fileChooser: { multiple: true, accept: ".png" } }),
+    );
+
+    const files = [{ name: "a.png", data: "AQID", mimeType: "image/png" }];
+    await context.handle("operateFirefox", {
+      owner: "chat-a",
+      tabId: tab.id,
+      action: { type: "upload", files },
+    });
+    expect(answered).toEqual([{ id: "ff-chooser-1", files }]);
+
+    await expect(
+      context.handle("operateFirefox", {
+        owner: "chat-a",
+        tabId: tab.id,
+        action: { type: "upload", files },
+      }),
+    ).rejects.toThrow("No file picker is open");
+  });
+
   it("keeps the Firefox MV3 event page alive via a sub-30s alarm and parent API heartbeat", async () => {
     const event = { addListener: () => {}, removeListener: () => {} };
     let currentAlarm: { name: string; periodInMinutes: number } | undefined = {

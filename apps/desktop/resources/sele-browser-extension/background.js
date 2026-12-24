@@ -12,11 +12,15 @@ const tabOwners = new Map();
 const attached = new Set();
 const dialogs = new Map();
 const diagnostics = new Map();
+const fileChooserLeases = new Map();
+const firefoxArmedTabs = new Set();
 let connectionError = "";
 const PAIRING_KEY = "selePairingV1";
 const SESSION_KEY = "seleSharingV1";
 const RECONNECT_ALARM = "sele-reconnect";
 const RECONNECT_PERIOD_MINUTES = firefox ? 0.4 : 1;
+const FILE_CHOOSER_LEASE_MS = 5000;
+const FILE_CHOOSER_INPUT_LEASE_MS = 30000;
 let storageError = null;
 let writes = Promise.resolve();
 let savedSession = "";
@@ -187,7 +191,63 @@ const attach = async (id, owner) => {
     throw error;
   }
 };
+const clearFileChooserLease = (id, disable = false) => {
+  const lease = fileChooserLeases.get(id);
+  if (!lease) return;
+  if (lease.timer !== null && typeof clearTimeout === "function") clearTimeout(lease.timer);
+  fileChooserLeases.delete(id);
+  if (disable && attached.has(id)) {
+    void chrome.debugger
+      .sendCommand({ tabId: id }, "Page.setInterceptFileChooserDialog", { enabled: false })
+      .catch(() => {});
+  }
+};
+const triggersFileChooser = (method, params) =>
+  (method === "Input.dispatchMouseEvent" && params.type === "mousePressed") ||
+  (method === "Input.dispatchKeyEvent" && params.type === "keyDown") ||
+  params.userGesture === true;
+const holdFileChooserInterception = async (id, leaseMs) => {
+  let lease = fileChooserLeases.get(id);
+  if (!lease) {
+    try {
+      await chrome.debugger.sendCommand({ tabId: id }, "Page.setInterceptFileChooserDialog", {
+        enabled: true,
+      });
+    } catch {
+      return;
+    }
+    lease = { timer: null };
+    fileChooserLeases.set(id, lease);
+  }
+  if (lease.timer !== null && typeof clearTimeout === "function") clearTimeout(lease.timer);
+  lease.timer =
+    typeof setTimeout === "function"
+      ? setTimeout(() => clearFileChooserLease(id, true), leaseMs)
+      : null;
+};
+const settleFileChooser = async (id, params) => {
+  if (!fileChooserLeases.has(id)) return;
+  if (!(["mouseReleased", "keyUp"].includes(params.type) || params.userGesture === true)) return;
+  if (typeof setTimeout === "function") {
+    let timer = null;
+    await Promise.race([
+      chrome.debugger
+        .sendCommand({ tabId: id }, "Runtime.evaluate", { expression: "0" })
+        .catch(() => {}),
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, 250);
+      }),
+    ]);
+    if (timer !== null && typeof clearTimeout === "function") clearTimeout(timer);
+  } else {
+    await chrome.debugger
+      .sendCommand({ tabId: id }, "Runtime.evaluate", { expression: "0" })
+      .catch(() => {});
+  }
+  if (fileChooserLeases.has(id)) await holdFileChooserInterception(id, FILE_CHOOSER_LEASE_MS);
+};
 const detach = async (id) => {
+  clearFileChooserLease(id, false);
   if (!attached.has(id)) return;
   attached.delete(id);
   dialogs.delete(id);
@@ -213,6 +273,8 @@ async function disconnect() {
   shared.clear();
   blocked.clear();
   tabOwners.clear();
+  firefoxArmedTabs.clear();
+  for (const id of fileChooserLeases.keys()) clearFileChooserLease(id, false);
   previous?.close();
   const detachments = [...attached].map((id) => detach(id));
   try {
@@ -352,6 +414,52 @@ const firefoxOperate = (tabId, target, action, url) =>
     args: [action, url],
   });
 
+const firefoxMainScript = (tabId, target, func, args = []) =>
+  chrome.scripting.executeScript({
+    target: { tabId, ...target },
+    world: "MAIN",
+    func,
+    args,
+  });
+
+async function readFirefoxFileChooser(tabId) {
+  try {
+    const frames = await firefoxMainScript(
+      tabId,
+      { allFrames: true },
+      globalThis.seleFirefoxReadFileChooser,
+    );
+    let latest = null;
+    for (const frame of frames ?? []) {
+      const value = frame?.result;
+      if (!value || typeof value.id !== "string") continue;
+      if (!latest || (value.capturedAt ?? 0) >= (latest.capturedAt ?? 0)) {
+        latest = {
+          frameId: frame.frameId,
+          id: value.id,
+          multiple: Boolean(value.multiple),
+          ...(value.accept ? { accept: value.accept } : {}),
+          capturedAt: value.capturedAt ?? 0,
+        };
+      }
+    }
+    return latest;
+  } catch {
+    return null;
+  }
+}
+
+async function armFirefoxFileChooser(tabId, leaseMs) {
+  firefoxArmedTabs.add(tabId);
+  try {
+    await firefoxMainScript(tabId, { allFrames: true }, globalThis.seleFirefoxArmFileChooser, [
+      leaseMs,
+    ]);
+  } catch {
+    // Pages without a scriptable document cannot open file pickers.
+  }
+}
+
 function firefoxResult(result) {
   if (!result || result.error)
     throw new Error(
@@ -396,10 +504,21 @@ async function perform(method, params) {
         if (tabOwner && tabOwner !== owner) continue;
         const tab = navigationTab(raw);
         if (!isPageUrl(tab.url) && !tabOwner) continue;
+        let fileChooser;
+        if (firefox && firefoxArmedTabs.has(raw.id) && isPageUrl(tab.url)) {
+          const pending = await readFirefoxFileChooser(raw.id);
+          if (pending) {
+            fileChooser = {
+              multiple: pending.multiple,
+              ...(pending.accept ? { accept: pending.accept } : {}),
+            };
+          }
+        }
         tabs.push({
           ...(isPageUrl(tab.url)
             ? summary(tab)
             : { id: tab.id, title: "", url: "", active: tab.active }),
+          ...(fileChooser ? { fileChooser } : {}),
           owned: tabOwner === owner,
           ...(tabOwner ? { owner: tabOwner } : {}),
         });
@@ -444,6 +563,7 @@ async function perform(method, params) {
     await chrome.tabs.remove(id);
     shared.delete(id);
     tabOwners.delete(id);
+    firefoxArmedTabs.delete(id);
     await persistSession();
     return null;
   }
@@ -460,6 +580,7 @@ async function perform(method, params) {
     if (generation !== revision) throw new Error("Tab access was revoked.");
     if (method === "navigateFirefox") {
       if (!isPageUrl(params.url)) throw new Error("Unsupported navigation URL.");
+      firefoxArmedTabs.delete(id);
       return summary(navigationTab(await navigateFirefox(tab, params.url)));
     }
     if (method === "captureFirefox") {
@@ -500,10 +621,92 @@ async function perform(method, params) {
         );
       return { ...page, snapshot: snapshots.join("\n").slice(0, 32000) };
     }
+    if (action.type === "upload" && action.ref === undefined && action.selector === undefined) {
+      const pending = await readFirefoxFileChooser(id);
+      if (generation !== revision) throw new Error("Tab access was revoked.");
+      if (!pending) {
+        throw new Error(
+          `No file picker is open in Firefox tab ${id}. Click the page's upload button first, or pass ref or selector for an <input type="file">.`,
+        );
+      }
+      const [answered] = await firefoxMainScript(
+        id,
+        { frameIds: [pending.frameId] },
+        globalThis.seleFirefoxAnswerFileChooser,
+        [pending.id, action.files],
+      );
+      if (generation !== revision) throw new Error("Tab access was revoked.");
+      return firefoxResult(answered);
+    }
+    if (
+      action.type === "upload" &&
+      action.ref === undefined &&
+      typeof action.selector === "string"
+    ) {
+      const probeFrames = await firefoxOperate(
+        id,
+        { allFrames: true },
+        { type: "find_file_input", selector: action.selector },
+        null,
+      );
+      if (generation !== revision) throw new Error("Tab access was revoked.");
+      let matchedFrameId;
+      let totalMatches = 0;
+      for (const frame of probeFrames) {
+        if (frame.result?.error) throw new Error(frame.result.error);
+        const count = Number(frame.result?.count ?? 0);
+        if (count > 0) {
+          totalMatches += count;
+          matchedFrameId = frame.frameId;
+        }
+      }
+      if (totalMatches === 0) throw new Error("No file input matched that selector.");
+      if (totalMatches > 1) {
+        throw new Error(
+          "Selector matched multiple file inputs; use a more specific selector or ref.",
+        );
+      }
+      const [result] = await firefoxOperate(
+        id,
+        { frameIds: [matchedFrameId] },
+        action,
+        matchedFrameId === 0 ? tab.url : null,
+      );
+      if (generation !== revision) throw new Error("Tab access was revoked.");
+      return firefoxResult(result);
+    }
+    const armsChooser =
+      action.type === "click" ||
+      (action.type === "Input.dispatchKeyEvent" && action.eventType === "keyDown");
+    const settlesChooser = action.type === "click" || action.type === "Input.dispatchKeyEvent";
+    let beforeChooser = null;
+    if (settlesChooser) {
+      beforeChooser = await readFirefoxFileChooser(id);
+    }
+    if (armsChooser) {
+      await armFirefoxFileChooser(id, FILE_CHOOSER_INPUT_LEASE_MS);
+      if (generation !== revision) throw new Error("Tab access was revoked.");
+    }
     const target = firefoxTarget(action, tab.url);
     const [result] = await firefoxOperate(id, target.target, target.action, target.url);
     if (generation !== revision) throw new Error("Tab access was revoked.");
-    return firefoxResult(result);
+    const output = firefoxResult(result);
+    if (settlesChooser && firefoxArmedTabs.has(id)) {
+      if (action.type === "click" || action.eventType === "keyUp") {
+        await armFirefoxFileChooser(id, FILE_CHOOSER_LEASE_MS);
+      }
+      const afterChooser = await readFirefoxFileChooser(id);
+      if (afterChooser && afterChooser.id !== beforeChooser?.id) {
+        return {
+          ...output,
+          fileChooser: {
+            multiple: afterChooser.multiple,
+            ...(afterChooser.accept ? { accept: afterChooser.accept } : {}),
+          },
+        };
+      }
+    }
+    return output;
   }
   if (method === "getDiagnostics") {
     await attach(id, owner);
@@ -528,7 +731,14 @@ async function perform(method, params) {
   await attach(id, owner);
   if (generation !== revision) throw new Error("Tab access was revoked.");
   checkTabAccess(id, owner);
-  return (await chrome.debugger.sendCommand({ tabId: id }, params.method, command)) ?? {};
+  if (triggersFileChooser(params.method, command)) {
+    await holdFileChooserInterception(id, FILE_CHOOSER_INPUT_LEASE_MS);
+    if (generation !== revision) throw new Error("Tab access was revoked.");
+    checkTabAccess(id, owner);
+  }
+  const result = await chrome.debugger.sendCommand({ tabId: id }, params.method, command);
+  await settleFileChooser(id, command);
+  return result ?? {};
 }
 
 const cdpMethods = new Set([
@@ -556,7 +766,28 @@ const cdpMethods = new Set([
 if (!firefox) {
   chrome.debugger.onEvent.addListener(({ tabId }, method, params) => {
     if (!attached.has(tabId)) return;
-    if (method === "Page.frameNavigated") send({ event: { type: "message", tabId, method } });
+    if (method === "Page.frameNavigated") {
+      send({
+        event: {
+          type: "message",
+          tabId,
+          method,
+          frameId: params?.frame?.id,
+          isTopFrame: !params?.frame?.parentId,
+        },
+      });
+    }
+    if (method === "Page.fileChooserOpened" && Number.isInteger(params?.backendNodeId)) {
+      send({
+        event: {
+          type: "fileChooser",
+          tabId,
+          frameId: params.frameId,
+          multiple: params.mode === "selectMultiple",
+          backendNodeId: params.backendNodeId,
+        },
+      });
+    }
     if (method === "Page.javascriptDialogOpening") {
       dialogs.set(tabId, {
         type: params.type,
@@ -596,6 +827,7 @@ if (!firefox) {
     }
   });
   chrome.debugger.onDetach.addListener((source, reason) => {
+    clearFileChooserLease(source.tabId, false);
     if (!attached.delete(source.tabId)) return;
     dialogs.delete(source.tabId);
     diagnostics.delete(source.tabId);
@@ -609,6 +841,8 @@ if (!firefox) {
   });
 }
 chrome.tabs.onRemoved.addListener((id) => {
+  clearFileChooserLease(id, false);
+  firefoxArmedTabs.delete(id);
   if (shared.delete(id) || attached.has(id)) send({ event: { type: "detach", tabId: id } });
   tabOwners.delete(id);
   blocked.delete(id);

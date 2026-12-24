@@ -8,6 +8,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import {
   PairedBrowserTab,
   type PairedBrowserAction,
+  type PairedBrowserFileChooser,
   type PairedBrowserResult,
   type PairedBrowserScreenshot,
   type PairedBrowserSettingsState,
@@ -16,8 +17,12 @@ import * as Schema from "effect/Schema";
 
 import {
   BrowserAccessibility,
+  cancelFileChooserInBrowser,
   checkWaitConditionInBrowser,
   evaluateInBrowser,
+  readFileChooserAccept,
+  uploadFilesInBrowser,
+  type LocalUploadFile,
 } from "./BrowserAccessibility.ts";
 import {
   clickBrowserPoint,
@@ -54,20 +59,133 @@ const decodeCreatedTab = Schema.decodeUnknownSync(
 );
 const MAX_FIREFOX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
-async function readFirefoxUploadFiles(paths: ReadonlyArray<string>) {
-  const files: Array<{ name: string; data: string }> = [];
-  let remaining = MAX_FIREFOX_UPLOAD_BYTES;
+const MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
+  ".avif": "image/avif",
+  ".bmp": "image/bmp",
+  ".cjs": "text/javascript",
+  ".css": "text/css",
+  ".csv": "text/csv",
+  ".doc": "application/msword",
+  ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ".flac": "audio/flac",
+  ".gif": "image/gif",
+  ".gz": "application/gzip",
+  ".htm": "text/html",
+  ".html": "text/html",
+  ".ico": "image/x-icon",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".jsx": "text/javascript",
+  ".m4a": "audio/mp4",
+  ".md": "text/markdown",
+  ".mjs": "text/javascript",
+  ".mkv": "video/x-matroska",
+  ".mov": "video/quicktime",
+  ".mp3": "audio/mpeg",
+  ".mp4": "video/mp4",
+  ".odp": "application/vnd.oasis.opendocument.presentation",
+  ".ods": "application/vnd.oasis.opendocument.spreadsheet",
+  ".odt": "application/vnd.oasis.opendocument.text",
+  ".ogg": "audio/ogg",
+  ".otf": "font/otf",
+  ".pdf": "application/pdf",
+  ".png": "image/png",
+  ".ppt": "application/vnd.ms-powerpoint",
+  ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  ".rtf": "application/rtf",
+  ".svg": "image/svg+xml",
+  ".tar": "application/x-tar",
+  ".tsv": "text/tab-separated-values",
+  ".ts": "text/typescript",
+  ".tsx": "text/typescript",
+  ".ttf": "font/ttf",
+  ".txt": "text/plain",
+  ".wasm": "application/wasm",
+  ".wav": "audio/wav",
+  ".webm": "video/webm",
+  ".webp": "image/webp",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".xls": "application/vnd.ms-excel",
+  ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  ".xml": "application/xml",
+  ".yaml": "application/yaml",
+  ".yml": "application/yaml",
+  ".zip": "application/zip",
+};
+
+function mimeTypeForPath(filePath: string): string {
+  return MIME_BY_EXTENSION[NodePath.extname(filePath).toLowerCase()] ?? "";
+}
+
+async function inspectLocalUploadFiles(
+  paths: ReadonlyArray<string>,
+): Promise<Array<LocalUploadFile>> {
+  const files: Array<LocalUploadFile> = [];
   for (const path of paths) {
-    const stat = await NodeFSP.stat(path);
-    if (!stat.isFile() || stat.size > remaining) {
+    if (!NodePath.isAbsolute(path)) {
+      throw new Error("Upload paths must be absolute.");
+    }
+    let stat;
+    try {
+      stat = await NodeFSP.stat(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+        throw new Error(`Upload file not found: ${path}`, { cause: error });
+      }
+      throw new Error(`Unable to read upload file: ${path}`, { cause: error });
+    }
+    if (!stat.isFile()) {
+      throw new Error(`Upload path is not a regular file: ${path}`);
+    }
+    files.push({
+      path,
+      name: NodePath.basename(path),
+      size: stat.size,
+      lastModified: Math.trunc(stat.mtimeMs),
+      mimeType: mimeTypeForPath(path),
+    });
+  }
+  return files;
+}
+
+async function readFirefoxUploadFiles(localFiles: ReadonlyArray<LocalUploadFile>) {
+  const files: Array<{ name: string; data: string; mimeType: string }> = [];
+  let remaining = MAX_FIREFOX_UPLOAD_BYTES;
+  for (const file of localFiles) {
+    if (file.size > remaining) {
       throw new Error("Firefox upload requires regular files totaling at most 8 MiB.");
     }
-    const data = await NodeFSP.readFile(path);
+    const data = await NodeFSP.readFile(file.path);
     if (data.length > remaining) throw new Error("Firefox upload exceeds the 8 MiB limit.");
-    files.push({ name: NodePath.basename(path), data: data.toString("base64") });
+    files.push({ name: file.name, data: data.toString("base64"), mimeType: file.mimeType });
     remaining -= data.length;
   }
   return files;
+}
+
+function withFileChooserNote(
+  base: PairedBrowserResult,
+  fileChooser: PairedBrowserFileChooser | undefined,
+): PairedBrowserResult {
+  if (!fileChooser) return base;
+  const kind = fileChooser.multiple ? "multiple files" : "single file";
+  const acceptNote = fileChooser.accept ? `, accept=${JSON.stringify(fileChooser.accept)}` : "";
+  return {
+    ...base,
+    description: `${base.description} File chooser opened (${kind}${acceptNote}). Call upload with paths to attach files, or paths=[] to cancel.`,
+    fileChooser,
+  };
+}
+
+interface PendingFileChooser {
+  readonly backendNodeId: number;
+  readonly frameId: string | undefined;
+  readonly multiple: boolean;
+  accept: string | undefined;
+  acceptLoaded: boolean;
 }
 
 function navigationUrl(input: string): string {
@@ -116,6 +234,7 @@ export class PairedBrowserConnection {
   private lifecycle: Promise<unknown> = Promise.resolve();
   private nextId = 0;
   private readonly documents = new Map<number, BrowserAccessibility>();
+  private readonly fileChoosers = new Map<number, PendingFileChooser>();
 
   private readonly name: "Chrome" | "Opera" | "Firefox";
   private readonly store: PairingStore;
@@ -241,6 +360,7 @@ export class PairedBrowserConnection {
       if (this.socket !== socket) return;
       this.socket = undefined;
       this.documents.clear();
+      this.fileChoosers.clear();
       for (const settle of this.pending.values()) settle({ error: `${this.name} disconnected.` });
     });
     socket.on("message", (raw) => {
@@ -253,8 +373,30 @@ export class PairedBrowserConnection {
           this.pending.get(message.id)?.(message);
         } else if (message.event?.type === "detach") {
           this.documents.delete(message.event.tabId);
+          this.fileChoosers.delete(message.event.tabId);
+        } else if (message.event?.type === "fileChooser") {
+          if (
+            typeof message.event.tabId === "number" &&
+            typeof message.event.backendNodeId === "number"
+          ) {
+            this.fileChoosers.set(message.event.tabId, {
+              backendNodeId: message.event.backendNodeId,
+              frameId:
+                typeof message.event.frameId === "string" ? message.event.frameId : undefined,
+              multiple: message.event.multiple === true,
+              accept: undefined,
+              acceptLoaded: false,
+            });
+          }
         } else if (message.event?.method === "Page.frameNavigated") {
           this.documents.get(message.event.tabId)?.clear();
+          const chooser = this.fileChoosers.get(message.event.tabId);
+          if (
+            chooser &&
+            (message.event.isTopFrame !== false || message.event.frameId === chooser.frameId)
+          ) {
+            this.fileChoosers.delete(message.event.tabId);
+          }
         }
       } catch {
         socket.terminate();
@@ -330,14 +472,26 @@ export class PairedBrowserConnection {
       const tabs = await listAccessibleTabs();
       return {
         description: `${this.name} is connected. Tabs marked owned=true were opened by this chat; other tabs are open in the user's browser.`,
-        tabs: tabs.map(({ id, url, title, active, dialog, owner: tabOwner }) => ({
-          id,
-          url,
-          title,
-          ...(active !== undefined ? { active } : {}),
-          ...(dialog !== undefined ? { dialog } : {}),
-          owned: tabOwner === owner,
-        })),
+        tabs: tabs.map(({ id, url, title, active, dialog, fileChooser, owner: tabOwner }) => {
+          const pendingChooser = this.fileChoosers.get(id);
+          const reportedChooser: PairedBrowserFileChooser | undefined =
+            fileChooser ??
+            (pendingChooser
+              ? {
+                  multiple: pendingChooser.multiple,
+                  ...(pendingChooser.accept ? { accept: pendingChooser.accept } : {}),
+                }
+              : undefined);
+          return {
+            id,
+            url,
+            title,
+            ...(active !== undefined ? { active } : {}),
+            ...(dialog !== undefined ? { dialog } : {}),
+            ...(reportedChooser !== undefined ? { fileChooser: reportedChooser } : {}),
+            owned: tabOwner === owner,
+          };
+        }),
       };
     }
 
@@ -369,6 +523,7 @@ export class PairedBrowserConnection {
       const tabId = tab.id;
       try {
         this.documents.get(tabId)?.clear();
+        this.fileChoosers.delete(tabId);
         if (firefox) {
           await request("navigateFirefox", { owner, tabId, url });
         } else {
@@ -393,8 +548,12 @@ export class PairedBrowserConnection {
     }
 
     const { tabId } = action;
-    if (action.type === "upload" && !action.paths.every((path) => NodePath.isAbsolute(path))) {
-      throw new Error("Upload paths must be absolute.");
+    let uploadFiles: Array<LocalUploadFile> | undefined;
+    if (action.type === "upload") {
+      if (action.ref !== undefined && action.selector !== undefined) {
+        throw new Error("Provide either ref or selector, not both.");
+      }
+      uploadFiles = await inspectLocalUploadFiles(action.paths);
     }
     const targetTab = await requireTab(tabId);
 
@@ -417,14 +576,29 @@ export class PairedBrowserConnection {
       }
       await request("closeTab", { owner, tabId });
       this.documents.delete(tabId);
+      this.fileChoosers.delete(tabId);
       return { tabId, description: `Closed ${this.name} tab ${tabId}.` };
     }
 
     if (firefox) {
-      return this.invokeFirefox(request, owner, tabId, targetTab, action);
+      return this.invokeFirefox(request, owner, tabId, targetTab, action, uploadFiles);
     }
 
     const cdp = cdpFor(tabId);
+    const chooserBefore = this.fileChoosers.get(tabId);
+    const withNewFileChooser = async (base: PairedBrowserResult): Promise<PairedBrowserResult> => {
+      const chooserAfter = this.fileChoosers.get(tabId);
+      if (!chooserAfter || chooserAfter === chooserBefore) return base;
+      if (!chooserAfter.acceptLoaded) {
+        chooserAfter.accept = await readFileChooserAccept(cdp, chooserAfter.backendNodeId);
+        chooserAfter.acceptLoaded = true;
+      }
+      const fileChooser: PairedBrowserFileChooser = {
+        multiple: chooserAfter.multiple,
+        ...(chooserAfter.accept ? { accept: chooserAfter.accept } : {}),
+      };
+      return withFileChooserNote(base, fileChooser);
+    };
     switch (action.type) {
       case "snapshot": {
         await cdp("Page.enable");
@@ -486,12 +660,60 @@ export class PairedBrowserConnection {
       case "select":
         await this.requireDocument(tabId).select(action.ref, action.values);
         break;
-      case "upload":
-        await cdp("DOM.setFileInputFiles", {
-          backendNodeId: this.requireDocument(tabId).backendNodeId(action.ref),
-          files: action.paths,
-        });
+      case "upload": {
+        const files = uploadFiles!;
+        const readFile = (filePath: string) => NodeFSP.readFile(filePath);
+        if (action.ref === undefined && action.selector === undefined) {
+          const chooser = this.fileChoosers.get(tabId);
+          if (!chooser) {
+            throw new Error(
+              `No file picker is open in ${this.name} tab ${tabId}. Click the page's upload button first, or pass ref or selector for an <input type="file">.`,
+            );
+          }
+          if (files.length === 0) {
+            await cancelFileChooserInBrowser(cdp, chooser.backendNodeId);
+            this.fileChoosers.delete(tabId);
+            return { tabId, description: `Cancelled file chooser in ${this.name} tab ${tabId}.` };
+          }
+          if (files.length > 1 && !chooser.multiple) {
+            throw new Error("This file picker accepts one file.");
+          }
+          try {
+            await uploadFilesInBrowser(
+              cdp,
+              { kind: "backendNodeId", backendNodeId: chooser.backendNodeId },
+              files,
+              readFile,
+            );
+          } catch (error) {
+            if (
+              error instanceof Error &&
+              error.message.includes("file picker is no longer active")
+            ) {
+              this.fileChoosers.delete(tabId);
+            }
+            throw error;
+          }
+          this.fileChoosers.delete(tabId);
+          break;
+        }
+        if (action.selector !== undefined) {
+          await uploadFilesInBrowser(
+            cdp,
+            { kind: "selector", selector: action.selector },
+            files,
+            readFile,
+          );
+        } else {
+          await uploadFilesInBrowser(
+            cdp,
+            { kind: "ref", backendNodeId: this.requireDocument(tabId).backendNodeId(action.ref!) },
+            files,
+            readFile,
+          );
+        }
         break;
+      }
       case "resize":
         if (action.width === undefined && action.height === undefined) {
           await cdp("Emulation.clearDeviceMetricsOverride");
@@ -537,7 +759,11 @@ export class PairedBrowserConnection {
         break;
       case "evaluate": {
         const value = await evaluateInBrowser(cdp, action.expression);
-        return { tabId, description: `Evaluated script in ${this.name} tab ${tabId}.`, value };
+        return withNewFileChooser({
+          tabId,
+          description: `Evaluated script in ${this.name} tab ${tabId}.`,
+          value,
+        });
       }
       case "wait_for": {
         await waitForCondition(this.name, action.timeoutMs ?? 15_000, () =>
@@ -552,7 +778,10 @@ export class PairedBrowserConnection {
         });
         break;
     }
-    return { tabId, description: `${action.type} completed in ${this.name} tab ${tabId}.` };
+    return withNewFileChooser({
+      tabId,
+      description: `${action.type} completed in ${this.name} tab ${tabId}.`,
+    });
   }
 
   private async invokeFirefox(
@@ -564,6 +793,7 @@ export class PairedBrowserConnection {
       PairedBrowserAction,
       { type: "status" | "open" | "navigate" | "activate" | "close" }
     >,
+    uploadFiles?: ReadonlyArray<LocalUploadFile>,
   ): Promise<PairedBrowserResult> {
     if (action.type === "dialog") {
       throw new Error(
@@ -592,26 +822,39 @@ export class PairedBrowserConnection {
       return { tabId, description: `wait_for completed in Firefox tab ${tabId}.` };
     }
     if (action.type === "press") {
-      await pressBrowserKeys((method, params) => {
+      let openedChooser: PairedBrowserFileChooser | undefined;
+      await pressBrowserKeys(async (method, params) => {
         const { type: eventType, ...key } = params ?? {};
-        return request("operateFirefox", {
+        const step = await request<{ fileChooser?: PairedBrowserFileChooser }>("operateFirefox", {
           owner,
           tabId,
           action: { ...key, type: method, eventType },
         });
+        if (step?.fileChooser) openedChooser = step.fileChooser;
+        return (step ?? {}) as never;
       }, action.key);
-      return { tabId, description: `Pressed keys in Firefox tab ${tabId}.` };
+      return withFileChooserNote(
+        { tabId, description: `Pressed keys in Firefox tab ${tabId}.` },
+        openedChooser,
+      );
     }
-    const pageAction =
-      action.type === "upload"
-        ? { type: action.type, ref: action.ref, files: await readFirefoxUploadFiles(action.paths) }
-        : action;
+    let pageAction: Record<string, unknown> = action;
+    if (action.type === "upload") {
+      pageAction = {
+        type: "upload",
+        ...(action.ref !== undefined ? { ref: action.ref } : {}),
+        ...(action.selector !== undefined ? { selector: action.selector } : {}),
+        files: await readFirefoxUploadFiles(uploadFiles!),
+      };
+    }
     const result = await request<{
       snapshot?: string;
       url?: string;
       title?: string;
       viewport?: PairedBrowserResult["viewport"];
       value?: unknown;
+      fileChooser?: PairedBrowserFileChooser;
+      cancelled?: boolean;
     }>("operateFirefox", { owner, tabId, action: pageAction });
     if (action.type === "snapshot") {
       if (typeof result?.snapshot !== "string") {
@@ -638,7 +881,13 @@ export class PairedBrowserConnection {
     if (action.type === "diagnostics") {
       return { tabId, description: `Firefox tab ${tabId} network timings.`, value: result.value };
     }
-    return { tabId, description: `${action.type} completed in Firefox tab ${tabId}.` };
+    if (action.type === "upload" && result?.cancelled === true) {
+      return { tabId, description: `Cancelled file chooser in Firefox tab ${tabId}.` };
+    }
+    return withFileChooserNote(
+      { tabId, description: `${action.type} completed in Firefox tab ${tabId}.` },
+      result?.fileChooser,
+    );
   }
 
   private requireDocument(tabId: number): BrowserAccessibility {
