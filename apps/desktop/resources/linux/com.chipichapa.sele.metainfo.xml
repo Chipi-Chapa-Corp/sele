@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.13.0" date="2026-12-24">
+      <description>
+        <p>Synced with upstream T3 Code, adding cross-environment Sharing &amp; access management in Settings, row-based argument editing and per-project editing for MCP servers, MCP gateway and Simlock pools graduated out of Labs, applying a setting to every environment from the layers menu, removing projects from the Settings project list, OpenAI Sound clip playback in Codex threads, new Read Aloud voices with automatic audio.cpp updates, remembered pull request comment sort order, wider right-panel resize handle, major mobile Settings management upgrades (providers, ACP registry agents, ChatGPT sign-in, tools, and pairing links), and substantial tool-call rendering, terminal memory, and server performance improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
+      </description>
+    </release>
     <release version="4.12.1" date="2026-12-23">
       <description>
         <p>Fixed the Firefox/Zen MV3 browser extension (v1.2.1, Mozilla-signed) disconnecting every 30 seconds on idle by keeping the event page awake via a parent-process API heartbeat and a 24-second reconnect alarm.</p>
