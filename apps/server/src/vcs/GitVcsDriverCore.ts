@@ -3969,40 +3969,43 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
 
   const findBaseBranchForNoUpstream = Effect.fn("resolveBaseBranchForNoUpstream")(function* (
     cwd: string,
-    refName: string,
+    refName: string | null,
     options?: { readonly allowRemoteOfCurrent?: boolean },
     trace?: { dependsOnRemoteOfCurrent: boolean; degraded: boolean },
   ) {
-    const configuredBaseRef = yield* readConfigValue(cwd, `branch.${refName}.t3-merge-base-ref`);
-    if (
-      configuredBaseRef?.startsWith("refs/heads/") ||
-      configuredBaseRef?.startsWith("refs/remotes/")
-    ) {
-      const base = yield* resolveComparisonBaseRef(cwd, configuredBaseRef);
-      if (base !== null) {
-        const shortRef = configuredBaseRef.replace(/^refs\/remotes\//, "");
-        return {
-          ...base,
-          baseRef: (yield* branchExists(cwd, shortRef)) ? configuredBaseRef : shortRef,
-        };
+    let configuredBaseBranch = "";
+    if (refName !== null) {
+      const configuredBaseRef = yield* readConfigValue(cwd, `branch.${refName}.t3-merge-base-ref`);
+      if (
+        configuredBaseRef?.startsWith("refs/heads/") ||
+        configuredBaseRef?.startsWith("refs/remotes/")
+      ) {
+        const base = yield* resolveComparisonBaseRef(cwd, configuredBaseRef);
+        if (base !== null) {
+          const shortRef = configuredBaseRef.replace(/^refs\/remotes\//, "");
+          return {
+            ...base,
+            baseRef: (yield* branchExists(cwd, shortRef)) ? configuredBaseRef : shortRef,
+          };
+        }
       }
-    }
 
-    const configuredBaseBranch = (yield* readBranchBase(cwd, refName)) ?? "";
-    const configuredBase = yield* resolveComparisonBaseRef(cwd, configuredBaseBranch);
-    if (
-      configuredBase !== null &&
-      configuredBaseBranch.includes("/") &&
-      !configuredBaseBranch.startsWith("refs/") &&
-      (yield* branchExists(cwd, configuredBaseBranch))
-    ) {
-      const comparisonRef = `refs/heads/${configuredBaseBranch}`;
-      return { baseRef: comparisonRef, comparisonRef };
-    }
-    if (configuredBase !== null) return configuredBase;
-    if (configuredBaseBranch.length > 0 && configuredBaseBranch !== refName) {
-      const trackedBase = yield* resolveTrackedRemoteBaseRef(cwd, configuredBaseBranch);
-      if (trackedBase !== null) return trackedBase;
+      configuredBaseBranch = (yield* readBranchBase(cwd, refName)) ?? "";
+      const configuredBase = yield* resolveComparisonBaseRef(cwd, configuredBaseBranch);
+      if (
+        configuredBase !== null &&
+        configuredBaseBranch.includes("/") &&
+        !configuredBaseBranch.startsWith("refs/") &&
+        (yield* branchExists(cwd, configuredBaseBranch))
+      ) {
+        const comparisonRef = `refs/heads/${configuredBaseBranch}`;
+        return { baseRef: comparisonRef, comparisonRef };
+      }
+      if (configuredBase !== null) return configuredBase;
+      if (configuredBaseBranch.length > 0 && configuredBaseBranch !== refName) {
+        const trackedBase = yield* resolveTrackedRemoteBaseRef(cwd, configuredBaseBranch);
+        if (trackedBase !== null) return trackedBase;
+      }
     }
 
     const primaryRemoteName = yield* findPrimaryRemoteName(cwd).pipe(
@@ -7780,20 +7783,17 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
   ) {
     const upstreamRef =
       explicitBaseRef === "@{upstream}" ? yield* readCurrentUpstreamRef(cwd) : null;
-    if (explicitBaseRef === "@{upstream}" && upstreamRef === null) {
-      return yield* new GitCommandError({
-        ...gitCommandContext({
-          operation: "GitVcsDriver.resolveReviewMergeBase",
-          cwd,
-          args: ["rev-parse", "--symbolic-full-name", "@{upstream}"],
-        }),
-        detail: "No upstream is available for this branch. Choose a comparison branch.",
-      });
-    }
+    const isUpstreamFallback = explicitBaseRef === "@{upstream}" && upstreamRef === null;
+    const fallbackBranch = isUpstreamFallback
+      ? (branch ??
+        (yield* readCurrentBranch("GitVcsDriver.resolveReviewMergeBase.branch", cwd).pipe(
+          Effect.orElseSucceed(() => null),
+        )))
+      : branch;
     const base =
       upstreamRef !== null
         ? { baseRef: upstreamRef, comparisonRef: "@{upstream}" }
-        : explicitBaseRef !== undefined
+        : explicitBaseRef !== undefined && !isUpstreamFallback
           ? ((yield* resolveComparisonBaseRef(cwd, explicitBaseRef)) ?? {
               baseRef: explicitBaseRef,
               comparisonRef:
@@ -7801,11 +7801,15 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
                   ? `refs/heads/${explicitBaseRef}`
                   : explicitBaseRef,
             })
-          : branch
-            ? yield* resolveBaseBranchForNoUpstream(cwd, branch, {
+          : fallbackBranch
+            ? yield* resolveBaseBranchForNoUpstream(cwd, fallbackBranch, {
                 allowRemoteOfCurrent: true,
               }).pipe(Effect.orElseSucceed(() => null))
-            : null;
+            : isUpstreamFallback
+              ? yield* findBaseBranchForNoUpstream(cwd, null, {
+                  allowRemoteOfCurrent: true,
+                }).pipe(Effect.orElseSucceed(() => null))
+              : null;
     if (base === null) return { baseRef: null, mergeBase: "HEAD" };
     const { baseRef, comparisonRef } = base;
     const args = ["merge-base", "--end-of-options", comparisonRef, "HEAD"];
@@ -7820,7 +7824,7 @@ export const makeGitVcsDriverCore = Effect.fn("makeGitVcsDriverCore")(function* 
         ["rev-parse", "--verify", "--quiet", "HEAD"],
         { allowNonZeroExit: true },
       );
-      if (explicitBaseRef === undefined && head.exitCode !== 0) {
+      if ((explicitBaseRef === undefined || isUpstreamFallback) && head.exitCode !== 0) {
         return { baseRef: null, mergeBase: "HEAD" };
       }
       return yield* new GitCommandError({

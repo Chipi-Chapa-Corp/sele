@@ -6424,41 +6424,98 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
       }),
     );
 
-    it.effect("Changes compares against the tracked branch when Upstream is selected", () =>
-      Effect.gen(function* () {
-        const cwd = yield* makeTmpDir();
-        const remote = yield* makeTmpDir();
-        yield* initRepoWithCommit(cwd);
-        const driver = yield* GitVcsDriver.GitVcsDriver;
-        yield* git(cwd, ["checkout", "-b", "feature"]);
-        yield* git(remote, ["init", "--bare"]);
-        yield* git(cwd, ["remote", "add", "origin", remote]);
-        const getPreview = () =>
-          driver.getReviewDiffPreview({ cwd, baseRef: "@{upstream}", sourceKind: "branch-range" });
-        const missing = yield* getPreview().pipe(Effect.flip);
-        assert.include(missing.detail, "No upstream is available");
+    it.effect(
+      "Changes falls back to parent or remote default branch when Upstream is selected without a tracked branch",
+      () =>
+        Effect.gen(function* () {
+          const cwd = yield* makeTmpDir();
+          const remote = yield* makeTmpDir();
+          const { initialBranch } = yield* initRepoWithCommit(cwd);
+          const driver = yield* GitVcsDriver.GitVcsDriver;
+          yield* git(remote, ["init", "--bare"]);
+          yield* git(cwd, ["remote", "add", "origin", remote]);
+          yield* git(cwd, ["push", "origin", `${initialBranch}:refs/heads/trunk`]);
+          yield* git(cwd, [
+            "symbolic-ref",
+            "refs/remotes/origin/HEAD",
+            "refs/remotes/origin/trunk",
+          ]);
+          yield* git(cwd, ["checkout", "-b", "parent"]);
+          yield* writeTextFile(cwd, "parent.txt", "parent work\n");
+          yield* git(cwd, ["add", "parent.txt"]);
+          yield* git(cwd, ["commit", "-m", "Parent work"]);
 
-        yield* writeTextFile(cwd, "pushed.txt", "already on the remote\n");
-        yield* git(cwd, ["add", "pushed.txt"]);
-        yield* git(cwd, ["commit", "-m", "Published work"]);
-        yield* git(cwd, ["push", "-u", "origin", "HEAD:refs/heads/published"]);
-        yield* writeTextFile(cwd, "unpushed.txt", "still local\n");
-        yield* git(cwd, ["add", "unpushed.txt"]);
-        yield* git(cwd, ["commit", "-m", "Local work"]);
+          yield* git(cwd, ["checkout", "-b", "feature"]);
+          yield* writeTextFile(cwd, "parent.txt", "parent work\nfeature edit\n");
+          yield* writeTextFile(cwd, "pushed.txt", "already on the remote\n");
+          yield* git(cwd, ["add", "parent.txt", "pushed.txt"]);
+          yield* git(cwd, ["commit", "-m", "Published work"]);
 
-        const preview = yield* getPreview();
-        const comparison = preview.sources.find((source) => source.kind === "branch-range");
-        assert.strictEqual(comparison?.baseRef, "origin/published");
-        assert.deepStrictEqual(
-          comparison?.files?.map((file) => file.path),
-          ["unpushed.txt"],
-        );
-        const log = yield* driver.getReviewBranchCommits({ cwd, baseRef: "@{upstream}" });
-        assert.deepStrictEqual(
-          log.commits.map((commit) => commit.subject),
-          ["Local work"],
-        );
-      }),
+          const getPreview = () =>
+            driver.getReviewDiffPreview({
+              cwd,
+              baseRef: "@{upstream}",
+              sourceKind: "branch-range",
+            });
+
+          const remoteDefaultPreview = yield* getPreview();
+          const remoteDefaultComparison = remoteDefaultPreview.sources.find(
+            (source) => source.kind === "branch-range",
+          );
+          assert.strictEqual(remoteDefaultComparison?.baseRef, "origin/trunk");
+          assert.deepStrictEqual(
+            remoteDefaultComparison?.files?.map((file) => file.path),
+            ["parent.txt", "pushed.txt"],
+          );
+          const remoteDefaultLog = yield* driver.getReviewBranchCommits({
+            cwd,
+            baseRef: "@{upstream}",
+          });
+          assert.deepStrictEqual(
+            remoteDefaultLog.commits.map((commit) => commit.subject),
+            ["Published work", "Parent work"],
+          );
+
+          yield* git(cwd, ["config", "branch.feature.t3-merge-base", "parent"]);
+          const parentPreview = yield* getPreview();
+          const parentComparison = parentPreview.sources.find(
+            (source) => source.kind === "branch-range",
+          );
+          assert.strictEqual(parentComparison?.baseRef, "parent");
+          assert.deepStrictEqual(
+            parentComparison?.files?.map((file) => file.path),
+            ["parent.txt", "pushed.txt"],
+          );
+          const fileContents = yield* driver.getReviewDiffFileContents({
+            cwd,
+            sourceKind: "branch-range",
+            baseRef: "@{upstream}",
+            headRef: "feature",
+            oldPath: "parent.txt",
+            newPath: "parent.txt",
+            changeType: "change",
+          });
+          assert.strictEqual(fileContents.oldContents, "parent work\n");
+          assert.strictEqual(fileContents.newContents, "parent work\nfeature edit\n");
+
+          yield* git(cwd, ["push", "-u", "origin", "HEAD:refs/heads/published"]);
+          yield* writeTextFile(cwd, "unpushed.txt", "still local\n");
+          yield* git(cwd, ["add", "unpushed.txt"]);
+          yield* git(cwd, ["commit", "-m", "Local work"]);
+
+          const preview = yield* getPreview();
+          const comparison = preview.sources.find((source) => source.kind === "branch-range");
+          assert.strictEqual(comparison?.baseRef, "origin/published");
+          assert.deepStrictEqual(
+            comparison?.files?.map((file) => file.path),
+            ["unpushed.txt"],
+          );
+          const log = yield* driver.getReviewBranchCommits({ cwd, baseRef: "@{upstream}" });
+          assert.deepStrictEqual(
+            log.commits.map((commit) => commit.subject),
+            ["Local work"],
+          );
+        }),
     );
 
     it.effect("Changes does not show newer base commits as deletions", () =>
