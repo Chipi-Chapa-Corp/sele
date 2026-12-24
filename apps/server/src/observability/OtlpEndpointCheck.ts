@@ -1,7 +1,7 @@
-import type { OtlpEndpointCheckInput, OtlpEndpointCheckResult } from "@t3tools/contracts";
+import type { OtlpEndpointCheckInput, OtlpEndpointCheckResult } from "@t3tools/contracts/server";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import { constant } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 
 export class OtlpEndpointCheck extends Context.Service<
@@ -12,5 +12,5 @@ export class OtlpEndpointCheck extends Context.Service<
 >()("t3/observability/OtlpEndpointCheck") {}
 
 export const layer = Layer.succeed(OtlpEndpointCheck, {
-  check: constant(Effect.succeed({ _tag: "Unreachable", timedOut: false } as const)),
+  check: Function.constant(Effect.succeed({ _tag: "Unreachable", timedOut: false } as const)),
 });

@@ -1,15 +1,15 @@
 import "~/index.css";
 
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ProviderDriverKind,
   ProviderInstanceId,
-  type ProviderAuthState,
-  type ProviderInstallState,
   type ProviderInstanceMutation,
-  type ServerProvider,
-} from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+} from "@t3tools/contracts/providerInstance";
+import type { ProviderAuthState, ProviderInstallState } from "@t3tools/contracts/providerSetup";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useState } from "react";
 import { page, userEvent } from "vite-plus/test/browser";
 import { describe, expect, it, vi } from "vite-plus/test";

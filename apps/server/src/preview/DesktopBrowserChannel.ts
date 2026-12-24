@@ -3,16 +3,18 @@
 import * as NodeStream from "@effect/platform-node/NodeStream";
 import * as NodeSocketServer from "@effect/platform-node/NodeSocketServer";
 import {
-  type ComputerUseAction,
-  type ComputerUseResult,
   DesktopBrowserCommand,
   DesktopBrowserEvent,
-  type DesktopBrowserCommand as DesktopBrowserCommandType,
-  type PreviewAutomationLoadError,
   DesktopPairedBrowserEvent,
+  type DesktopBrowserCommand as DesktopBrowserCommandType,
   type DesktopPairedBrowserEvent as DesktopPairedBrowserEventType,
-  type PairedBrowserResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/desktopBrowser";
+import type {
+  ComputerUseAction,
+  ComputerUseResult,
+  PairedBrowserResult,
+} from "@t3tools/contracts/pairedBrowser";
+import type { PreviewAutomationLoadError } from "@t3tools/contracts/previewAutomation";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -81,7 +83,7 @@ export class DesktopBrowserChannel extends Context.Service<
     readonly attached: Stream.Stream<DesktopTabKey>;
     readonly isAttached: (key: DesktopTabKey) => Effect.Effect<boolean>;
     /** Whether a desktop window draws the tab on screen, which no streamed viewer counts. */
-    readonly isShown: (key: DesktopTabKey) => boolean;
+    readonly isShown: (key: DesktopTabKey, ifUnknown?: boolean) => boolean;
     /** Whether the desktop app itself records the tab, which it can do while the tab is hidden. */
     readonly isRecording: (key: DesktopTabKey) => boolean;
     /** Resolves true once the tab is shown, or false on timeout. */
@@ -309,7 +311,7 @@ export const makeFromInput = Effect.fn("DesktopBrowserChannel.makeFromInput")(fu
     return `ws://127.0.0.1:${address.port}/${secret}`;
   });
 
-  const isShown = (key: DesktopTabKey) => shownTabs.get(keyOf(key)) ?? true;
+  const isShown = (key: DesktopTabKey, ifUnknown = true) => shownTabs.get(keyOf(key)) ?? ifUnknown;
 
   return DesktopBrowserChannel.of({
     available: true,
@@ -347,7 +349,7 @@ export const makeFromInput = Effect.fn("DesktopBrowserChannel.makeFromInput")(fu
       return Effect.scoped(
         Effect.gen(function* () {
           const subscription = yield* PubSub.subscribe(shownReports);
-          if (isShown(key)) return true;
+          if (isShown(key, false)) return true;
           return yield* Stream.fromSubscription(subscription).pipe(
             Stream.filter((id) => id === keyOf(key)),
             Stream.runHead,

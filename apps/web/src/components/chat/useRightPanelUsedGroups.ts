@@ -4,7 +4,8 @@ import {
   immediateThreadRelationships,
   isParentThreadRelationship,
 } from "@t3tools/client-runtime/state/thread-relationships";
-import type { ClientSettings, EnvironmentId, ServerSettings, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ClientSettings, ServerSettings } from "@t3tools/contracts/settings";
 import { useMessages } from "gt-react";
 
 import { useThreadDiscoveredPorts } from "../../portDiscoveryState";

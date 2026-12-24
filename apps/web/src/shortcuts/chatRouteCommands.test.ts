@@ -1,4 +1,5 @@
-import { DEFAULT_CLIENT_SETTINGS, EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -9,7 +10,7 @@ import * as settings from "../hooks/useSettings";
 import * as storage from "../hooks/useLocalStorage";
 import * as entities from "../state/entities";
 import * as projectsState from "../state/projects";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { makeThreadFixture } from "../test-fixtures";
 import type { Project } from "../types";
 import { installChatRouteCommands } from "./chatRouteCommands";

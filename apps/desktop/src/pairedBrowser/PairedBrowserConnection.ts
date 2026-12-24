@@ -11,7 +11,7 @@ import {
   type PairedBrowserResult,
   type PairedBrowserScreenshot,
   type PairedBrowserSettingsState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pairedBrowser";
 import * as Schema from "effect/Schema";
 
 import {

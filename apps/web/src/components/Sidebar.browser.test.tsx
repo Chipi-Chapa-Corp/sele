@@ -17,21 +17,15 @@ import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import { sortSettledThreads } from "@t3tools/client-runtime/state/thread-sort";
 import * as shelfHooks from "../state/olderSettledShelf";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  PersistedClientSettings,
-  EnvironmentId,
-  IssueTrackerKind,
-  ProjectId,
-  ProviderInstanceId,
-  SourceControlProviderKind,
-  RunId,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { DEFAULT_CLIENT_SETTINGS, PersistedClientSettings } from "@t3tools/contracts/settings";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { resolveSidebarRowLayout } from "./sidebar/sidebarRowLayout";
 import { isMacPlatform } from "@t3tools/shared/keybindings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { useState } from "react";
@@ -652,6 +646,7 @@ describe("sidebar render isolation", () => {
         <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
       </SidebarProvider>,
     );
+    await userEvent.click(screen.getByRole("button", { name: "Search threads" }));
     using _timers = fakeTimers();
     const search = screen.getByRole("combobox", { name: "Search threads" });
     await userEvent.fill(search, "Threa");
@@ -1926,7 +1921,7 @@ describe("sidebar compact rows and project grouping", () => {
     )!;
     expect(workingHeader).not.toBeNull();
     const settledHeader = screen.container.querySelector<HTMLElement>(
-      '[data-sidebar-row="shelf:settled"]',
+      '[data-testid="sidebar-settled-header"]',
     )!;
     expect(settledHeader).not.toBeNull();
     expect(

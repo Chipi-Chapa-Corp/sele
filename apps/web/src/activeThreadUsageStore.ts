@@ -1,4 +1,4 @@
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { create } from "zustand";
 
 import type { ThreadDetailsUsageInput } from "./components/chat/ThreadDetailsUsage";

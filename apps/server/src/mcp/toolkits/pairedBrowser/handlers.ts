@@ -1,9 +1,9 @@
-import {
-  type ComputerUseAction,
-  OrchestratorMcpFailure,
-  type PairedBrowser,
-  type PairedBrowserAction,
-} from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type {
+  ComputerUseAction,
+  PairedBrowser,
+  PairedBrowserAction,
+} from "@t3tools/contracts/pairedBrowser";
 import * as Effect from "effect/Effect";
 
 import { DesktopBrowserChannel } from "../../../preview/DesktopBrowserChannel.ts";

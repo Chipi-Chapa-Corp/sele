@@ -1,12 +1,12 @@
 import type {
   ServerSetTelemetryTierInput,
-  ServerSettingsError,
   ServerTelemetryStatus,
   TelemetryLockedError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
+import type { ServerSettingsError } from "@t3tools/contracts/settings";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import { constant } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
@@ -49,10 +49,10 @@ export class AnalyticsService extends Context.Service<
 export const layer = Layer.succeed(AnalyticsService, {
   status: Effect.succeed(DISABLED_TELEMETRY_STATUS),
   statusChanges: Stream.concat(Stream.make(DISABLED_TELEMETRY_STATUS), Stream.never),
-  record: constant(Effect.succeed(false)),
-  recordError: constant(Effect.succeed(false)),
-  setTier: constant(Effect.succeed(DISABLED_TELEMETRY_STATUS)),
+  record: Function.constant(Effect.succeed(false)),
+  recordError: Function.constant(Effect.succeed(false)),
+  setTier: Function.constant(Effect.succeed(DISABLED_TELEMETRY_STATUS)),
   flush: Effect.void,
-  recordOwners: constant(Effect.void),
-  watchOwners: constant(Effect.void),
+  recordOwners: Function.constant(Effect.void),
+  watchOwners: Function.constant(Effect.void),
 });

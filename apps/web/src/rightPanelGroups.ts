@@ -1,4 +1,5 @@
-import type { RightPanelGroupVisibility, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RightPanelGroupVisibility } from "@t3tools/contracts/settings";
 import type { RightPanelKind, RightPanelSurface } from "./rightPanelStore";
 
 export const RIGHT_PANEL_GROUPS = [

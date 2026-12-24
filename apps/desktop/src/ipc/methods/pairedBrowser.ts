@@ -3,7 +3,7 @@ import {
   ComputerUseSettingsState,
   PairedBrowserSettingsRequest,
   PairedBrowserSettingsState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pairedBrowser";
 import * as Effect from "effect/Effect";
 
 import { ComputerUseHost } from "../../pairedBrowser/ComputerUseHost.ts";

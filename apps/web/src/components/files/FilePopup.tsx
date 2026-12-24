@@ -1,11 +1,8 @@
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
-import type {
-  EditorId,
-  EnvironmentId,
-  ProjectId,
-  ResolvedKeybindingsConfig,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { EditorId } from "@t3tools/contracts/editor";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import * as Schema from "effect/Schema";
 import { useGT } from "gt-react";
@@ -14,6 +11,7 @@ import { type CSSProperties, lazy, type ReactNode, Suspense, useRef, useState } 
 
 import type { DraftId } from "~/composerDraftStore";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { useWorkspaceMutationId } from "~/hooks/useWorkspaceRevision";
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -65,7 +63,6 @@ export function FilePopupHost(props: {
   readonly composerDraftTarget: ScopedThreadRef | DraftId;
   readonly keybindings: ResolvedKeybindingsConfig;
   readonly availableEditors: ReadonlyArray<EditorId>;
-  readonly workspaceMutationId: string | null;
   readonly pendingSurfaceIds: ReadonlySet<string>;
   readonly onPendingChange: (relativePath: string, pending: boolean) => void;
 }) {
@@ -74,6 +71,7 @@ export function FilePopupHost(props: {
   const surface = useRightPanelStore((state) =>
     state.filePopup?.threadKey === threadKey ? state.filePopup.surface : null,
   );
+  const workspaceMutationId = useWorkspaceMutationId(surface !== null ? props.threadRef : null);
   const nativeTitlebarHeight = useNativeTitlebarHeight();
   const popupRef = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -183,7 +181,7 @@ export function FilePopupHost(props: {
                   folderTrail={surface.folderTrail}
                   onPendingChange={props.onPendingChange}
                   selectedFilePending={props.pendingSurfaceIds.has(surface.id)}
-                  workspaceMutationId={props.workspaceMutationId}
+                  workspaceMutationId={workspaceMutationId}
                   headerActions={headerActions}
                 />
               </Suspense>

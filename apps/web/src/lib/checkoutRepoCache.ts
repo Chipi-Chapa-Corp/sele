@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 // Remember non-Git checkouts to avoid flashing Git UI before delayed Git status arrives.
 const sessionCheckoutIsRepo = new Map<string, boolean>();

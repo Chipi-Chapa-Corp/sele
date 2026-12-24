@@ -1,12 +1,14 @@
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
   ComputerUseAction,
   ComputerUseResult,
-  OrchestratorMcpFailure,
   PairedBrowserAction,
   PairedBrowserResult,
-  PreviewAutomationUnavailableError,
-} from "@t3tools/contracts";
-import { McpSchema, Tool, Toolkit } from "effect/ai";
+} from "@t3tools/contracts/pairedBrowser";
+import { PreviewAutomationUnavailableError } from "@t3tools/contracts/previewAutomation";
+import * as McpSchema from "effect/ai/McpSchema";
+import * as Tool from "effect/ai/Tool";
+import * as Toolkit from "effect/ai/Toolkit";
 import * as Context from "effect/Context";
 import * as Fiber from "effect/Fiber";
 import * as Schema from "effect/Schema";

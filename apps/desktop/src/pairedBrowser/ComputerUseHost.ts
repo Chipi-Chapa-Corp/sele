@@ -9,7 +9,7 @@ import type {
   ComputerUseResult,
   ComputerUseSettingsRequest,
   ComputerUseSettingsState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pairedBrowser";
 import {
   FLATPAK_HOST_DEFAULT_PATH,
   buildFlatpakHostSpawn,

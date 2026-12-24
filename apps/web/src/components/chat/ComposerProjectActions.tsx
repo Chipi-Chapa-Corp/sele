@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProjectScript } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectScript } from "@t3tools/contracts/project";
 
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
 import ProjectScriptsControl, {

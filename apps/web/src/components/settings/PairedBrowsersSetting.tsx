@@ -4,7 +4,7 @@ import type {
   PairedBrowser,
   PairedBrowserSettingsRequest,
   PairedBrowserSettingsState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pairedBrowser";
 import { T, useGT, Var } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 

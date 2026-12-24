@@ -14,7 +14,8 @@ import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import * as Tracer from "effect/Tracer";
-import type { OtlpResource, OtlpTracer } from "effect/observability";
+import type * as OtlpResource from "effect/observability/OtlpResource";
+import type * as OtlpTracer from "effect/observability/OtlpTracer";
 
 import { makeAsyncRotatingFileSink } from "./logging.ts";
 import { keepRoutineSample, ROUTINE_ATTRIBUTE, SLOW_ROUTINE_SPAN_NANOS } from "./routineSpan.ts";

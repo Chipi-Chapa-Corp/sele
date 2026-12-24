@@ -1,4 +1,4 @@
-import type { ServerProviderResetCredits } from "@t3tools/contracts";
+import type { ServerProviderResetCredits } from "@t3tools/contracts/providerUsageLimits";
 
 export function expiringCodexReset(credits: ServerProviderResetCredits | undefined, now: number) {
   if (!credits?.nextCreditId || !credits.nextExpiresAt || credits.availableCount < 1) return null;
