@@ -451,7 +451,7 @@ it("exposes Subagents in the right panel, hides unused tabs, and omits the threa
     ...DEFAULT_CLIENT_SETTINGS,
     onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
   });
-  await page.viewport(1400, 900);
+  await page.viewport(1920, 900);
   const parentRef = scopeThreadRef(ENVIRONMENT_ID, parent.id);
   useRightPanelStore.getState().open(parentRef, "diff");
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${parent.id}`);
@@ -464,6 +464,12 @@ it("exposes Subagents in the right panel, hides unused tabs, and omits the threa
   await expect
     .element(page.getByRole("button", { name: "Toggle thread details panel", exact: true }))
     .not.toBeInTheDocument();
+  const canvas = document.querySelector<HTMLElement>("[data-chat-canvas]");
+  expect(canvas).not.toBeNull();
+  await vi.waitFor(() => {
+    expect(canvas!.getBoundingClientRect().width).toBeGreaterThan(1100);
+    expect(canvas!.style.getPropertyValue("--chat-lane-inset-end")).toBe("0px");
+  });
 });
 
 it("retains each thread's diff selection when returning from another thread or Settings", async () => {
