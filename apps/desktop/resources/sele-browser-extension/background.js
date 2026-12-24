@@ -12,11 +12,20 @@ const tabOwners = new Map();
 const attached = new Set();
 const dialogs = new Map();
 const diagnostics = new Map();
+const popupLeases = new Map();
+const popupTabs = new Map();
+let popupWork = Promise.resolve();
 let connectionError = "";
 const PAIRING_KEY = "selePairingV1";
 const SESSION_KEY = "seleSharingV1";
 const RECONNECT_ALARM = "sele-reconnect";
 const RECONNECT_PERIOD_MINUTES = firefox ? 0.4 : 1;
+const POPUP_BINDING = "__seleOpenTab";
+// Chrome lets a page open tabs for five seconds after an input.
+const POPUP_LEASE_MS = 5000;
+// Outlasts the host's request timeout, so a busy page cannot outrun its own input.
+const POPUP_INPUT_LEASE_MS = 30000;
+const POPUPS_PER_INPUT = 5;
 let storageError = null;
 let writes = Promise.resolve();
 let savedSession = "";
@@ -192,6 +201,7 @@ const detach = async (id) => {
   attached.delete(id);
   dialogs.delete(id);
   diagnostics.delete(id);
+  popupLeases.delete(id);
   try {
     await chrome.debugger.detach({ tabId: id });
   } catch {
@@ -213,6 +223,8 @@ async function disconnect() {
   shared.clear();
   blocked.clear();
   tabOwners.clear();
+  popupLeases.clear();
+  popupTabs.clear();
   previous?.close();
   const detachments = [...attached].map((id) => detach(id));
   try {
@@ -298,6 +310,165 @@ async function connect(endpoint, reconnect = false) {
   connection.onerror = () => {
     connectionError = "Connection failed.";
   };
+}
+// Runs in the page. Chrome raises its window for every tab a page opens itself,
+// which on macOS also switches the user's Space, so the extension opens them instead.
+function divertPopups(binding, leaseMs) {
+  const install = (page) => {
+    const report = page[binding];
+    if (typeof report !== "function") return;
+    report.until = Date.now() + leaseMs;
+    if (report.installed) return;
+    report.installed = true;
+    const nativeOpen = page.open;
+    const isNewTab = (target) => String(target).toLowerCase() === "_blank";
+    const divert = (address) => {
+      if (Date.now() > report.until) return null;
+      const url = URL.parse(address, page.document.baseURI);
+      if (!url || !["http:", "https:"].includes(url.protocol)) return null;
+      const key = Math.random().toString(36).slice(2);
+      const send = (next) => report(JSON.stringify({ key, url: next }));
+      send(url.href);
+      const navigate = (next) => {
+        const resolved = URL.parse(next, page.document.baseURI);
+        if (resolved) send((url.href = resolved.href));
+      };
+      const location = {
+        get href() {
+          return url.href;
+        },
+        set href(next) {
+          navigate(next);
+        },
+        assign: navigate,
+        replace: navigate,
+        toString: () => url.href,
+      };
+      return {
+        closed: false,
+        opener: null,
+        get location() {
+          return location;
+        },
+        set location(next) {
+          navigate(next);
+        },
+        close() {
+          this.closed = true;
+          send(null);
+        },
+        focus() {},
+        blur() {},
+        postMessage() {},
+      };
+    };
+    page.open = function (url, target, features) {
+      // Sized windows are usually sign-in popups that need a real window.opener.
+      const sized = /\b(popup|width|height|innerwidth|innerheight)\b/i.test(features ?? "");
+      if (url && !sized && (!target || isNewTab(target))) {
+        const opened = divert(url);
+        if (opened) return /\bno(opener|referrer)\b/i.test(features ?? "") ? null : opened;
+      }
+      return Reflect.apply(nativeOpen, this ?? page, arguments);
+    };
+    page.addEventListener(
+      "click",
+      (event) => {
+        if (Date.now() > report.until || event.button !== 0) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = event.composedPath().find((node) => /^a(rea)?$/i.test(node.localName ?? ""));
+        if (!link?.href || !isNewTab(link.target) || link.hasAttribute("download")) return;
+        const settle = () => {
+          if (event.eventPhase === 0 || event.defaultPrevented) return;
+          if (divert(link.href)) event.preventDefault();
+        };
+        // The page decides first, including when it stops the event before it reaches the window.
+        for (const name of ["stopPropagation", "stopImmediatePropagation"]) {
+          const stop = event[name];
+          event[name] = () => {
+            stop.call(event);
+            page.queueMicrotask(settle);
+          };
+        }
+        page.addEventListener("click", (next) => next === event && settle(), { once: true });
+      },
+      true,
+    );
+  };
+  const visit = (page) => {
+    try {
+      install(page);
+    } catch {
+      /* Cross-origin frames cannot be reached from the page. */
+    }
+    for (let index = 0; index < page.length; index++) visit(page[index]);
+  };
+  visit(window);
+}
+const opensPopups = (method, params) =>
+  (method === "Input.dispatchMouseEvent" && params.type === "mousePressed") ||
+  (method === "Input.dispatchKeyEvent" && params.type === "keyDown") ||
+  params.userGesture === true;
+async function containPopups(id, leaseMs) {
+  const target = { tabId: id };
+  try {
+    await chrome.debugger.sendCommand(target, "Runtime.addBinding", { name: POPUP_BINDING });
+    await chrome.debugger.sendCommand(target, "Runtime.evaluate", {
+      expression: `(${divertPopups})(${JSON.stringify(POPUP_BINDING)}, ${leaseMs})`,
+    });
+  } catch {
+    // A page without a script context, such as one being replaced, cannot open tabs either.
+  }
+}
+async function settlePopups(id, params) {
+  if (["mouseReleased", "keyUp"].includes(params.type) || params.userGesture === true) {
+    // Chrome can acknowledge input before the page's request to open a tab arrives. A script
+    // result cannot overtake it, but an open JavaScript dialog would hold that result back.
+    await Promise.race([
+      containPopups(id, POPUP_LEASE_MS),
+      new Promise((resolve) => setTimeout(resolve, 500)),
+    ]);
+  }
+  await popupWork;
+  const lease = popupLeases.get(id);
+  if (!lease?.error) return;
+  const { error } = lease;
+  lease.error = undefined;
+  throw new Error("The page's new tab could not be opened: " + error.message);
+}
+async function openPopup(openerId, lease, payload) {
+  const { key, url } = JSON.parse(payload);
+  if (url !== null && !isPageUrl(url)) return;
+  const popupKey = `${openerId}:${key}`;
+  const existing = popupTabs.get(popupKey);
+  if (existing !== undefined) {
+    await (url === null ? chrome.tabs.remove(existing) : chrome.tabs.update(existing, { url }));
+    return;
+  }
+  if (url === null || lease.left-- <= 0) return;
+  const revision = generation;
+  const opener = await chrome.tabs.get(openerId);
+  const { focused } = await chrome.windows.get(opener.windowId);
+  const tab = await chrome.tabs.create({
+    url,
+    // A user already looking at this tab expects its links to open in front.
+    active: opener.active && focused,
+    windowId: opener.windowId,
+  });
+  if (generation !== revision) return;
+  popupTabs.set(popupKey, tab.id);
+  tabOwners.set(tab.id, lease.owner);
+  shared.add(tab.id);
+  await persistSession();
+}
+function queuePopup(openerId, payload) {
+  const lease = popupLeases.get(openerId);
+  if (!lease) return;
+  popupWork = popupWork
+    .then(() => openPopup(openerId, lease, payload))
+    .catch((error) => {
+      lease.error = error;
+    });
 }
 let operations = Promise.resolve();
 function handle(method, params) {
@@ -528,7 +699,15 @@ async function perform(method, params) {
   await attach(id, owner);
   if (generation !== revision) throw new Error("Tab access was revoked.");
   checkTabAccess(id, owner);
-  return (await chrome.debugger.sendCommand({ tabId: id }, params.method, command)) ?? {};
+  if (opensPopups(params.method, command)) {
+    popupLeases.set(id, { owner, left: POPUPS_PER_INPUT, error: popupLeases.get(id)?.error });
+    await containPopups(id, POPUP_INPUT_LEASE_MS);
+    if (generation !== revision) throw new Error("Tab access was revoked.");
+    checkTabAccess(id, owner);
+  }
+  const result = await chrome.debugger.sendCommand({ tabId: id }, params.method, command);
+  await settlePopups(id, command);
+  return result ?? {};
 }
 
 const cdpMethods = new Set([
@@ -565,6 +744,8 @@ if (!firefox) {
       });
     } else if (method === "Page.javascriptDialogClosed") {
       dialogs.delete(tabId);
+    } else if (method === "Runtime.bindingCalled" && params.name === POPUP_BINDING) {
+      queuePopup(tabId, params.payload);
     }
     const observed = diagnostics.get(tabId);
     if (!observed) return;
@@ -599,6 +780,7 @@ if (!firefox) {
     if (!attached.delete(source.tabId)) return;
     dialogs.delete(source.tabId);
     diagnostics.delete(source.tabId);
+    popupLeases.delete(source.tabId);
     if (reason === "canceled_by_user") {
       blocked.add(source.tabId);
       shared.delete(source.tabId);
@@ -615,6 +797,8 @@ chrome.tabs.onRemoved.addListener((id) => {
   attached.delete(id);
   dialogs.delete(id);
   diagnostics.delete(id);
+  popupLeases.delete(id);
+  for (const [key, tabId] of popupTabs) if (tabId === id) popupTabs.delete(key);
   void ready.then(() => persistSession()).catch(() => {});
 });
 chrome.runtime.onMessage.addListener((message, sender, respond) => {

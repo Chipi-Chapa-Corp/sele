@@ -33,6 +33,7 @@ async function browserFixture() {
   const invoke = NodeVM.runInNewContext(`${await NodeFSP.readFile(background, "utf8")}\nhandle`, {
     URL,
     crypto: globalThis.crypto,
+    setTimeout: () => 0,
     chrome: {
       alarms: { onAlarm: event },
       runtime: { onStartup: event, onInstalled: event, onMessage: event },
@@ -117,5 +118,83 @@ describe("paired Chromium extension input", () => {
       { id: 10, owned: false },
       { id: 11, owned: true },
     ]);
+  });
+
+  it("opens a page's new tab in the background and gives it to the chat whose click opened it", async () => {
+    const tabs = [
+      { id: 1, windowId: 7, title: "User tab", url: "https://example.com/user", active: true },
+    ];
+    type Listener = (source: { tabId: number }, method: string, params: unknown) => void;
+    const listeners: Listener[] = [];
+    let clicked = false;
+    const event = { addListener: () => {} };
+    const storage = { get: async () => ({}), set: async () => {}, setAccessLevel: async () => {} };
+    const page = (tabId: number, payload: object) => {
+      for (const listener of listeners)
+        listener({ tabId }, "Runtime.bindingCalled", {
+          name: "__seleOpenTab",
+          payload: JSON.stringify(payload),
+        });
+    };
+    const invoke = NodeVM.runInNewContext(`${await NodeFSP.readFile(background, "utf8")}\nhandle`, {
+      URL,
+      crypto: globalThis.crypto,
+      setTimeout: () => 0,
+      chrome: {
+        alarms: { onAlarm: event },
+        runtime: { onStartup: event, onInstalled: event, onMessage: event },
+        storage: { local: storage, session: storage },
+        windows: { get: async () => ({ focused: true }) },
+        tabs: {
+          create: async (options: { url: string; active: boolean; windowId?: number }) => {
+            const tab = { windowId: 7, title: "", ...options, id: tabs.length + 1 };
+            tabs.push(tab);
+            return tab;
+          },
+          get: async (id: number) => tabs.find((tab) => tab.id === id)!,
+          query: async () => tabs,
+          onRemoved: event,
+        },
+        debugger: {
+          attach: async () => {},
+          detach: async () => {},
+          onEvent: { addListener: (listener: Listener) => listeners.push(listener) },
+          onDetach: event,
+          // Chrome acknowledges the click first; the page's request precedes the next script result.
+          sendCommand: async (
+            { tabId }: { tabId: number },
+            method: string,
+            params?: { type?: string },
+          ) => {
+            if (params?.type === "mouseReleased") clicked = true;
+            if (method === "Runtime.evaluate" && clicked)
+              page(tabId, { key: "opened", url: "https://example.com/new" });
+            return {};
+          },
+        },
+      },
+    }) as (method: string, params: Record<string, unknown>) => Promise<unknown>;
+    const opened = () => tabs.filter((tab) => tab.url === "https://example.com/new");
+
+    await invoke("createTab", { owner: "chat-a" });
+    page(2, { key: "unprompted", url: "https://example.com/new" });
+    await invoke("executeCdp", {
+      owner: "chat-a",
+      tabId: 2,
+      method: "Input.dispatchMouseEvent",
+      params: { type: "mousePressed" },
+    });
+    expect(opened()).toEqual([]);
+
+    await invoke("executeCdp", {
+      owner: "chat-a",
+      tabId: 2,
+      method: "Input.dispatchMouseEvent",
+      params: { type: "mouseReleased" },
+    });
+    expect(opened()).toMatchObject([{ id: 3, active: false, windowId: 7 }]);
+    expect(await invoke("getTabs", { owner: "chat-a" })).toContainEqual(
+      expect.objectContaining({ id: 3, owned: true }),
+    );
   });
 });
