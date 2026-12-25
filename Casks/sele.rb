@@ -1,6 +1,6 @@
 cask "sele" do
-  version "4.15.0"
-  sha256 "d5cb004daf3f06db24283d5e9ae6c97ac9481f092dc456c6416342ad71eb9e8c"
+  version "4.15.1"
+  sha256 "32c9964860fc344ec8f0ec4bd6ed87d27a7cba940f2c82eb48e9d6225a497021"
 
   url "https://github.com/Chipi-Chapa-Corp/sele/releases/download/v#{version}-macos-arm64/sele-macos-arm64.dmg",
       verified: "github.com/Chipi-Chapa-Corp/sele/"
