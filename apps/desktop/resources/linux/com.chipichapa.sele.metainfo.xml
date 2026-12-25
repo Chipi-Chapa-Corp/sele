@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.14.0" date="2026-12-25">
+      <description>
+        <p>Synced with upstream T3 Code, adding GitHub Copilot as a built-in SDK provider with in-app sign-in/sign-out (including Flatpak host execution support) and historical token and API cost tracking, Bitbucket Data Center source control support, scoped Sharing &amp; access switches across environments, imported theme syntax highlighting in diff code blocks (including Sele's diff popup), full-range copying across scrolled diffs, clickable bare file URLs and richer Markdown/checkbox clipboard preservation, Wayland-to-X11 startup fallback and Linux WebAssembly crash protection, automatic local desktop session renewal, safer disk-full handling, faster GitHub/PR and worktree operations, and broad mobile and provider reliability improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
+      </description>
+    </release>
     <release version="4.13.1" date="2026-12-24">
       <description>
         <p>Added full file upload parity across paired Chrome, Opera (v1.4.2), and Firefox/Zen (v1.2.2, Mozilla-signed): intercepts file pickers opened by agent clicks and key presses (including hidden, dynamically created detached, Shadow DOM, and iframe inputs), supports direct CSS selector and label/dropzone ref uploads, preserves MIME types, and automatically falls back to inline DataTransfer transfer when a sandboxed browser (such as Flatpak Chrome) cannot directly read a host file path.</p>
