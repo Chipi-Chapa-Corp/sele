@@ -183,18 +183,24 @@ const layerTaskFolderStore = TaskFolderStore.layer.pipe(
   Layer.provide(layerTaskFolderDb),
   Layer.provide(NodeServices.layer),
 );
+const layerTaskFolderConfig = ServerConfig.layerTest(process.cwd(), {
+  prefix: "runtime-policy-",
+}).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 const layerRealGitDriver = GitVcsDriver.layer.pipe(
   Layer.provide(VcsProcess.layer),
-  Layer.provide(
-    ServerConfig.layerTest(process.cwd(), { prefix: "runtime-policy-" }).pipe(
-      Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    ),
-  ),
+  Layer.provide(layerTaskFolderConfig),
 );
 const layerTaskFolderPolicy = layerWithPolicy(undefined, {
   trackedFolders: [{ name: "api", path: "/tracked/api" }],
   workspaceFolders: WorkspaceFolders.layer.pipe(
-    Layer.provide(Layer.mergeAll(layerTaskFolderStore, layerRealGitDriver, layerTaskFolderDb)),
+    Layer.provide(
+      Layer.mergeAll(
+        layerTaskFolderStore,
+        layerRealGitDriver,
+        layerTaskFolderDb,
+        layerTaskFolderConfig,
+      ),
+    ),
     Layer.provide(NodeServices.layer),
     Layer.orDie,
   ),

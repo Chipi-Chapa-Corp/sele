@@ -94,4 +94,33 @@ describe("project scratch identity", () => {
       registry.dispose();
     }
   });
+
+  it("strips trackedFolders from scratch projects", () => {
+    const { registry, projects, configAtom, snapshotAtom } = makeHarness();
+    try {
+      const current = registry.get(snapshotAtom(environmentId));
+      registry.set(snapshotAtom(environmentId), {
+        ...current,
+        projects: [
+          {
+            ...v2Project,
+            title: "No project",
+            trackedFolders: [
+              { path: "/workspace/scratch/thread/repo", name: "repo", discovered: true },
+            ],
+          },
+          ...current.projects.slice(1),
+        ],
+      });
+      registry.set(configAtom(environmentId), {
+        scratchWorkspaceRoot: v2Project.workspaceRoot,
+      });
+
+      const scratch = registry.get(projects.projectsAtom)[0];
+      expect(scratch?.isScratch).toBe(true);
+      expect(scratch?.trackedFolders).toBeUndefined();
+    } finally {
+      registry.dispose();
+    }
+  });
 });

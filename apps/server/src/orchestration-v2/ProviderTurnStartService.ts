@@ -56,6 +56,7 @@ import {
   CLAUDE_QUERY_ENDED_BEFORE_TURN_DETAIL,
 } from "./Adapters/ClaudeAdapterSupport.ts";
 import { withTurnStartLeases, withTurnStartReservation } from "../workspace/workspaceLease.ts";
+import { isScratchWorkspaceRoot } from "../project/scratchRoot.ts";
 import { projectFolders } from "../workspace/WorkspaceFolders.ts";
 import * as GitWorkflowService from "../git/GitWorkflowService.ts";
 import type * as ProjectService from "../project/ProjectService.ts";
@@ -492,6 +493,7 @@ export const layer: Layer.Layer<
     const contextHandoffService = yield* ContextHandoffService.ContextHandoffServiceV2;
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const fileSystem = yield* FileSystem.FileSystem;
+    const serverConfig = yield* ServerConfig.ServerConfig;
     const gitWorkflow = yield* GitWorkflowService.GitWorkflowService;
     const path = yield* Path.Path;
     const projects = yield* ProjectStore.ProjectStoreV2;
@@ -3776,10 +3778,17 @@ export const layer: Layer.Layer<
 
     const sharedCheckoutRoots = Effect.fn("ProviderTurnStartService.sharedCheckoutRoots")(
       function* (project: ProjectStore.ProjectRow, policyPaths: ReadonlyArray<string>) {
-        const folders = yield* projectFolders(project).pipe(
+        const isScratch = yield* isScratchWorkspaceRoot(project.workspaceRoot).pipe(
           Effect.provideService(FileSystem.FileSystem, fileSystem),
           Effect.provideService(Path.Path, path),
+          Effect.provideService(ServerConfig.ServerConfig, serverConfig),
         );
+        const folders = isScratch
+          ? []
+          : yield* projectFolders(project).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, path),
+            );
         const paths = new Set([
           project.workspaceRoot,
           ...folders.map((folder) => folder.path),

@@ -39,11 +39,13 @@ import {
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import { planThreadDeletion } from "../orchestration-v2/ThreadDeletion.ts";
+import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { deletedProjectOverridePatch } from "../provider/ProjectSettingsOverrideSweep.ts";
 import { makeIsManagedWorktreePath } from "../worktreesDirectory.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as ProjectEnrichmentService from "./ProjectEnrichmentService.ts";
+import { isScratchWorkspaceRoot } from "./scratchRoot.ts";
 import { makeIsWorktreeContainer } from "./worktreeContainer.ts";
 import { isWithinRoot } from "../workspace/KnownWorkspaces.ts";
 import {
@@ -215,9 +217,16 @@ export const make = Effect.gen(function* () {
   const idAllocator = yield* IdAllocator.IdAllocatorV2;
   const legacyImporter = yield* LegacyV1ThreadImporter.LegacyV1ThreadImporter;
   const threadCommands = yield* ThreadCommandExecutor.ThreadCommandExecutor;
+  const serverConfig = yield* ServerConfig.ServerConfig;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
+  const isScratchWorkspace = (workspaceRoot: string) =>
+    isScratchWorkspaceRoot(workspaceRoot).pipe(
+      Effect.provideService(FileSystem.FileSystem, fileSystem),
+      Effect.provideService(Path.Path, path),
+      Effect.provideService(ServerConfig.ServerConfig, serverConfig),
+    );
   const isManagedWorktreePath = yield* makeIsManagedWorktreePath;
   const isWorktreeContainer = yield* makeIsWorktreeContainer.pipe(
     Effect.provide(ProcessRunner.layer),
@@ -230,6 +239,7 @@ export const make = Effect.gen(function* () {
   const toProject = (
     row: ProjectStore.ProjectRow,
     enrichment: ProjectEnrichmentService.ProjectEnrichment | null,
+    isScratch = false,
   ): Project => ({
     id: row.projectId,
     title: row.title,
@@ -241,7 +251,7 @@ export const make = Effect.gen(function* () {
     autoPull: row.autoPull,
     projectIcon: row.projectIcon,
     scripts: row.scripts,
-    trackedFolders: row.trackedFolders,
+    trackedFolders: isScratch ? [] : row.trackedFolders,
     pinnedAt: row.pinnedAt,
     archivedAt: row.archivedAt,
     createdAt: row.createdAt,
@@ -257,6 +267,7 @@ export const make = Effect.gen(function* () {
   const folderScans = yield* Semaphore.make(1);
   const syncFolders = Effect.fn("ProjectService.syncFolders")(function* (
     row: ProjectStore.ProjectRow,
+    isScratch: boolean,
   ) {
     const now = yield* Clock.currentTimeMillis;
     // A pending filesystem read can outlive the refresh interval and still hold a libuv worker.
@@ -264,14 +275,19 @@ export const make = Effect.gen(function* () {
       return;
     scanningRoots.add(row.workspaceRoot);
     folderSyncDue.set(row.projectId, now + FOLDER_SYNC_INTERVAL_MS);
-    const discovered = yield* discoverFolders(row.workspaceRoot).pipe(
-      Effect.provideService(FileSystem.FileSystem, fileSystem),
-      Effect.provideService(Path.Path, path),
-      folderScans.withPermits(1),
-      Effect.ensuring(Effect.sync(() => scanningRoots.delete(row.workspaceRoot))),
-    );
-    if (sameProjectFolders(mergeProjectFolders(discovered, row.trackedFolders), row.trackedFolders))
-      return;
+    const discovered = isScratch
+      ? yield* Effect.sync(() => {
+          scanningRoots.delete(row.workspaceRoot);
+          return [] as ReadonlyArray<ProjectTrackedFolder>;
+        })
+      : yield* discoverFolders(row.workspaceRoot).pipe(
+          Effect.provideService(FileSystem.FileSystem, fileSystem),
+          Effect.provideService(Path.Path, path),
+          folderScans.withPermits(1),
+          Effect.ensuring(Effect.sync(() => scanningRoots.delete(row.workspaceRoot))),
+        );
+    const desired = isScratch ? [] : mergeProjectFolders(discovered, row.trackedFolders);
+    if (sameProjectFolders(desired, row.trackedFolders)) return;
     const command = {
       type: "project.meta.update",
       commandId: CommandId.make(`project-folders:${row.projectId}:${now}`),
@@ -281,7 +297,9 @@ export const make = Effect.gen(function* () {
     yield* commit(command, (current) => {
       if (current?.deletedAt !== null || current.workspaceRoot !== row.workspaceRoot)
         return Effect.succeed(null);
-      const trackedFolders = mergeProjectFolders(discovered, current.trackedFolders);
+      const trackedFolders = isScratch
+        ? []
+        : mergeProjectFolders(discovered, current.trackedFolders);
       return Effect.succeed(
         sameProjectFolders(trackedFolders, current.trackedFolders)
           ? null
@@ -291,14 +309,18 @@ export const make = Effect.gen(function* () {
   });
 
   const hydrate = Effect.fn("ProjectService.hydrate")(function* (row: ProjectStore.ProjectRow) {
+    const isScratch = yield* isScratchWorkspace(row.workspaceRoot);
     if (row.deletedAt === null) {
-      yield* syncFolders(row).pipe(Effect.ignoreCause({ log: true }), Effect.forkIn(scope));
+      yield* syncFolders(row, isScratch).pipe(
+        Effect.ignoreCause({ log: true }),
+        Effect.forkIn(scope),
+      );
     }
     const enrichment =
       row.deletedAt === null
         ? yield* projectEnrichment.getAvailable(row.workspaceRoot)
         : yield* projectEnrichment.peek(row.workspaceRoot);
-    return toProject(row, enrichment);
+    return toProject(row, enrichment, isScratch);
   });
 
   const readRow = (projectId: ProjectId, options?: { readonly includeDeleted?: boolean }) =>
@@ -356,6 +378,13 @@ export const make = Effect.gen(function* () {
     known: ReadonlyArray<ProjectTrackedFolder> = [],
   ) {
     const invalid = (detail: string) => Effect.fail(new ProjectInvalidError({ projectId, detail }));
+    const explicit = folders.filter((entry) => entry.discovered !== true);
+    if (yield* isScratchWorkspace(workspaceRoot)) {
+      if (explicit.length > 0) {
+        return yield* invalid("No project cannot track folders.");
+      }
+      return [];
+    }
     const realPath = (target: string) =>
       fileSystem.realPath(target).pipe(Effect.orElseSucceed(() => target));
     // Compared by what a symlink points at, so an alias cannot pass for another folder.
@@ -363,7 +392,7 @@ export const make = Effect.gen(function* () {
     const normalized: Array<ProjectTrackedFolder> = [];
     const seen = new Set<string>();
     // The server finds the repositories inside the project folder itself; callers add the rest.
-    for (const folder of folders.filter((entry) => entry.discovered !== true)) {
+    for (const folder of explicit) {
       if (!path.isAbsolute(folder.path)) {
         return yield* invalid(`Tracked folder '${folder.path}' must be an absolute path.`);
       }
@@ -977,13 +1006,20 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  const enrichShell = (shell: OrchestrationProjectShell) =>
-    projectEnrichment.getAvailable(shell.workspaceRoot).pipe(
-      Effect.map((enrichment) => ({
-        ...shell,
-        repositoryIdentity: enrichment.repositoryIdentity,
-      })),
-    );
+  const enrichShell = Effect.fnUntraced(function* (shell: OrchestrationProjectShell) {
+    const [enrichment, isScratch] = yield* Effect.all([
+      projectEnrichment.getAvailable(shell.workspaceRoot),
+      isScratchWorkspace(shell.workspaceRoot),
+    ]);
+    if (isScratch) {
+      const { trackedFolders: _trackedFolders, ...rest } = shell;
+      return { ...rest, repositoryIdentity: enrichment.repositoryIdentity };
+    }
+    return {
+      ...shell,
+      repositoryIdentity: enrichment.repositoryIdentity,
+    };
+  });
 
   const getShell: ProjectService["Service"]["getShell"] = Effect.fn("ProjectService.getShell")(
     function* (projectId) {
@@ -1031,19 +1067,20 @@ export const make = Effect.gen(function* () {
       const rows = (yield* listRows).filter((project) => project.deletedAt === null);
       const projects = yield* Effect.forEach(
         rows.slice(cursor, cursor + limit),
-        (row) =>
+        Effect.fnUntraced(function* (row) {
           // A catalog lookup needs repository identities. Refreshing every project's folders
           // here competes with turn startup for the same filesystem workers.
-          projectEnrichment.getAvailable(row.workspaceRoot).pipe(
-            Effect.map((enrichment) => toProject(row, enrichment)),
-            Effect.filterOrElse(
-              (project) => project.repositoryIdentity !== null,
-              (project) =>
-                projectEnrichment
-                  .readRepositoryIdentity(project.workspaceRoot)
-                  .pipe(Effect.map((repositoryIdentity) => ({ ...project, repositoryIdentity }))),
-            ),
-          ),
+          const [enrichment, isScratch] = yield* Effect.all([
+            projectEnrichment.getAvailable(row.workspaceRoot),
+            isScratchWorkspace(row.workspaceRoot),
+          ]);
+          const project = toProject(row, enrichment, isScratch);
+          if (project.repositoryIdentity !== null) return project;
+          const repositoryIdentity = yield* projectEnrichment.readRepositoryIdentity(
+            project.workspaceRoot,
+          );
+          return { ...project, repositoryIdentity };
+        }),
         { concurrency: 8 },
       );
       return { projects, nextCursor: cursor + limit < rows.length ? cursor + limit : null };

@@ -106,7 +106,7 @@ const layerTestFor = (
     Layer.provideMerge(projectMetadataLayer),
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(ServerSettings.layerTest()),
-    Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "project-service-test-" })),
+    Layer.provideMerge(ServerConfig.layerTest(process.cwd(), { prefix: "project-service-test-" })),
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
     Layer.provideMerge(layerEnrichmentCompletions),
   );
@@ -529,6 +529,50 @@ it.layer(layerTest)("ProjectService", (it) => {
       assert.deepEqual((yield* update("move", { workspaceRoot: moved })).trackedFolders, [
         { path: path.join(moved, "web"), name: "web", discovered: true },
       ]);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("never discovers or keeps tracked folders for the scratch workspace", () =>
+    Effect.gen(function* () {
+      const service = yield* ProjectService.ProjectService;
+      const sql = yield* SqlClient.SqlClient;
+      const config = yield* ServerConfig.ServerConfig;
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const scratchRoot = path.resolve(config.baseDir, "scratch");
+      const nestedRepo = path.join(scratchRoot, "2026-12-24-thread", "primordial");
+      yield* fileSystem.makeDirectory(path.join(nestedRepo, ".git"), { recursive: true });
+
+      const projectId = ProjectId.make("project:scratch-tracked");
+      const created = yield* service.create({
+        commandId: CommandId.make("command:scratch-tracked:create"),
+        projectId,
+        title: "No project",
+        workspaceRoot: scratchRoot,
+      });
+      assert.deepEqual(created.trackedFolders, []);
+
+      assert.equal(
+        (yield* service
+          .update({
+            commandId: CommandId.make("command:scratch-tracked:add"),
+            projectId,
+            trackedFolders: [{ path: nestedRepo, name: "primordial" }],
+          })
+          .pipe(Effect.flip))._tag,
+        "ProjectInvalidError",
+      );
+
+      yield* sql`
+        UPDATE projection_projects
+        SET tracked_folders_json = ${JSON.stringify([{ path: nestedRepo, name: "primordial", discovered: true }])}
+        WHERE project_id = ${projectId}
+      `;
+
+      const hydrated = Option.getOrThrow(yield* service.getById(projectId));
+      assert.deepEqual(hydrated.trackedFolders, []);
+      const shell = Option.getOrThrow(yield* service.getShell(projectId));
+      assert.equal(shell.trackedFolders, undefined);
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 

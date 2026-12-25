@@ -155,7 +155,7 @@ export function useThreadGitMenu(input: {
     shell?.pullRequests,
   );
   const busy = git.operationLabel !== null;
-  const isRepo = status?.isRepo ?? true;
+  const isRepo = project?.isScratch !== true && (status?.isRepo ?? true);
   const tracksRepositories = (project?.trackedFolders?.length ?? 0) > 0;
   // A plain folder that tracks repositories has no branch of its own; its turns still have diffs.
   const repositoriesOnly = !isRepo && tracksRepositories;

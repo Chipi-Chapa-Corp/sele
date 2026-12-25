@@ -29,7 +29,9 @@ export function DraftThreadHeader(props: {
   const canReadFiles = useEnvironmentScope(environmentId, AuthFilesystemReadScope);
   const canWriteGit = useEnvironmentScope(environmentId, AuthSourceControlWriteScope);
   const status = useEnvironmentQuery(
-    props.cwd ? vcsEnvironment.status({ environmentId, input: { cwd: props.cwd } }) : null,
+    props.project.isScratch !== true && props.cwd
+      ? vcsEnvironment.status({ environmentId, input: { cwd: props.cwd } })
+      : null,
   );
   const target = { environmentId, cwd: props.cwd };
   const progress = useVcsActionState(target);

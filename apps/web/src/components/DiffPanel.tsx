@@ -229,6 +229,7 @@ export default function DiffPanel({
         }
       : null,
   );
+  const isScratchProject = activeProject?.isScratch === true;
   const threadWorktreePath = activeThread?.worktreePath ?? worktreePathProp;
   const hasActiveContext = activeEnvironmentId !== null && activeProjectId !== null;
   const activeCwd = threadWorktreePath ?? activeProject?.workspaceRoot;
@@ -236,11 +237,11 @@ export default function DiffPanel({
   const getDiffFileContents = useAtomCommand(reviewEnvironment.diffFileContents);
   const atomRegistry = useContext(RegistryContext);
   const gitStatusScopeKey =
-    activeEnvironmentId !== null && activeCwd != null
+    !isScratchProject && activeEnvironmentId !== null && activeCwd != null
       ? JSON.stringify([activeEnvironmentId, activeCwd])
       : null;
   const gitStatusQuery = useEnvironmentQuery(
-    visible && activeEnvironmentId !== null && activeCwd != null
+    visible && !isScratchProject && activeEnvironmentId !== null && activeCwd != null
       ? vcsEnvironment.status({
           environmentId: activeEnvironmentId,
           input: { cwd: activeCwd },
@@ -254,13 +255,13 @@ export default function DiffPanel({
   const storedDiffSelection = useDiffPanelStore((state) =>
     selectThreadDiffPanelSelection(state, panelThreadRef),
   );
-  const threadFolderIsRepo = gitStatusData?.isRepo ?? true;
+  const threadFolderIsRepo = !isScratchProject && (gitStatusData?.isRepo ?? true);
   // The checkout the Git scopes read: the thread's folder, or a repository the thread changed.
   // A plain folder has no history of its own, so it starts on the latest one changed.
   const repositoryStructure = useQuietThreadProjection(
     visible || storedDiffSelection.kind === "tool-call" ? threadRef : null,
   );
-  const tracksFolders = (activeProject?.trackedFolders?.length ?? 0) > 0;
+  const tracksFolders = !isScratchProject && (activeProject?.trackedFolders?.length ?? 0) > 0;
   // Unchanged repositories are listed too: work done outside a turn only shows in these scopes.
   const taskFolderScopeKey =
     tracksFolders && activeThread != null && threadWorktreePath !== null

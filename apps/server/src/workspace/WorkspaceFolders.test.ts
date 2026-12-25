@@ -63,15 +63,17 @@ const layerFor = (project?: {
       });
     }),
   ).pipe(Layer.provideMerge(ProjectStore.layer), Layer.provide(sqlite));
+  const configLayer = ServerConfig.layerTest(process.cwd(), { prefix: "t3-workspace-folders-" });
   return WorkspaceFolders.layer.pipe(
-    Layer.provide(projectStore),
+    Layer.provideMerge(projectStore),
     Layer.provideMerge(TaskFolderStore.layer.pipe(Layer.provide(sqlite))),
     Layer.provideMerge(
       GitVcsDriver.layer.pipe(
-        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-workspace-folders-" })),
+        Layer.provide(configLayer),
         Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
       ),
     ),
+    Layer.provideMerge(configLayer),
   );
 };
 
@@ -821,5 +823,45 @@ it.layer(NodeServices.layer)("WorkspaceFolders", (it) => {
         );
       }).pipe(Effect.provide(layerFor({ workspaceRoot: ctx, trackedFolders })));
     }),
+  );
+
+  it.effect("ignores repositories inside the scratch workspace root", () =>
+    Effect.gen(function* () {
+      const config = yield* ServerConfig.ServerConfig;
+      const path = yield* Path.Path;
+      const scratchRoot = path.resolve(config.baseDir, "scratch");
+      const nestedRepo = path.join(scratchRoot, "2026-12-24-thread", "primordial");
+      yield* gitRepository(nestedRepo);
+      const workspaceFolders = yield* WorkspaceFolders.WorkspaceFolders;
+      const projects = yield* ProjectStore.ProjectStoreV2;
+      yield* projects.apply({
+        aggregateKind: "project",
+        aggregateId: projectId,
+        sequence: 1,
+        eventId: EventId.make("event-workspace-folders-scratch"),
+        type: "project.created",
+        occurredAt: "2026-06-21T00:00:00.000Z",
+        commandId: null,
+        causationEventId: null,
+        correlationId: null,
+        metadata: {},
+        payload: {
+          projectId,
+          title: "No project",
+          workspaceRoot: scratchRoot,
+          defaultModelSelection: null,
+          scripts: [],
+          trackedFolders: [{ path: nestedRepo, name: "primordial", discovered: true }],
+          createdAt: "2026-06-21T00:00:00.000Z",
+          updatedAt: "2026-06-21T00:00:00.000Z",
+        },
+      });
+
+      assert.deepEqual(yield* workspaceFolders.list({ projectId }), { folders: [] });
+      assert.deepEqual(yield* workspaceFolders.forThread({ projectId, worktreePath: null }), {
+        folders: [],
+        extraRoots: [],
+      });
+    }).pipe(Effect.provide(layerFor())),
   );
 });

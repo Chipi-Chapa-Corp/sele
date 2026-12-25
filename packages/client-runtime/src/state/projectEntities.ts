@@ -78,10 +78,15 @@ export function createEnvironmentProjectAtoms(input: {
       previousValue =
         source === null
           ? null
-          : {
-              ...scopeProject(ref.environmentId, source),
-              ...(scratch ? { isScratch: true as const } : {}),
-            };
+          : scratch
+            ? (() => {
+                const { trackedFolders: _trackedFolders, ...rest } = scopeProject(
+                  ref.environmentId,
+                  source,
+                );
+                return { ...rest, isScratch: true as const };
+              })()
+            : scopeProject(ref.environmentId, source);
       return previousValue;
     }).pipe(Atom.withLabel(`environment-project:${key}`));
   });
