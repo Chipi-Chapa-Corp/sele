@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.15.0" date="2026-12-25">
+      <description>
+        <p>Banked Codex and Claude usage resets are now used automatically 10 minutes before they expire, including Codex accounts of a CLIProxyAPI hub, as long as Sele is running and the computer is awake. Web and desktop announce each reset up to an hour ahead with Use now and Don't use, then report the result; a single reset can be kept and an account turned off from Usage limits. Settings, Threads, Usage limits sets the lead time, the least usage worth a reset, whether a reset is also used when a limit runs out (off by default), and how Fable resets are handled. This replaces the desktop-only Codex reset reminder.</p>
+      </description>
+    </release>
     <release version="4.14.0" date="2026-12-25">
       <description>
         <p>Synced with upstream T3 Code, adding GitHub Copilot as a built-in SDK provider with in-app sign-in/sign-out (including Flatpak host execution support) and historical token and API cost tracking, Bitbucket Data Center source control support, scoped Sharing &amp; access switches across environments, imported theme syntax highlighting in diff code blocks (including Sele's diff popup), full-range copying across scrolled diffs, clickable bare file URLs and richer Markdown/checkbox clipboard preservation, Wayland-to-X11 startup fallback and Linux WebAssembly crash protection, automatic local desktop session renewal, safer disk-full handling, faster GitHub/PR and worktree operations, and broad mobile and provider reliability improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
