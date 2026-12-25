@@ -1,5 +1,6 @@
 import type {
   ProviderConsumeResetCreditOutcome,
+  ResetCreditKind,
   ServerProviderResetCreditOption,
   ServerProviderResetCredits,
 } from "@t3tools/contracts/providerUsageLimits";
@@ -115,10 +116,9 @@ const RESET_KINDS = {
       "Refills your Fable allowance and gives back what Fable used on your weekly limit. It doesn't reset your whole week.",
   },
   full: { label: "Full reset", description: "Refills your 5-hour and weekly limits." },
-} as const;
-type ResetKind = keyof typeof RESET_KINDS;
+} as const satisfies Record<ResetCreditKind, { label: string; description: string }>;
 
-const grantKind = (grant: typeof Grant.Type): ResetKind => {
+const grantKind = (grant: typeof Grant.Type): ResetCreditKind => {
   if (grant.gives_back_weekly) return "fable";
   if (grant.type === "session" || grant.type === "weekly" || grant.type === "full") {
     return grant.type;
@@ -148,13 +148,15 @@ export function claudeResetCreditsToContract(
     const at = grant?.ends_at ? DateTime.make(grant.ends_at) : Option.none();
     return Option.isSome(at) ? DateTime.formatIso(at.value) : undefined;
   };
-  const byKind = new Map<ResetKind, Array<typeof Grant.Type>>();
-  for (const grant of live) {
+  const expiryMs = (grant: typeof Grant.Type) =>
+    grant.ends_at ? Date.parse(grant.ends_at) : Infinity;
+  const byKind = new Map<ResetCreditKind, Array<typeof Grant.Type>>();
+  for (const grant of live.toSorted((a, b) => expiryMs(a) - expiryMs(b) || 0)) {
     if (grant.resets_left === 0) continue;
     const kind = grantKind(grant);
     byKind.set(kind, [...(byKind.get(kind) ?? []), grant]);
   }
-  const options = (Object.keys(RESET_KINDS) as Array<ResetKind>).flatMap(
+  const options = (Object.keys(RESET_KINDS) as Array<ResetCreditKind>).flatMap(
     (kind): Array<ServerProviderResetCreditOption> => {
       const grants = byKind.get(kind);
       const target = grants?.[0];
@@ -163,6 +165,7 @@ export function claudeResetCreditsToContract(
       return [
         {
           creditId: target.id,
+          kind,
           ...RESET_KINDS[kind],
           availableCount: grants.reduce((sum, grant) => sum + grant.resets_left, 0),
           ...(optionExpiresAt ? { expiresAt: optionExpiresAt } : {}),

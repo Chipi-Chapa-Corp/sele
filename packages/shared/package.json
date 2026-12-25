@@ -144,6 +144,7 @@
     "./devProxy": "./src/devProxy.ts",
     "./usageMerge": "./src/usageMerge.ts",
     "./usageFormat": "./src/usageFormat.ts",
+    "./resetCreditAutomation": "./src/resetCreditAutomation.ts",
     "./usageLimits": "./src/usageLimits.ts",
     "./desktopAppControl": "./src/desktopAppControl.ts",
     "./thirdPartyLicenses": "./src/thirdPartyLicenses.ts",

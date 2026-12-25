@@ -973,6 +973,11 @@ export const IDLE_COMPACTION_MODES = [
 export const IdleCompactionMode = Schema.Literals(IDLE_COMPACTION_MODES.map((mode) => mode.value));
 export type IdleCompactionMode = typeof IdleCompactionMode.Type;
 
+const ResetCreditLeadMinutes = Schema.Literals([0, 5, 10, 30, 60]);
+const ResetCreditMinimumUsedPercent = Schema.Literals([0, 5, 25, 50]);
+const ResetCreditWhenLimited = Schema.Literals(["never", "weekly", "any"]);
+const ResetCreditFable = Schema.Literals(["expiring", "same", "never"]);
+
 // Shipped clients reject the whole server config unless `compactIdleThreads` is boolean.
 // Keep the mode in `idleCompaction`, but accept strings from older servers.
 const LegacyCompactIdleThreads = Schema.Union([Schema.Boolean, IdleCompactionMode]);
@@ -1754,6 +1759,22 @@ export const ServerSettings = Schema.Struct({
   idleCompaction: Schema.optionalKey(IdleCompactionMode),
   snoozeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   autoResumeLimitedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** How long before a banked reset expires the server uses it; 0 lets it expire. */
+  resetCreditLeadMinutes: ResetCreditLeadMinutes.pipe(
+    Schema.withDecodingDefault(Effect.succeed(10)),
+  ),
+  /** Usage below this keeps an expiring reset banked until its final minutes. */
+  resetCreditMinimumUsedPercent: ResetCreditMinimumUsedPercent.pipe(
+    Schema.withDecodingDefault(Effect.succeed(5)),
+  ),
+  resetCreditWhenLimited: ResetCreditWhenLimited.pipe(
+    Schema.withDecodingDefault(Effect.succeed("never")),
+  ),
+  resetCreditFable: ResetCreditFable.pipe(Schema.withDecodingDefault(Effect.succeed("expiring"))),
+  /** Accounts, and single credits as `account/credit`, that only the user may spend. */
+  resetCreditsKept: Schema.Array(TrimmedNonEmptyString).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
   snoozePresets: SnoozePresetSettings.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_SNOOZE_PRESETS)),
   ),
@@ -2553,6 +2574,11 @@ export const ServerSettingsPatch = Schema.Struct({
   sidebarAutoSettleOnMerge: Schema.optionalKey(Schema.Boolean),
   autoResumeLimitedThreads: Schema.optionalKey(Schema.Boolean),
   snoozeLimitedThreads: Schema.optionalKey(Schema.Boolean),
+  resetCreditLeadMinutes: Schema.optionalKey(ResetCreditLeadMinutes),
+  resetCreditMinimumUsedPercent: Schema.optionalKey(ResetCreditMinimumUsedPercent),
+  resetCreditWhenLimited: Schema.optionalKey(ResetCreditWhenLimited),
+  resetCreditFable: Schema.optionalKey(ResetCreditFable),
+  resetCreditsKept: Schema.optionalKey(Schema.Array(TrimmedNonEmptyString)),
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),
@@ -2715,6 +2741,8 @@ export function requiredScopesForServerSettingsPatch(
       key === "textGenerators" ||
       key === "secretProviders" ||
       key === "autoUpdateProviders" ||
+      // These spend an account's banked resets, as redeeming one by hand does.
+      key.startsWith("resetCredit") ||
       // A server is a command T3 runs for every agent, like a provider binary.
       key === "mcpServers"
     ) {

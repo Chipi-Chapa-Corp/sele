@@ -5,6 +5,7 @@ import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
   UsageLimitsReport,
   ProviderConsumeResetCreditInput,
+  ServerProviderResetCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
   UsageLimitSourceAccount,
@@ -45,12 +46,15 @@ export function claudeScopedWindowId(displayName: string): string {
   return `${SCOPED_WINDOW_PREFIX}${scopeToken(displayName)}`;
 }
 
+export const isModelScopedWindow = (window: Pick<ServerProviderUsageWindow, "id">) =>
+  window.id.startsWith(SCOPED_WINDOW_PREFIX);
+
 /** A model-scoped weekly allowance blocks only its own model; an unknown model is not blocked. */
 export function windowLimitsModel(
   window: Pick<ServerProviderUsageWindow, "id">,
   model: string | null,
 ): boolean {
-  if (!window.id.startsWith(SCOPED_WINDOW_PREFIX)) return true;
+  if (!isModelScopedWindow(window)) return true;
   return model !== null && scopeToken(model).includes(window.id.slice(SCOPED_WINDOW_PREFIX.length));
 }
 
@@ -336,6 +340,57 @@ function accountKeyResolver(reports: Iterable<AccountReport>) {
     if (!known) return key;
     return known.size === 1 ? `${key}:${[...known][0]}` : null;
   };
+}
+
+export interface ResetCreditHolder {
+  readonly accountKey: string;
+  readonly driver: ServerProvider["driver"];
+  readonly input: ProviderConsumeResetCreditInput;
+  readonly limits: ServerProviderUsageLimits & {
+    readonly resetCredits: ServerProviderResetCredits;
+  };
+}
+
+/** Every login of one environment that reports banked resets. Logins of one account share its key. */
+export function collectResetCreditHolders(
+  providers: readonly ServerProvider[],
+  sources: UsageLimitSourceSnapshots,
+): readonly ResetCreditHolder[] {
+  const resolveKey = accountKeyResolver([
+    ...providers.filter((provider) => provider.enabled).map(nativeReport),
+    ...sources.flatMap((source) => source.accounts),
+  ]);
+  const holder = (
+    limits: ServerProviderUsageLimits | undefined,
+    rest: Omit<ResetCreditHolder, "limits">,
+  ): ResetCreditHolder[] =>
+    limits?.resetCredits
+      ? [{ ...rest, limits: { ...limits, resetCredits: limits.resetCredits } }]
+      : [];
+  return [
+    ...providersWithLimits(providers).flatMap((provider) =>
+      holder(provider.usageLimits, {
+        accountKey: resolveKey(nativeReport(provider)) ?? provider.instanceId,
+        driver: provider.driver,
+        input: { instanceId: provider.instanceId },
+      }),
+    ),
+    ...sources.flatMap((source) =>
+      source.accounts.flatMap((account) =>
+        account.usageLimits.resetCredits?.nextCreditId
+          ? holder(account.usageLimits, {
+              accountKey: resolveKey(account) ?? `${source.id}:${account.id}`,
+              driver: account.driver,
+              input: {
+                sourceId: source.id,
+                accountId: account.id,
+                creditId: account.usageLimits.resetCredits.nextCreditId,
+              },
+            })
+          : [],
+      ),
+    ),
+  ];
 }
 
 const hubAccountName = (account: { readonly id: string }) => account.id.replace(/\.json$/i, "");

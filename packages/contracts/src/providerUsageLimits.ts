@@ -25,9 +25,15 @@ export const ServerProviderUsageWindow = Schema.Struct({
 });
 export type ServerProviderUsageWindow = typeof ServerProviderUsageWindow.Type;
 
+/** What a banked reset refills. `fable` covers the 5-hour limit and model-scoped weekly limits. */
+export const ResetCreditKind = Schema.Literals(["session", "weekly", "fable", "full"]);
+export type ResetCreditKind = typeof ResetCreditKind.Type;
+
 /** One kind of banked reset, such as Claude's weekly reset or its Fable-only reset. */
 export const ServerProviderResetCreditOption = Schema.Struct({
   creditId: TrimmedNonEmptyString,
+  /** Absent from servers that cannot use resets automatically. */
+  kind: Schema.optional(ResetCreditKind),
   label: TrimmedNonEmptyString,
   description: TrimmedNonEmptyString,
   availableCount: NonNegativeInt,
