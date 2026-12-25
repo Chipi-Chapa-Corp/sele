@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.15.1" date="2026-12-25">
+      <description>
+        <p>Fixed No project threads showing Git changes from repositories inside other scratch threads. The server no longer discovers or keeps tracked folders under the scratch workspace root and automatically clears previously discovered entries, while clients disable Git status, tracked repositories, and the Diff panel for No project threads.</p>
+      </description>
+    </release>
     <release version="4.15.0" date="2026-12-25">
       <description>
         <p>Banked Codex and Claude usage resets are now used automatically 10 minutes before they expire, including Codex accounts of a CLIProxyAPI hub, as long as Sele is running and the computer is awake. Web and desktop announce each reset up to an hour ahead with Use now and Don't use, then report the result; a single reset can be kept and an account turned off from Usage limits. Settings, Threads, Usage limits sets the lead time, the least usage worth a reset, whether a reset is also used when a limit runs out (off by default), and how Fable resets are handled. This replaces the desktop-only Codex reset reminder.</p>
