@@ -1,12 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
+import { automaticResetStatus } from "@t3tools/client-runtime/state/reset-credits";
+import {
+  RESET_CREDIT_OUTCOME_TEXT,
+  resetCreditFailureText,
+} from "@t3tools/client-runtime/state/usage";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   ProviderConsumeResetCreditInput,
-  ProviderConsumeResetCreditOutcome,
   ServerProviderResetCredits,
 } from "@t3tools/contracts/providerUsageLimits";
 import {
@@ -38,13 +41,6 @@ import { Pressable } from "../../ui/Pressable.tsx";
 import { ScrollPage } from "../../ui/ScrollPage.tsx";
 import { useTheme } from "../../ui/theme.ts";
 import { selectPresentations, useNowMinuteMs } from "./UsageLimits.tsx";
-
-const OUTCOME_TEXT: Record<ProviderConsumeResetCreditOutcome, string> = {
-  reset: msg("Reset applied. Your windows have cleared."),
-  nothingToReset: msg("Nothing to reset right now."),
-  noCredit: msg("No reset credit left."),
-  alreadyRedeemed: msg("That credit was already redeemed."),
-};
 
 function Card(props: { readonly children: ReactNode; readonly gap?: number }) {
   const theme = useTheme();
@@ -83,6 +79,46 @@ function PillButton(props: {
   );
 }
 
+/** What the server will do with the account's next expiring reset. */
+function AutomaticReset(props: {
+  readonly environmentId: EnvironmentId;
+  readonly input: ProviderConsumeResetCreditInput;
+  readonly now: number;
+  readonly disabled: boolean;
+}) {
+  const theme = useTheme();
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const status = automaticResetStatus(
+    presentations,
+    props.environmentId,
+    props.input,
+    props.now,
+    useMessages(),
+  );
+  if (status === null) return null;
+  return (
+    <View layout={{ gap: 8 }}>
+      <Text fontSize={12} color={theme.tertiary} numberOfLines={0}>
+        {status.text}
+      </Text>
+      <View layout={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {status.actions.map(({ label, writes }) => (
+          <PillButton
+            key={label}
+            label={label}
+            disabled={props.disabled}
+            onPress={() => {
+              for (const write of writes) {
+                void runAtomCommand(appAtomRegistry, serverEnvironment.updateSettings, write);
+              }
+            }}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** apps/mobile confirms in an alert; Nitro has none, so the confirmation opens in place. */
 export function ResetCredits(props: {
   readonly environmentId: EnvironmentId;
@@ -114,7 +150,7 @@ export function ResetCredits(props: {
     setBusyKey(null);
     setStatus(
       result._tag === "Success"
-        ? (result.value.warning ?? mNow(OUTCOME_TEXT[result.value.outcome]))
+        ? (result.value.warning ?? mNow(RESET_CREDIT_OUTCOME_TEXT[result.value.outcome]))
         : resetCreditFailureText(result, mNow),
     );
   };
@@ -155,6 +191,12 @@ export function ResetCredits(props: {
           ) : null}
         </View>
       ))}
+      <AutomaticReset
+        environmentId={props.environmentId}
+        input={props.input}
+        now={props.now}
+        disabled={!canManage}
+      />
       {canManage ? null : (
         <Text fontSize={12} color={theme.tertiary}>
           {m(msg("This connection cannot manage provider accounts."))}

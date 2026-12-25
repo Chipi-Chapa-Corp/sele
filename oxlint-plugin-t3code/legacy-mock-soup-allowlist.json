@@ -254,7 +254,6 @@
   "apps/web/src/components/chat/useThreadLifecycle.browser.test.tsx",
   "apps/web/src/components/chat/useTimelineRewind.browser.test.tsx",
   "apps/web/src/components/desktop/DesktopWebLinkCoordinator.browser.test.tsx",
-  "apps/web/src/components/desktop/ExpiringCodexResetReminder.browser.test.tsx",
   "apps/web/src/components/desktop/SnapShotCoordinator.browser.test.ts",
   "apps/web/src/components/device/DevicePanel.browser.test.tsx",
   "apps/web/src/components/device/DeviceStreamView.browser.test.tsx",

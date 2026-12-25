@@ -44,6 +44,7 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { AutomaticReset } from "./AutomaticReset";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import {
   collectExternalUsageLinks,
@@ -271,6 +272,7 @@ function SegmentPopover({
               ) : null}
             </span>
           ))}
+          {account.redeem ? <AutomaticReset {...account.redeem} now={now} /> : null}
         </div>
       ) : null}
     </div>

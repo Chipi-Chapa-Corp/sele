@@ -6,6 +6,7 @@ import {
   revokeToolApprovalWrites,
   supportsSharedSettingsSync,
 } from "@t3tools/client-runtime/state/shared-settings";
+import { RESET_CREDIT_SETTINGS } from "@t3tools/client-runtime/state/reset-credits";
 import { runAtomCommand, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
@@ -94,7 +95,7 @@ const PAGE_PROJECT_KEYS: Record<ServerSettingsPage, readonly ProjectScopedServer
 interface Choice<T> {
   readonly value: T;
   readonly title: string | Msg;
-  readonly description: string | Msg;
+  readonly description?: string | Msg;
 }
 
 const WORKSPACE_CHOICES: ReadonlyArray<Choice<ThreadEnvMode | null>> = [
@@ -623,20 +624,22 @@ export function ServerSettingsScreen() {
     title: string,
     options: ReadonlyArray<Choice<ServerSettings[K]>>,
     nullable = false,
+    footer?: string,
   ) => {
     const mixed = !pending && (nullable ? isMixed(key) : uniform(key) === null);
     const filtered =
       nullable && projectSelected ? options.filter((o) => o.value !== null) : options;
     return (
       <GroupedSection
+        key={key}
         title={mixed ? `${title} · ${m(msg("Mixed"))}` : title}
-        {...footerOf(managed(key))}
+        {...footerOf(managed(key) ?? footer)}
       >
         {filtered.map((option) => (
           <ChoiceRow
             key={String(option.value)}
             title={m(option.title)}
-            description={m(option.description)}
+            {...(option.description === undefined ? {} : { description: m(option.description) })}
             selected={!(nullable && isMixed(key)) && uniform(key) === option.value}
             disabled={disabledFor(key)}
             onPress={() => write({ [key]: option.value } as ServerSettingsPatch)}
@@ -761,6 +764,22 @@ export function ServerSettingsScreen() {
                 )}
               </GroupedSection>
             ) : null}
+            {!projectSelected &&
+            autoSettleTargets.length > 0 &&
+            autoSettleTargets.every(
+              ({ environment }) =>
+                environment.serverConfig.environment.capabilities.resetCreditAutomation === true,
+            )
+              ? RESET_CREDIT_SETTINGS.map((setting) =>
+                  choices(
+                    setting.key,
+                    m(setting.title),
+                    setting.choices.map(({ value, label }) => ({ value, title: label })),
+                    false,
+                    m(setting.description),
+                  ),
+                )
+              : null}
             {autoSettleRef !== null ? (
               <GroupedSection title={m(msg("Auto-settle"))}>
                 <ToggleRow

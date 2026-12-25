@@ -39,6 +39,7 @@ import {
   managedUpdatesDenial,
   managedUpdatesMessage,
 } from "@t3tools/client-runtime/contract-labels";
+import { RESET_CREDIT_SETTINGS } from "@t3tools/client-runtime/state/reset-credits";
 import { desktopDownloadPage, desktopUpdateChannelOf } from "@t3tools/shared/cliRelease";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { resolvePastedPath } from "@t3tools/shared/path";
@@ -100,6 +101,7 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
+import { ResetCreditSettings } from "./ResetCreditSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
@@ -559,6 +561,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.snoozeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads
       ? [gt`Snooze until limits reset`]
       : []),
+    ...RESET_CREDIT_SETTINGS.flatMap(({ key, title }) =>
+      settings[key] === DEFAULT_UNIFIED_SETTINGS[key] ? [] : [messages(title)],
+    ),
     ...(!sameSnoozePresets(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
       ? [gt`Snooze options`]
       : []),
@@ -764,6 +769,10 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
+      resetCreditLeadMinutes: DEFAULT_UNIFIED_SETTINGS.resetCreditLeadMinutes,
+      resetCreditMinimumUsedPercent: DEFAULT_UNIFIED_SETTINGS.resetCreditMinimumUsedPercent,
+      resetCreditWhenLimited: DEFAULT_UNIFIED_SETTINGS.resetCreditWhenLimited,
+      resetCreditFable: DEFAULT_UNIFIED_SETTINGS.resetCreditFable,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
@@ -2394,6 +2403,7 @@ export function ThreadsSettingsPanel() {
             />
           }
         />
+        <ResetCreditSettings />
       </SettingsSection>
 
       {hasServerTargets ? (

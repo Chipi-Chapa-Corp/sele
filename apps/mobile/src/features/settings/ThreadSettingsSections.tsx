@@ -14,6 +14,10 @@ import type { ComponentProps } from "react";
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  RESET_CREDIT_SETTINGS,
+  type ResetCreditSettingKey,
+} from "@t3tools/client-runtime/state/reset-credits";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
@@ -21,6 +25,7 @@ import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/prefer
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSelectRow } from "./components/SettingsSelectRow";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { planAutoSettleSettingsSync, type AutoSettleSettings } from "./autoSettleSettingsSync";
@@ -158,10 +163,11 @@ export function AutoSettleSettingsRows(props: {
   }
 
   const writeToAll = (
-    patch: Partial<AutoSettleSettings> & {
-      autoResumeLimitedThreads?: boolean;
-      snoozeLimitedThreads?: boolean;
-    },
+    patch: Partial<AutoSettleSettings> &
+      Pick<
+        ServerSettingsPatch,
+        "autoResumeLimitedThreads" | "snoozeLimitedThreads" | ResetCreditSettingKey
+      >,
   ) => props.write(patch);
 
   const { patch: autoSettlePatch, mismatches } = planAutoSettleSettingsSync(
@@ -203,6 +209,42 @@ export function AutoSettleSettingsRows(props: {
             disabled={disabledFor("snoozeLimitedThreads")}
             onValueChange={(value) => writeToAll({ snoozeLimitedThreads: value })}
           />
+        </SettingsSection>
+      ) : null}
+      {!projectSelected &&
+      displayTargets.every(
+        ({ environment }) =>
+          environment.serverConfig.environment.capabilities.resetCreditAutomation === true,
+      ) ? (
+        <SettingsSection
+          title={gt`Banked resets`}
+          footer={gt`The server uses them on its own and must be running at that time.`}
+        >
+          {RESET_CREDIT_SETTINGS.map(({ key, title, choices }, index) => {
+            const current = uniformMobileSetting(displayTargets, key);
+            const selected = choices.find(({ value }) => value === current);
+            return (
+              <SettingsSelectRow
+                key={key}
+                label={m(title)}
+                value={selected ? m(selected.label) : gt`Mixed`}
+                borderTop={index > 0}
+                actions={
+                  disabledFor(key)
+                    ? []
+                    : choices.map(({ value, label }) => ({
+                        id: String(value),
+                        title: m(label),
+                        state: value === current ? ("on" as const) : undefined,
+                      }))
+                }
+                onSelect={(id) => {
+                  const choice = choices.find(({ value }) => String(value) === id);
+                  if (choice) writeToAll({ [key]: choice.value });
+                }}
+              />
+            );
+          })}
         </SettingsSection>
       ) : null}
       <SettingsSection title={gt`Auto-settle`}>

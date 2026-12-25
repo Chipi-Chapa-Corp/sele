@@ -49,7 +49,12 @@ t3 usage cost --since 2026-09-01 --until 2026-09-26
 **Usage → Limits** pools subscription quotas per provider across connected environments and hubs (deduplicating the same account signed in on multiple machines).
 
 - **In chat**: Run `/usage-limits` in the composer to view the current model's snapshot without running the agent, or view the compact limits strip in the sidebar (web/desktop).
-- **Reset credits**: Click an account segment/row to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins). On desktop, Sele warns when a local Codex reset credit expires in under three minutes—use it immediately, cancel the reminder, or let Sele auto-redeem after up to 30 seconds with no response.
+- **Reset credits**: Click an account segment/row to inspect plan details and redeem banked Codex/Claude reset credits via **Use reset** (Claude resets unavailable on macOS Keychain logins).
+- **Automatic resets**: The server uses a banked Codex or Claude reset 10 minutes before it expires, including Codex accounts of a CLIProxyAPI hub. It must be running and awake at that time. Web and desktop announce each one an hour ahead with **Use now** and **Don't use**, then report the result. The account's reset credits also show the plan, with **Keep this one** and **Off for this account**. Under **Settings → Threads → Usage limits**:
+  - **Use expiring resets**: How long before the expiry, or never.
+  - **Least usage worth a reset**: Below this usage (5% by default), the reset waits until its last 2 minutes and is then used for any usage. With nothing used, it expires.
+  - **Use a reset at a limit**: Off by default. Uses a banked reset when the weekly limit, or any limit, runs out, unless the limit refills within 30 minutes. Threads the limit stopped continue when **Resume after usage limits** is on.
+  - **Fable resets**: Only before they expire (the default), like other resets, or never.
 - **Provider notes**:
   - **OpenCode**: OpenCode 2 servers with usage reporting show Go allowances and Console budgets for the connected workspace. Local servers can also report Go usage from a Go API key (`OPENCODE_API_KEY`).
   - **Grok Build**: Reports monthly Auto + API quotas via `CURSOR_AUTH_TOKEN` or default-endpoint sign-in/`CURSOR_API_KEY`.

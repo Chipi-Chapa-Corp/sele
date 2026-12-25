@@ -1,12 +1,16 @@
 import { usageLimitsShowUsedAtom } from "../../state/preferences";
-import { environmentIdsKey, resetCreditFailureText } from "@t3tools/client-runtime/state/usage";
+import { automaticResetStatus } from "@t3tools/client-runtime/state/reset-credits";
+import {
+  environmentIdsKey,
+  RESET_CREDIT_OUTCOME_TEXT,
+  resetCreditFailureText,
+} from "@t3tools/client-runtime/state/usage";
 import * as Dialog from "../../components/ui/Dialog";
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
   ServerProviderResetCredits,
   ServerProviderUsageWindow,
@@ -249,12 +253,45 @@ export function AccountLimits(props: {
   );
 }
 
-const OUTCOME_TEXT: Record<ProviderConsumeResetCreditOutcome, string> = {
-  reset: msg("Reset applied. Your windows have cleared."),
-  nothingToReset: msg("Nothing to reset right now."),
-  noCredit: msg("No reset credit left."),
-  alreadyRedeemed: msg("That credit was already redeemed."),
-};
+/** What the server will do with the account's next expiring reset. */
+function AutomaticReset(props: {
+  readonly environmentId: EnvironmentId;
+  readonly input: ProviderConsumeResetCreditInput;
+  readonly now: number;
+  readonly disabled: boolean;
+}) {
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const updateSettings = useAtomCommand(serverEnvironment.updateSettings);
+  const status = automaticResetStatus(
+    presentations,
+    props.environmentId,
+    props.input,
+    props.now,
+    useMessages(),
+  );
+  if (status === null) return null;
+  return (
+    <View>
+      <Text className="text-xs tabular-nums text-foreground-tertiary">{status.text}</Text>
+      <View className="flex-row flex-wrap gap-x-4">
+        {status.actions.map(({ label, writes }) => (
+          <Pressable
+            key={label}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: props.disabled }}
+            disabled={props.disabled}
+            className="min-h-[44px] justify-center disabled:opacity-[0.45]"
+            onPress={() => {
+              for (const write of writes) void updateSettings(write);
+            }}
+          >
+            <Text className="text-sm font-t3-medium text-primary">{label}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
 
 export function ResetCredits(props: {
   readonly environmentId: EnvironmentId;
@@ -281,7 +318,7 @@ export function ResetCredits(props: {
     const result = await consume({ environmentId, input: choice.input });
     setBusyKey(null);
     if (result._tag === "Success") {
-      setStatus(result.value.warning ?? m(OUTCOME_TEXT[result.value.outcome]));
+      setStatus(result.value.warning ?? m(RESET_CREDIT_OUTCOME_TEXT[result.value.outcome]));
       return;
     }
     setStatus(resetCreditFailureText(result, m));
@@ -327,6 +364,12 @@ export function ResetCredits(props: {
           ) : null}
         </View>
       ))}
+      <AutomaticReset
+        environmentId={environmentId}
+        input={input}
+        now={now}
+        disabled={!canManageProviders}
+      />
       {!canManageProviders ? (
         <Text className="text-xs text-foreground-tertiary">
           <T>This connection cannot manage provider accounts.</T>
