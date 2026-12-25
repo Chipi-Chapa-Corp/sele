@@ -5,6 +5,10 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import {
+  plaintextStorageQuestion,
+  providerSignOutNote,
+} from "@t3tools/client-runtime/provider-sign-in";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
@@ -17,11 +21,11 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { CheckIcon, CopyIcon, ExternalLinkIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useEffectEvent, useRef, useState } from "react";
-
 import { isWebUrl } from "@t3tools/shared/url";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { ensureLocalApi } from "../../localApi";
 import { useEnvironmentQuery } from "../../state/query";
+import { textDirection } from "../../textDirection";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
@@ -124,7 +128,9 @@ export function ProviderAuthenticationSection({
               ? interaction.url
                 ? gt`Open the sign-in page and paste the authorization code here.`
                 : gt`Enter your credentials below.`
-              : gt`Finish signing in in your browser.`))
+              : interaction?.type === "plaintextStorage"
+                ? gt`Choose how to save your sign-in below.`
+                : gt`Finish signing in in your browser.`))
     : signedIn
       ? gt`Signed in.`
       : isDiscovering
@@ -224,6 +230,10 @@ export function ProviderAuthenticationSection({
     startedAutomatically.current = true;
     void startAutomatically();
   }, [canAutoStart]);
+
+  const storageQuestion = m(
+    plaintextStorageQuestion(provider.displayName ?? provider.driver, environmentLabel),
+  );
 
   async function send(response: ProviderAuthResponse) {
     if (!auth?.flowId || !interaction) return false;
@@ -432,6 +442,16 @@ export function ProviderAuthenticationSection({
           onSubmit={(credentials) => send({ type: "credentials", values: credentials })}
         />
       ) : null}
+      {interaction?.type === "plaintextStorage" ? (
+        <div className="grid gap-2 text-sm text-muted-foreground">
+          <p dir={textDirection(storageQuestion)}>{storageQuestion}</p>
+          <ProviderAuthPlaintextChoice
+            size="sm"
+            disabled={disabled}
+            onChoose={(allow) => void send({ type: "plaintextStorage", allow })}
+          />
+        </div>
+      ) : null}
       {callbackForm}
       {error || query.error || statusMessage ? (
         <p role="alert" className="text-xs text-destructive [overflow-wrap:anywhere]">
@@ -445,6 +465,7 @@ export function ProviderAuthenticationSection({
     inline &&
     (interaction?.type === "terminal" ||
       interaction?.type === "credentials" ||
+      interaction?.type === "plaintextStorage" ||
       interaction?.type === "deviceCode" ||
       (url && (interaction?.type === "browser" ? interaction.acceptsCallback : !interaction)) ||
       error ||
@@ -568,7 +589,13 @@ export function ProviderAuthenticationSection({
                 variant="ghost-muted"
                 disabled={disabled}
                 onClick={() => {
-                  void run(() => logout(target));
+                  const question = gt`Sign out of ${{ provider: provider.displayName ?? provider.driver }} on ${{ environment: environmentLabel }}? This stops running threads that share this sign-in. Thread history is kept.`;
+                  const note = providerSignOutNote(provider, environmentLabel);
+                  void ensureLocalApi()
+                    .dialogs.confirm(note === null ? question : `${question} ${m(note)}`)
+                    .then((confirmed) => {
+                      if (confirmed) void run(() => logout(target));
+                    });
                 }}
               >
                 <T>Sign out</T>
@@ -619,6 +646,28 @@ export function ProviderAuthenticationSection({
         </Dialog>
       ) : null}
     </>
+  );
+}
+
+/** Whether the provider may save the sign-in in a file without encryption. */
+export function ProviderAuthPlaintextChoice({
+  size,
+  disabled,
+  onChoose,
+}: {
+  readonly size: "xs" | "sm";
+  readonly disabled: boolean;
+  readonly onChoose: (allow: boolean) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button size={size} variant="outline" disabled={disabled} onClick={() => onChoose(true)}>
+        <T>Save without encryption</T>
+      </Button>
+      <Button size={size} variant="ghost" disabled={disabled} onClick={() => onChoose(false)}>
+        <T>Don't save</T>
+      </Button>
+    </div>
   );
 }
 

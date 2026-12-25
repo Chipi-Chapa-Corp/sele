@@ -19,7 +19,7 @@
 
 Sele runs coding agents on your machine and brings conversations, diffs, worktrees, terminals, and remote environments together into one fast desktop interface.
 
-It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, and any [ACP](./docs/user/providers-acp.md) agent you already have installed and authenticated on your computer.
+It works with Claude Code, Codex, Cursor, OpenCode, Grok Build, Antigravity, Kiro, Pi, Muse Code, fx, GitHub Copilot, and any [ACP](./docs/user/providers-acp.md) agent you already have installed and authenticated on your computer.
 
 ## Install
 

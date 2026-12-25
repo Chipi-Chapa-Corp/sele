@@ -16,7 +16,7 @@ import {
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { GitRunStackedActionResult, VcsStatusResult } from "@t3tools/contracts/git";
-import { sanitizeFeatureBranchName } from "@t3tools/shared/git";
+import { sanitizeNewRefName } from "@t3tools/shared/git";
 import * as Atom from "effect/reactivity/Atom";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { msg, select } from "gt-i18n";
@@ -305,7 +305,7 @@ export function createThreadWorktree(
           input: {
             cwd: target.workspaceRoot,
             refName: input.baseBranch,
-            newRefName: sanitizeFeatureBranchName(input.newBranch),
+            newRefName: sanitizeNewRefName(input.newBranch),
             path: null,
           },
         },

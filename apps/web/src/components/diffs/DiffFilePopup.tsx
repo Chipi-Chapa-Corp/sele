@@ -23,7 +23,7 @@ import { type CSSProperties, type MouseEvent as ReactMouseEvent, useRef, useStat
 import type { DraftId } from "~/composerDraftStore";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
 import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "~/hooks/useResizableWidth";
-import { resolveDiffThemeName } from "~/lib/diffRendering";
+import { useDiffThemeName } from "~/lib/diffRendering";
 import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { cn } from "~/lib/utils";
 import { useNativeTitlebarHeight } from "~/lib/windowControlsOverlay";
@@ -116,6 +116,7 @@ export function DiffFilePopup({
   onFileContextMenu,
 }: DiffFilePopupProps) {
   const gt = useGT();
+  const diffThemeName = useDiffThemeName(resolvedTheme);
   const nativeTitlebarHeight = useNativeTitlebarHeight();
   const popupRef = useRef<HTMLDivElement>(null);
   const popupTreeRef = useRef<DiffFileTreeHandle>(null);
@@ -498,7 +499,7 @@ export function DiffFilePopup({
                       diffStyle: diffLayout === "split" ? "split" : "unified",
                       lineDiffType: "none",
                       overflow: wordWrap ? "wrap" : "scroll",
-                      theme: resolveDiffThemeName(resolvedTheme),
+                      theme: diffThemeName,
                       preferredHighlighter: PREFERRED_HIGHLIGHTER,
                       themeType: resolvedTheme,
                       stickyHeaders: false,
