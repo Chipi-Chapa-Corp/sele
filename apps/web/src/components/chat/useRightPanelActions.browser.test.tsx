@@ -34,6 +34,7 @@ async function mountActions(overrides: Partial<Parameters<typeof useRightPanelAc
       } as unknown as Parameters<typeof useRightPanelActions>[0]["serverSettings"],
       pullRequestPanelTarget: null,
       threadPanelPresentation: "inline",
+      threadDetailsPresentation: "dashboard",
       isServerThread: true,
       embedded: false,
       diffAvailable: true,
@@ -100,7 +101,10 @@ describe("useRightPanelActions.toggleRightPanel", () => {
 
   it("opens the empty panel when diff is unavailable", async () => {
     useRightPanelStore.setState({ byThreadKey: {}, threadPanelVisibilityByThreadKey: {} });
-    await using harness = await mountActions({ diffAvailable: false });
+    await using harness = await mountActions({
+      diffAvailable: false,
+      threadDetailsPresentation: "popup",
+    });
 
     await act(() => harness.actions.toggleRightPanelStable());
 
@@ -111,5 +115,19 @@ describe("useRightPanelActions.toggleRightPanel", () => {
     expect(state.isOpen).toBe(true);
     expect(state.activeSurfaceId).toBeNull();
     expect(state.surfaces).toEqual([]);
+  });
+
+  it("opens the dashboard tab when diff is unavailable in dashboard mode", async () => {
+    useRightPanelStore.setState({ byThreadKey: {}, threadPanelVisibilityByThreadKey: {} });
+    await using harness = await mountActions({ diffAvailable: false });
+
+    await act(() => harness.actions.toggleRightPanelStable());
+
+    const state = selectThreadRightPanelState(
+      useRightPanelStore.getState().byThreadKey,
+      THREAD_REF,
+    );
+    expect(state.isOpen).toBe(true);
+    expect(state.activeSurfaceId).toBe("dashboard");
   });
 });
