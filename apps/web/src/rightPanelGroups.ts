@@ -3,6 +3,7 @@ import type { RightPanelGroupVisibility } from "@t3tools/contracts/settings";
 import type { RightPanelKind, RightPanelSurface } from "./rightPanelStore";
 
 export const RIGHT_PANEL_GROUPS = [
+  "dashboard",
   "git",
   "files",
   "terminal",
@@ -18,6 +19,7 @@ export const RIGHT_PANEL_GROUPS = [
 export type RightPanelGroup = (typeof RIGHT_PANEL_GROUPS)[number];
 
 const GROUP_BY_KIND: Record<RightPanelKind, RightPanelGroup> = {
+  dashboard: "dashboard",
   diff: "git",
   "pull-request": "git",
   "pull-requests": "git",

@@ -1,3 +1,4 @@
+import type { SidebarUsageLimitsStyle } from "@t3tools/contracts/settings";
 import { paceRemainingPercent, remainingPercent } from "@t3tools/shared/usageLimits";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
@@ -117,8 +118,12 @@ export function SidebarUsageLimits({
   model,
   providers,
   sources,
+  style = "bars",
+  embedded = false,
   onOpenUsage,
 }: ActiveThreadUsage & {
+  readonly style?: SidebarUsageLimitsStyle | undefined;
+  readonly embedded?: boolean | undefined;
   readonly onOpenUsage?: (() => void) | undefined;
 }) {
   const gt = useGT();
@@ -137,46 +142,114 @@ export function SidebarUsageLimits({
   return (
     <section
       aria-label={defaultTitle}
-      className="shrink-0 border-t border-sidebar-border px-2 pt-2 pb-2.5"
+      className={cn(
+        "shrink-0",
+        embedded ? "px-1 py-1.5" : "border-t border-sidebar-border px-2 pt-2 pb-2.5",
+      )}
       data-sidebar-usage
+      data-sidebar-usage-style={style}
     >
       {resolved.lines.length > 0 ? (
-        <div className="flex flex-col gap-1.5">
-          {resolved.lines.map((line) => (
-            <div
-              key={line.key}
-              className="flex min-w-0 flex-col gap-0.5 px-1.5"
-              data-sidebar-usage-line
-            >
+        <div className={cn("flex flex-col", style === "compact" ? "gap-0.5" : "gap-1.5")}>
+          {resolved.lines.map((line) =>
+            style === "compact" ? (
               <div
-                className="truncate px-1 text-2xs font-medium text-sidebar-muted-foreground"
-                data-sidebar-usage-title
+                key={line.key}
+                className="flex min-w-0 items-center justify-between gap-2 px-1.5 py-0.5"
+                data-sidebar-usage-line
               >
-                {line.title}
+                <span
+                  className="min-w-0 truncate text-2xs font-medium text-sidebar-muted-foreground"
+                  data-sidebar-usage-title
+                >
+                  {line.title}
+                </span>
+                <div className="flex shrink-0 items-center gap-1" data-sidebar-usage-pieces>
+                  {line.pieces.map((piece) => {
+                    const { entry } = piece;
+                    const left =
+                      entry.kind === "pool"
+                        ? entry.window.remainingPercent
+                        : remainingPercent(entry.window);
+                    const tone = limitTone(left);
+                    return (
+                      <Tooltip key={entry.key}>
+                        <TooltipTrigger
+                          render={
+                            <Link
+                              to="/usage"
+                              onClick={onOpenUsage}
+                              aria-label={gt`${{ label: entry.window.label }}: ${{ left }}% left`}
+                              data-sidebar-usage-piece={piece.slot}
+                              className={cn(
+                                "inline-flex h-5 items-center rounded px-1 text-2xs font-medium tabular-nums outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring active:bg-sidebar-row-active",
+                                tone === "error"
+                                  ? "text-error-foreground"
+                                  : tone === "warning"
+                                    ? "text-warning-foreground"
+                                    : "text-sidebar-foreground/85",
+                              )}
+                            />
+                          }
+                        >
+                          <span className="text-sidebar-muted-foreground mr-0.5">{piece.slot}</span>
+                          <span data-sidebar-usage-percent>{left}%</span>
+                        </TooltipTrigger>
+                        <TooltipPopup side="top" sideOffset={8}>
+                          <div className="flex flex-col gap-0.5">
+                            {entry.kind === "pool" ? (
+                              <PoolWindowTooltip window={entry.window} now={now} />
+                            ) : (
+                              <LimitWindowTooltip
+                                window={entry.window}
+                                now={now}
+                                accountLabel={entry.accountLabel}
+                              />
+                            )}
+                            <span className="text-muted-foreground">{gt`Open usage`}</span>
+                          </div>
+                        </TooltipPopup>
+                      </Tooltip>
+                    );
+                  })}
+                </div>
               </div>
+            ) : (
               <div
-                className={cn(
-                  "grid",
-                  line.pieces.length >= 3
-                    ? "grid-cols-3 gap-1"
-                    : line.pieces.length === 2
-                      ? "grid-cols-2 gap-1.5"
-                      : "grid-cols-1",
-                )}
-                data-sidebar-usage-pieces
+                key={line.key}
+                className="flex min-w-0 flex-col gap-0.5 px-1.5"
+                data-sidebar-usage-line
               >
-                {line.pieces.map((piece) => (
-                  <SidebarUsagePieceItem
-                    key={piece.entry.key}
-                    piece={piece}
-                    compact={line.pieces.length >= 3}
-                    now={now}
-                    onOpenUsage={onOpenUsage}
-                  />
-                ))}
+                <div
+                  className="truncate px-1 text-2xs font-medium text-sidebar-muted-foreground"
+                  data-sidebar-usage-title
+                >
+                  {line.title}
+                </div>
+                <div
+                  className={cn(
+                    "grid",
+                    line.pieces.length >= 3
+                      ? "grid-cols-3 gap-1"
+                      : line.pieces.length === 2
+                        ? "grid-cols-2 gap-1.5"
+                        : "grid-cols-1",
+                  )}
+                  data-sidebar-usage-pieces
+                >
+                  {line.pieces.map((piece) => (
+                    <SidebarUsagePieceItem
+                      key={piece.entry.key}
+                      piece={piece}
+                      compact={line.pieces.length >= 3}
+                      now={now}
+                      onOpenUsage={onOpenUsage}
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          ))}
+            ),
+          )}
         </div>
       ) : resolved.notice !== null ? (
         <Tooltip>

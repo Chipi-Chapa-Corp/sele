@@ -415,12 +415,32 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("wide full width inline page render chart dashboard artifact centered")],
   },
   {
+    id: "thread-details-presentation",
+    title: msg("Thread details"),
+    to: "/settings/chat",
+    searchTerms: [
+      msg(
+        "dashboard tab floating popup thread details widgets modular sidebar layout density compact comfortable",
+      ),
+    ],
+  },
+  {
     id: "right-panel-shortcuts",
     title: msg("Right panel tabs"),
     to: "/settings/chat",
     searchTerms: [
       msg(
-        "right panel tabs shortcuts always show used only never show git files terminal browser device subagents side chats lineage servers automations tasks",
+        "right panel tabs shortcuts always show used only never show dashboard git files terminal browser device subagents side chats lineage servers automations tasks",
+      ),
+    ],
+  },
+  {
+    id: "sidebar-bottom-widgets",
+    title: msg("Sidebar bottom widgets"),
+    to: "/settings/chat",
+    searchTerms: [
+      msg(
+        "left sidebar bottom slot widgets usage limits bars compact context window machine load servers tasks automations",
       ),
     ],
   },

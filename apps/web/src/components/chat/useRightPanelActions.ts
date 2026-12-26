@@ -10,7 +10,7 @@ import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import type { DeviceServiceState } from "@t3tools/contracts/device";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
-import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { ServerSettings, ThreadDetailsPresentation } from "@t3tools/contracts/settings";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { readThreadShell } from "../../state/entities";
@@ -53,6 +53,7 @@ interface RightPanelActionsInput {
   readonly activeRightPanelSurface: RightPanelSurface | null;
   readonly serverSettings: ServerSettings | null;
   readonly pullRequestPanelTarget: ReturnType<typeof threadPullRequestPanelTarget> | null;
+  readonly threadDetailsPresentation: ThreadDetailsPresentation;
   readonly threadPanelPresentation: ThreadPanelPresentation;
   readonly isServerThread: boolean;
   /** A side chat pane; the main view already answers preview bus actions. */
@@ -94,6 +95,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     activeRightPanelSurface,
     serverSettings,
     pullRequestPanelTarget,
+    threadDetailsPresentation,
     threadPanelPresentation,
     isServerThread,
     embedded,
@@ -179,6 +181,11 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     useRightPanelStore.getState().open(activeThreadRef, "pull-requests");
   };
   const addPullRequestsSurfaceStable = useStableCallback(addPullRequestsSurface);
+  const addDashboardSurface = () => {
+    if (!activeThreadRef || threadDetailsPresentation !== "dashboard") return;
+    useRightPanelStore.getState().open(activeThreadRef, "dashboard");
+  };
+  const addDashboardSurfaceStable = useStableCallback(addDashboardSurface);
   const addSubagentsSurface = () => {
     if (!activeThreadRef || !isServerThread) return;
     useRightPanelStore.getState().open(activeThreadRef, "subagents");
@@ -302,6 +309,11 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
       dockFloatingPreviewInPanel(activeThreadRef);
       return;
     }
+    if (selectedSurface === null && threadDetailsPresentation === "dashboard") {
+      store.open(activeThreadRef, "dashboard");
+      dockFloatingPreviewInPanel(activeThreadRef);
+      return;
+    }
     store.toggleVisibility(activeThreadRef, view !== window);
     dockFloatingPreviewInPanel(activeThreadRef);
     focusActivePanelTerminal(activeThreadRef);
@@ -309,6 +321,16 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const toggleRightPanelStable = useStableCallback(toggleRightPanel);
   const toggleThreadPanel = () => {
     if (!activeThreadRef) return;
+    if (threadDetailsPresentation === "off") return;
+    if (threadDetailsPresentation === "dashboard") {
+      if (rightPanelOpen && activeRightPanelSurface?.kind === "dashboard") {
+        closePreviewPanel();
+        return;
+      }
+      useRightPanelStore.getState().open(activeThreadRef, "dashboard");
+      dockFloatingPreviewInPanel(activeThreadRef);
+      return;
+    }
     const store = useRightPanelStore.getState();
     if (threadPanelPresentation === "inline") {
       const open = selectThreadPanelOpen(
@@ -396,6 +418,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
     shortcuts,
     activateRightPanelSurfaceStable,
     addAutomationsSurfaceStable,
+    addDashboardSurfaceStable,
     addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,

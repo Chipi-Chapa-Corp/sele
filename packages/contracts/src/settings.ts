@@ -434,7 +434,17 @@ export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination
 export const RightPanelGroupVisibility = Schema.Literals(["always", "used", "never"]);
 export type RightPanelGroupVisibility = typeof RightPanelGroupVisibility.Type;
 
+export const ThreadDetailsPresentation = Schema.Literals(["dashboard", "popup", "off"]);
+export type ThreadDetailsPresentation = typeof ThreadDetailsPresentation.Type;
+
+export const ThreadDetailsDensity = Schema.Literals(["comfortable", "compact"]);
+export type ThreadDetailsDensity = typeof ThreadDetailsDensity.Type;
+
+export const SidebarUsageLimitsStyle = Schema.Literals(["bars", "compact"]);
+export type SidebarUsageLimitsStyle = typeof SidebarUsageLimitsStyle.Type;
+
 export const DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY = {
+  dashboard: "always",
   git: "always",
   files: "always",
   terminal: "always",
@@ -442,13 +452,16 @@ export const DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY = {
   device: "used",
   subagents: "used",
   chats: "always",
-  lineage: "used",
-  servers: "used",
-  automations: "used",
-  tasks: "used",
+  lineage: "never",
+  servers: "never",
+  automations: "never",
+  tasks: "never",
 } as const satisfies Record<string, RightPanelGroupVisibility>;
 
 const RightPanelGroupVisibilitySettings = Schema.Struct({
+  dashboard: RightPanelGroupVisibility.pipe(
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.dashboard)),
+  ),
   git: RightPanelGroupVisibility.pipe(
     Schema.withDecodingDefault(Effect.succeed(DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY.git)),
   ),
@@ -688,6 +701,23 @@ export const ClientSettingsSchema = Schema.Struct({
   // so new sections appear and unknown ids survive a downgrade. Empty means the default order.
   threadDetailsOrder: Schema.Array(Schema.String).pipe(
     Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  threadDetailsPresentation: ThreadDetailsPresentation.pipe(
+    Schema.withDecodingDefault(Effect.succeed("dashboard" as const)),
+  ),
+  threadDetailsDensity: ThreadDetailsDensity.pipe(
+    Schema.withDecodingDefault(Effect.succeed("comfortable" as const)),
+  ),
+  // Sparse show/hide overrides for left sidebar bottom-slot widgets.
+  sidebarBottomWidgets: Schema.Record(Schema.String, Schema.Boolean).pipe(
+    Schema.withDecodingDefault(Effect.succeed({})),
+  ),
+  // Left sidebar bottom-slot widget ids, top first. Empty means the default order.
+  sidebarBottomOrder: Schema.Array(Schema.String).pipe(
+    Schema.withDecodingDefault(Effect.succeed([])),
+  ),
+  sidebarUsageLimitsStyle: SidebarUsageLimitsStyle.pipe(
+    Schema.withDecodingDefault(Effect.succeed("bars" as const)),
   ),
   // Sidebar thread row item ids per line ("top", "title", "bottom", "hidden"). Ids missing from
   // every line use the client's default line, so new items appear and unknown ids survive a downgrade.

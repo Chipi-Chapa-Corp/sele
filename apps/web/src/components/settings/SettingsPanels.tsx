@@ -11,7 +11,7 @@ import {
   useResizeImageAttachments,
 } from "../../hooks/useResizeImageAttachments";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
-import { CheckIcon } from "lucide-react";
+import { CheckIcon, SlidersHorizontalIcon } from "lucide-react";
 import { msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRef, useState } from "react";
@@ -26,6 +26,8 @@ import {
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   type RightPanelGroupVisibility,
+  type SidebarUsageLimitsStyle,
+  type ThreadDetailsPresentation,
   SidebarProjectSortOrder,
   ScreenReaderAnnouncements,
   ToolCallVisibility,
@@ -58,6 +60,23 @@ import {
   resolveDesktopUpdateButtonAction,
 } from "../../components/desktopUpdate.logic";
 import { ProviderModelPicker } from "../chat/ProviderModelPicker";
+import { ThreadDetailsItemsMenuItems } from "../chat/ThreadDetailsItemsMenu";
+import {
+  isDefaultThreadDetailsOrder,
+  isDefaultThreadDetailsVisibility,
+  RESET_THREAD_DETAILS_ITEMS,
+  resolveThreadDetailsOrder,
+  resolveThreadDetailsVisibility,
+} from "../chat/threadDetailsItems";
+import { SidebarBottomWidgetsMenuItems } from "../sidebar/SidebarBottomSlot";
+import {
+  isDefaultSidebarBottomOrder,
+  isDefaultSidebarBottomVisibility,
+  RESET_SIDEBAR_BOTTOM_WIDGETS,
+  resolveSidebarBottomOrder,
+  resolveSidebarBottomVisibility,
+} from "../sidebar/sidebarBottomWidgets";
+import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
 import { TraitsPicker } from "../chat/TraitsPicker";
 import { isElectron } from "../../env";
 import { buildHostedChannelSelectionUrl, type HostedAppChannel } from "../../hostedPairing";
@@ -583,6 +602,17 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(!Equal.equals(settings.rightPanelGroupVisibility, DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY)
       ? [gt`Right panel tabs`]
       : []),
+    ...(settings.threadDetailsPresentation !== DEFAULT_UNIFIED_SETTINGS.threadDetailsPresentation ||
+    settings.threadDetailsDensity !== DEFAULT_UNIFIED_SETTINGS.threadDetailsDensity ||
+    !isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
+    !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
+      ? [gt`Thread details`]
+      : []),
+    ...(settings.sidebarUsageLimitsStyle !== DEFAULT_UNIFIED_SETTINGS.sidebarUsageLimitsStyle ||
+    !isDefaultSidebarBottomVisibility(resolveSidebarBottomVisibility(settings)) ||
+    !isDefaultSidebarBottomOrder(resolveSidebarBottomOrder(settings))
+      ? [gt`Sidebar bottom widgets`]
+      : []),
     ...(settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed
       ? [gt`Default diff file state`]
       : []),
@@ -797,6 +827,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarRowLayout: DEFAULT_UNIFIED_SETTINGS.sidebarRowLayout,
       sidebarRowLayoutSetAt: localSidebarRowLayoutSetAt(),
       rightPanelGroupVisibility: DEFAULT_RIGHT_PANEL_GROUP_VISIBILITY,
+      threadDetailsPresentation: DEFAULT_UNIFIED_SETTINGS.threadDetailsPresentation,
+      ...RESET_THREAD_DETAILS_ITEMS,
+      ...RESET_SIDEBAR_BOTTOM_WIDGETS,
       fontFamilySans: DEFAULT_UNIFIED_SETTINGS.fontFamilySans,
       fontFamilyComposer: DEFAULT_UNIFIED_SETTINGS.fontFamilyComposer,
       fontFamilyCode: DEFAULT_UNIFIED_SETTINGS.fontFamilyCode,
@@ -1366,11 +1399,162 @@ export function GeneralSettingsPanel() {
   );
 }
 
+function ThreadDetailsPresentationSetting() {
+  const gt = useGT();
+  const setting = useSearchableSetting();
+  const presentation = useClientSettings((settings) => settings.threadDetailsPresentation);
+  const density = useClientSettings((settings) => settings.threadDetailsDensity);
+  const visibility = useClientSettings(resolveThreadDetailsVisibility);
+  const order = useClientSettings(resolveThreadDetailsOrder);
+  const isDefault =
+    presentation === DEFAULT_UNIFIED_SETTINGS.threadDetailsPresentation &&
+    density === DEFAULT_UNIFIED_SETTINGS.threadDetailsDensity &&
+    isDefaultThreadDetailsVisibility(visibility) &&
+    isDefaultThreadDetailsOrder(order);
+  const savePresentation = (next: ThreadDetailsPresentation) => {
+    void persistClientSettingsUpdate((current) => ({
+      ...current,
+      threadDetailsPresentation: next,
+    })).catch(() => {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not save thread details layout.`,
+      });
+    });
+  };
+  return (
+    <SettingsRow
+      {...setting("thread-details-presentation")}
+      description={gt`Show thread details as a resizable Dashboard tab in the right panel, or keep the floating popup card.`}
+      resetAction={
+        isDefault ? null : (
+          <SettingResetButton
+            ariaLabel={gt`Reset thread details to default`}
+            onClick={() => {
+              void persistClientSettingsUpdate((current) => ({
+                ...current,
+                threadDetailsPresentation: DEFAULT_UNIFIED_SETTINGS.threadDetailsPresentation,
+                ...RESET_THREAD_DETAILS_ITEMS,
+              }));
+            }}
+          />
+        )
+      }
+      control={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ToggleGroup
+            variant="segmented"
+            aria-label={gt`Thread details`}
+            value={[presentation]}
+            onValueChange={(values) => {
+              const next = values[0] as ThreadDetailsPresentation | undefined;
+              if (next === undefined || next === presentation) return;
+              savePresentation(next);
+            }}
+          >
+            <ToggleGroupItem value="dashboard">{gt`Dashboard tab`}</ToggleGroupItem>
+            <ToggleGroupItem value="popup">{gt`Floating popup`}</ToggleGroupItem>
+            <ToggleGroupItem value="off">{gt`Hidden`}</ToggleGroupItem>
+          </ToggleGroup>
+          {presentation !== "off" ? (
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button size="sm" variant="outline">
+                    <SlidersHorizontalIcon aria-hidden />
+                    <span>{gt`Customize`}</span>
+                  </Button>
+                }
+              />
+              <MenuPopup align="end" side="bottom">
+                <ThreadDetailsItemsMenuItems showLayoutOptions />
+              </MenuPopup>
+            </Menu>
+          ) : null}
+        </div>
+      }
+    />
+  );
+}
+
+function SidebarBottomWidgetsSetting() {
+  const gt = useGT();
+  const setting = useSearchableSetting();
+  const usageStyle = useClientSettings((settings) => settings.sidebarUsageLimitsStyle);
+  const visibility = useClientSettings(resolveSidebarBottomVisibility);
+  const order = useClientSettings(resolveSidebarBottomOrder);
+  const isDefault =
+    usageStyle === DEFAULT_UNIFIED_SETTINGS.sidebarUsageLimitsStyle &&
+    isDefaultSidebarBottomVisibility(visibility) &&
+    isDefaultSidebarBottomOrder(order);
+  const saveUsageStyle = (next: SidebarUsageLimitsStyle) => {
+    void persistClientSettingsUpdate((current) => ({
+      ...current,
+      sidebarUsageLimitsStyle: next,
+    })).catch(() => {
+      toastManager.add({
+        type: "error",
+        title: gt`Could not save sidebar bottom widgets.`,
+      });
+    });
+  };
+  return (
+    <SettingsRow
+      {...setting("sidebar-bottom-widgets")}
+      description={gt`Choose which widgets appear at the bottom of the left sidebar and how usage limits are displayed.`}
+      resetAction={
+        isDefault ? null : (
+          <SettingResetButton
+            ariaLabel={gt`Reset sidebar bottom widgets to default`}
+            onClick={() => {
+              void persistClientSettingsUpdate((current) => ({
+                ...current,
+                ...RESET_SIDEBAR_BOTTOM_WIDGETS,
+              }));
+            }}
+          />
+        )
+      }
+      control={
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <ToggleGroup
+            variant="segmented"
+            aria-label={gt`Usage limits style`}
+            value={[usageStyle]}
+            onValueChange={(values) => {
+              const next = values[0] as SidebarUsageLimitsStyle | undefined;
+              if (next === undefined || next === usageStyle) return;
+              saveUsageStyle(next);
+            }}
+          >
+            <ToggleGroupItem value="bars">{gt`Bars`}</ToggleGroupItem>
+            <ToggleGroupItem value="compact">{gt`Compact`}</ToggleGroupItem>
+          </ToggleGroup>
+          <Menu>
+            <MenuTrigger
+              render={
+                <Button size="sm" variant="outline">
+                  <SlidersHorizontalIcon aria-hidden />
+                  <span>{gt`Customize`}</span>
+                </Button>
+              }
+            />
+            <MenuPopup align="end" side="bottom">
+              <SidebarBottomWidgetsMenuItems />
+            </MenuPopup>
+          </Menu>
+        </div>
+      }
+    />
+  );
+}
+
 function RightPanelShortcutsSetting() {
   const gt = useGT();
   const setting = useSearchableSetting();
   const visibility = useClientSettings((settings) => settings.rightPanelGroupVisibility);
   const groups = [
+    ["dashboard", gt`Dashboard`],
     ["git", gt`Source control`],
     ["files", gt`Files`],
     ["terminal", gt`Terminal`],
@@ -1452,7 +1636,11 @@ export function ChatSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="right-panel" title={gt`Right panel`}>
+        <ThreadDetailsPresentationSetting />
         <RightPanelShortcutsSetting />
+      </SettingsSection>
+      <SettingsSection id="sidebar-bottom" title={gt`Left sidebar`}>
+        <SidebarBottomWidgetsSetting />
       </SettingsSection>
       <SettingsSection id="composer" title={gt`Composer`}>
         <SettingsRow

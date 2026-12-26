@@ -156,5 +156,6 @@ export function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBl
 export const RESET_THREAD_DETAILS_ITEMS = {
   threadDetailsItems: {},
   threadDetailsOrder: [],
+  threadDetailsDensity: "comfortable" as const,
   threadDetailsUsageEnabled: false,
 } satisfies Partial<ClientSettings>;

@@ -254,10 +254,9 @@ import { copyThreadReference } from "../lib/copyThreadReference";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { blockConfirmationShortcut, isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { Button } from "./ui/button";
-import { SidebarContent, SidebarGroup, useSidebar, useSidebarMobile } from "./ui/sidebar";
-import { useActiveThreadUsageStore } from "../activeThreadUsageStore";
+import { SidebarContent, SidebarGroup, useSidebarMobile } from "./ui/sidebar";
 import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
-import { SidebarUsageLimits } from "./sidebar/SidebarUsageLimits";
+import { SidebarBottomSlot } from "./sidebar/SidebarBottomSlot";
 import {
   joinableGroups,
   openThreadGroupDialog,
@@ -1030,18 +1029,6 @@ function readRouteThreadKey(router: AnyRouter): string | null {
       : null;
   const ref = resolveActiveThreadRouteRef(target, draft);
   return ref === null ? null : scopedThreadKey(ref);
-}
-
-function SidebarUsage() {
-  const usage = useActiveThreadUsageStore((state) => state.usage);
-  const { isMobile, setOpenMobile } = useSidebar();
-  if (!usage) return null;
-  return (
-    <SidebarUsageLimits
-      {...usage}
-      onOpenUsage={isMobile ? () => setOpenMobile(false) : undefined}
-    />
-  );
 }
 
 export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReveal }) {
@@ -4542,7 +4529,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           </SidebarGroup>
         </SidebarContent>
       </div>
-      <SidebarUsage />
+      <SidebarBottomSlot />
     </SidebarFolderDrop>
   );
 }

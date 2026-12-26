@@ -115,6 +115,7 @@ export function useRightPanelUsedGroups(
   }
 
   return {
+    dashboard: false,
     git: gitUsed,
     files: false,
     terminal: terminalUsed,

@@ -11563,6 +11563,7 @@
   "8bd90cda18ebade3": "このスレッドのブランチにはまだプルリクエストがありません。",
   "a6eca6c52b605d23": "このスレッドにリンクされた項目はありません。",
   "7c0ef22b4d86d3b2": "デバイスはスレッドからのみ利用できます。",
+  "8b28900483ca6ea6": "Dashboard is only available when set to Dashboard tab.",
   "55c60f20f43cc38d": "デスクトップアプリでのみ利用できます。",
   "867cd06c54968cc5": "プロジェクトが開いているときに利用できます。",
   "087a6522627d7159": "Git リポジトリで利用できます。",
@@ -11579,6 +11580,7 @@
   "3b14d39c5094189f": "リンクされた項目",
   "1764defd1d3b1deb": "デバイス",
   "c3117cc485d775d5": "iOS シミュレーターまたは Android エミュレーターを表示します。",
+  "86fb10c3c29624a0": "Dashboard",
   "e00d3a5841d2ccdc": "このスレッドの作業を続けたまま、別の質問をします。",
   "39727ba5f67a4a40": [
     [
@@ -16321,6 +16323,9 @@
       "names"
     ]
   ],
+  "b60e6553f8db470c": "Dashboard tab",
+  "491f0888e6989b68": "Floating popup",
+  "7929f030d5ef0bef": "Hidden",
   "42f634397f3960aa": "スレッドの詳細に表示",
   "e3738ef0423ddfe7": "デフォルトにリセット",
   "6db1a671fe0d556c": "マシンの負荷",
@@ -23956,6 +23961,9 @@
   "e37677a15b1dc4dc": "Dev のアートワーク",
   "83e9890e28774019": "バージョン表示",
   "fa19d6dfe885a810": "標準",
+  "972334b269bdd611": "Compact",
+  "7baeeba02d937f53": "Layout",
+  "e3710df9ae8aa02f": "Density",
   "82489df317cb56f7": "広い",
   "238e97d628be7d44": "全幅",
   "3030dbd27556b44d": "チャットに合わせる",
@@ -29166,6 +29174,14 @@
   "62510e88066336b3": "言語をデフォルトにリセット",
   "3f671ca6449aa067": "時刻の形式をデフォルトにリセット",
   "f2450e56e5c042ec": "タイムスタンプの形式",
+  "6adabec347d00459": "Could not save thread details layout.",
+  "bf7ca59999249eb2": "Show thread details as a resizable Dashboard tab in the right panel, or keep the floating popup card.",
+  "924e03e2b25540c1": "Reset thread details to default",
+  "df420cdf282dd4e3": "Could not save sidebar bottom widgets.",
+  "9086954112d6ad4c": "Choose which widgets appear at the bottom of the left sidebar and how usage limits are displayed.",
+  "48bad5f57c2e38f4": "Reset sidebar bottom widgets to default",
+  "4ef49e5f3a4a76fa": "Usage limits style",
+  "7b5a489634ce6a3c": "Bars",
   "76fe26bbd888a7eb": [
     "複数行のプロンプトでは ",
     [
@@ -32187,6 +32203,9 @@
   "621bd3cfb98d4ac9": "赤 緑 青 オレンジ 追加 削除 変更 件数 パレット 色覚 colorblind",
   "a85e5014889a9732": "幅 全幅 列 レイアウト メッセージ 入力欄 モニター wide width",
   "43641551d79f7e37": "幅 全幅 インライン ページ レンダリング グラフ ダッシュボード アーティファクト 中央 wide width",
+  "dfe68f1d70df48a7": "dashboard tab floating popup thread details widgets modular sidebar layout density compact comfortable",
+  "ad11828679b84dd4": "right panel tabs shortcuts always show used only never show dashboard git files terminal browser device subagents side chats lineage servers automations tasks",
+  "2531e5094782ca71": "left sidebar bottom slot widgets usage limits bars compact context window machine load servers tasks automations",
   "b5c67211f1634ede": "カスタマイズ レイアウト サイドバー スレッド 行 カード ブランチ ワークツリー 環境 マシン プロジェクト プルリクエスト イシュー ターミナル エージェント 非表示 移動",
   "a9c3ac6e1ee4a822": "推論レベル 思考 バー グラフ 単語 ラベル レベル 入力欄 reasoning effort",
   "d588ba32a73e7116": "LaTeX TeX KaTeX 数式 方程式 Markdown latex math",
@@ -32468,6 +32487,15 @@
   "a294d1740aa48375": "ショートカットを押してください…",
   "9648647691fbd9e4": "ショートカットを変更",
   "5d79960ab601b701": "ショートカットを選択",
+  "640ef61ba6165793": [
+    "Reorder ",
+    [
+      "item"
+    ]
+  ],
+  "db0a2c7e7f2a0dc9": "Customize sidebar bottom widgets",
+  "58e2d9c07839c6e9": "Sidebar bottom widgets",
+  "be5ffdcd260fbf62": "Usage limits style",
   "5afc832c2b411877": "Wrapped 2026",
   "aba2fe3ecdb4e1ed": [
     [
@@ -32914,6 +32942,8 @@
   "3d9a2f6b9c114039": "プロバイダー",
   "f4baf8deafbb227d": "スキップ",
   "f938bb483eb3d189": "最後に再起動",
+  "cb274fc57d64f240": "Machine load",
+  "d6b78a6162dbf909": "Servers",
   "c7a96a282279387e": "そのマシンで T3 Code を更新してください",
   "4a537961b4c9ed6d": "未接続",
   "b65827a0bb2842d9": "手動での更新が必要",
@@ -36170,6 +36200,8 @@
   "1e8399e4f616e26d": "ディスク I/O",
   "e8b1eff0331c7115": "待ち時間が長い",
   "4c87b38125336ea7": "待ち時間がやや長い",
+  "29acf7f3d6b171d3": "Customize dashboard",
+  "cff83f587a9f214b": "Customize",
   "8c4d63afc3ec27fc": "ディスク空き容量が少なくなっています",
   "efe351f7ec99eea8": "この応答を読み上げられませんでした。",
   "15dd6ee655517763": "読み上げを再開できませんでした。",
@@ -37827,6 +37859,7 @@
   "2ecc1cc3cf5df71a": "Restore diff popup size",
   "32ccd108a256663d": "Copy pairing address",
   "333740de16d72e06": "Right panel",
+  "140ea041a401f719": "Left sidebar",
   "366571fb96df4f79": "Always show",
   "39d42b851a0cace1": "Could not save right panel tabs.",
   "3df332ba11925f77": "No automations for this thread.",
@@ -37844,9 +37877,9 @@
   "673d4463647176eb": "Restore size",
   "726238e4463d9d75": "No tasks yet.",
   "73bf79da4916bd79": "Right panel tabs",
+  "8b2fdfa8ab1324c5": "Sidebar bottom widgets",
   "745d7c73168a40c1": "Resize changed files sidebar",
   "756ed70fc04f5bda": "Move working and monitoring threads below the active list, above Snoozed and Settled, grouped by project when chats are grouped by project. They return to the top when they need you.",
-  "78970fe89f5a3b06": "right panel tabs shortcuts always show used only never show git files terminal browser device subagents side chats lineage servers automations tasks",
   "795989502de991f3": "Servers",
   "7ab166d5930aab38": "Choose how to show time and status from the item's menu. Moving it to Hidden keeps status at the end of the top line.",
   "7b1beb2a6932bc7f": [

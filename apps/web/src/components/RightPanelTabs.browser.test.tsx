@@ -509,13 +509,18 @@ describe("subagents and git groups", () => {
 
   it("hides Used only groups until they have content and reveals them when used", async () => {
     const onAddDevice = vi.fn();
+    const onAddDashboard = vi.fn();
+    const onAddSubagents = vi.fn();
     const onAddServers = vi.fn();
     const renderTabs = (usedGroups: RightPanelTabsProps["usedGroups"]) => (
       <RightPanelTabs
         {...(panel(DIFF_SURFACE, [DIFF_SURFACE]).props as RightPanelTabsProps)}
         open
         deviceAvailable
+        subagentsAvailable
+        onAddDashboard={onAddDashboard}
         onAddDevice={onAddDevice}
+        onAddSubagents={onAddSubagents}
         onAddServers={onAddServers}
         usedGroups={usedGroups}
       >
@@ -523,23 +528,33 @@ describe("subagents and git groups", () => {
       </RightPanelTabs>
     );
 
-    await using screen = await render(renderTabs({ device: false, servers: false }));
+    await using screen = await render(
+      renderTabs({ device: false, subagents: false, servers: true }),
+    );
+    expect(screen.container.querySelector('[data-right-panel-group="dashboard"]')).not.toBeNull();
     expect(screen.container.querySelector('[data-right-panel-group="device"]')).toBeNull();
+    expect(screen.container.querySelector('[data-right-panel-group="subagents"]')).toBeNull();
     expect(screen.container.querySelector('[data-right-panel-group="servers"]')).toBeNull();
 
-    await screen.rerender(renderTabs({ device: true, servers: true }));
+    await screen.rerender(renderTabs({ device: true, subagents: true, servers: true }));
+    const dashboardButton = screen.container.querySelector<HTMLElement>(
+      '[data-right-panel-group="dashboard"]',
+    );
     const deviceButton = screen.container.querySelector<HTMLElement>(
       '[data-right-panel-group="device"]',
     );
-    const serversButton = screen.container.querySelector<HTMLElement>(
-      '[data-right-panel-group="servers"]',
+    const subagentsButton = screen.container.querySelector<HTMLElement>(
+      '[data-right-panel-group="subagents"]',
     );
+    expect(dashboardButton).not.toBeNull();
     expect(deviceButton).not.toBeNull();
-    expect(serversButton).not.toBeNull();
+    expect(subagentsButton).not.toBeNull();
+    dashboardButton!.click();
     deviceButton!.click();
-    serversButton!.click();
+    subagentsButton!.click();
+    expect(onAddDashboard).toHaveBeenCalledTimes(1);
     expect(onAddDevice).toHaveBeenCalledTimes(1);
-    expect(onAddServers).toHaveBeenCalledTimes(1);
+    expect(onAddSubagents).toHaveBeenCalledTimes(1);
   });
 });
 

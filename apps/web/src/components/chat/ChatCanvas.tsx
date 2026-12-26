@@ -138,7 +138,10 @@ export function ChatCanvas({
               ? {
                   left: findBarBounds ? findBarBounds.left - canvasBounds.left : 0,
                   right: findBarBounds ? findBarBounds.right - canvasBounds.left : 0,
-                  bottom: findBarBounds ? findBarBounds.bottom - canvasBounds.top : 0,
+                  bottom: Math.max(
+                    detailsCardTopInset,
+                    findBarBounds ? findBarBounds.bottom - canvasBounds.top : 0,
+                  ),
                 }
               : null,
           width,

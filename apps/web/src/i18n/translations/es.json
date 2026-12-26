@@ -13720,6 +13720,7 @@
   "8bd90cda18ebade3": "La rama de este hilo aún no tiene ninguna pull request.",
   "a6eca6c52b605d23": "Este hilo no tiene elementos vinculados.",
   "7c0ef22b4d86d3b2": "Los dispositivos solo están disponibles desde un hilo.",
+  "8b28900483ca6ea6": "Dashboard is only available when set to Dashboard tab.",
   "55c60f20f43cc38d": "Solo disponible en la app de escritorio.",
   "867cd06c54968cc5": "Disponible cuando hay un proyecto abierto.",
   "087a6522627d7159": "Disponible para repositorios Git.",
@@ -13736,6 +13737,7 @@
   "3b14d39c5094189f": "Elementos vinculados",
   "1764defd1d3b1deb": "Dispositivo",
   "c3117cc485d775d5": "Mira un simulador de iOS o un emulador de Android.",
+  "86fb10c3c29624a0": "Dashboard",
   "e00d3a5841d2ccdc": "Haz una pregunta aparte mientras este hilo sigue trabajando.",
   "39727ba5f67a4a40": [
     "Hilo en ",
@@ -18872,6 +18874,9 @@
       "names"
     ]
   ],
+  "b60e6553f8db470c": "Dashboard tab",
+  "491f0888e6989b68": "Floating popup",
+  "7929f030d5ef0bef": "Hidden",
   "42f634397f3960aa": "Mostrar en los detalles del hilo",
   "e3738ef0423ddfe7": "Restablecer al valor predeterminado",
   "6db1a671fe0d556c": "Carga del equipo",
@@ -27095,6 +27100,9 @@
   "e37677a15b1dc4dc": "Ilustración de Dev",
   "83e9890e28774019": "Etiqueta de versión",
   "fa19d6dfe885a810": "Cómodo",
+  "972334b269bdd611": "Compact",
+  "7baeeba02d937f53": "Layout",
+  "e3710df9ae8aa02f": "Density",
   "82489df317cb56f7": "Ancho",
   "238e97d628be7d44": "Completo",
   "3030dbd27556b44d": "Igual que el chat",
@@ -32665,6 +32673,14 @@
   "62510e88066336b3": "Restablecer el idioma al valor predeterminado",
   "3f671ca6449aa067": "Restablecer el formato de hora al valor predeterminado",
   "f2450e56e5c042ec": "Formato de marca de tiempo",
+  "6adabec347d00459": "Could not save thread details layout.",
+  "bf7ca59999249eb2": "Show thread details as a resizable Dashboard tab in the right panel, or keep the floating popup card.",
+  "924e03e2b25540c1": "Reset thread details to default",
+  "df420cdf282dd4e3": "Could not save sidebar bottom widgets.",
+  "9086954112d6ad4c": "Choose which widgets appear at the bottom of the left sidebar and how usage limits are displayed.",
+  "48bad5f57c2e38f4": "Reset sidebar bottom widgets to default",
+  "4ef49e5f3a4a76fa": "Usage limits style",
+  "7b5a489634ce6a3c": "Bars",
   "76fe26bbd888a7eb": [
     [
       "modifierLabel"
@@ -35789,6 +35805,9 @@
   "621bd3cfb98d4ac9": "rojo verde azul naranja adiciones eliminaciones cambios recuentos paleta daltonismo",
   "a85e5014889a9732": "ancho ancho completo columna diseño mensajes cuadro mensaje compositor monitor",
   "43641551d79f7e37": "ancho ancho completo en línea página renderizar gráfico panel artefacto centrado",
+  "dfe68f1d70df48a7": "dashboard tab floating popup thread details widgets modular sidebar layout density compact comfortable",
+  "ad11828679b84dd4": "right panel tabs shortcuts always show used only never show dashboard git files terminal browser device subagents side chats lineage servers automations tasks",
+  "2531e5094782ca71": "left sidebar bottom slot widgets usage limits bars compact context window machine load servers tasks automations",
   "b5c67211f1634ede": "personalizar diseño barra lateral hilo fila tarjeta línea rama worktree entorno máquina proyecto pull request incidencias terminales agentes ocultar mover",
   "a9c3ac6e1ee4a822": "esfuerzo de razonamiento pensamiento barras gráfico palabra etiqueta nivel cuadro mensaje compositor",
   "d588ba32a73e7116": "latex tex katex ecuaciones fórmulas markdown",
@@ -36082,6 +36101,15 @@
   "a294d1740aa48375": "Pulsa el atajo…",
   "9648647691fbd9e4": "Cambiar atajo",
   "5d79960ab601b701": "Elegir atajo",
+  "640ef61ba6165793": [
+    "Reorder ",
+    [
+      "item"
+    ]
+  ],
+  "db0a2c7e7f2a0dc9": "Customize sidebar bottom widgets",
+  "58e2d9c07839c6e9": "Sidebar bottom widgets",
+  "be5ffdcd260fbf62": "Usage limits style",
   "5afc832c2b411877": "Wrapped 2026",
   "aba2fe3ecdb4e1ed": [
     [
@@ -36614,6 +36642,8 @@
   "3d9a2f6b9c114039": "Proveedores",
   "f4baf8deafbb227d": "Omitido",
   "f938bb483eb3d189": "se reinicia el último",
+  "cb274fc57d64f240": "Machine load",
+  "d6b78a6162dbf909": "Servers",
   "c7a96a282279387e": "actualiza T3 Code en ese equipo",
   "4a537961b4c9ed6d": "sin conexión",
   "b65827a0bb2842d9": "requiere una actualización manual",
@@ -40213,6 +40243,8 @@
   "1e8399e4f616e26d": "E/S de disco",
   "e8b1eff0331c7115": "Espera alta",
   "4c87b38125336ea7": "Espera moderada",
+  "29acf7f3d6b171d3": "Customize dashboard",
+  "cff83f587a9f214b": "Customize",
   "8c4d63afc3ec27fc": "Poco espacio en disco",
   "efe351f7ec99eea8": "No se pudo leer esta respuesta.",
   "15dd6ee655517763": "No se pudo reanudar la lectura.",
@@ -42004,6 +42036,7 @@
   "2ecc1cc3cf5df71a": "Restaurar tamaño de la ventana de diff",
   "32ccd108a256663d": "Copy pairing address",
   "333740de16d72e06": "Right panel",
+  "140ea041a401f719": "Left sidebar",
   "366571fb96df4f79": "Always show",
   "39d42b851a0cace1": "Could not save right panel tabs.",
   "3df332ba11925f77": "No automations for this thread.",
@@ -42021,9 +42054,9 @@
   "673d4463647176eb": "Restaurar tamaño",
   "726238e4463d9d75": "No tasks yet.",
   "73bf79da4916bd79": "Right panel tabs",
+  "8b2fdfa8ab1324c5": "Sidebar bottom widgets",
   "745d7c73168a40c1": "Cambiar tamaño de la barra lateral de archivos modificados",
   "756ed70fc04f5bda": "Move working and monitoring threads below the active list, above Snoozed and Settled, grouped by project when chats are grouped by project. They return to the top when they need you.",
-  "78970fe89f5a3b06": "right panel tabs shortcuts always show used only never show git files terminal browser device subagents side chats lineage servers automations tasks",
   "795989502de991f3": "Servers",
   "7ab166d5930aab38": "Elige cómo mostrar la hora y el estado en el menú del elemento. Si lo mueves a «Oculto», el estado se mantiene al final de la línea superior.",
   "7b1beb2a6932bc7f": [

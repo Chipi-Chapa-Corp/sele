@@ -321,6 +321,7 @@ export function resolveActiveReferenceCopyTarget(
           resolve,
         );
       }
+      case "dashboard":
       case "pull-requests":
       case "subagents":
       case "lineage":

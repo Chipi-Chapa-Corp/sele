@@ -11752,6 +11752,7 @@
   "8bd90cda18ebade3": "此会话的分支尚无 pull request。",
   "a6eca6c52b605d23": "此会话没有已关联项。",
   "7c0ef22b4d86d3b2": "设备仅在会话中可用。",
+  "8b28900483ca6ea6": "Dashboard is only available when set to Dashboard tab.",
   "55c60f20f43cc38d": "仅桌面应用可用。",
   "867cd06c54968cc5": "打开项目后可用。",
   "087a6522627d7159": "仅适用于 Git 仓库。",
@@ -11768,6 +11769,7 @@
   "3b14d39c5094189f": "已关联项",
   "1764defd1d3b1deb": "设备",
   "c3117cc485d775d5": "查看 iOS 模拟器或 Android 模拟器。",
+  "86fb10c3c29624a0": "Dashboard",
   "e00d3a5841d2ccdc": "在会话继续运行的同时追问一个旁支问题。",
   "39727ba5f67a4a40": [
     [
@@ -16506,6 +16508,9 @@
       "names"
     ]
   ],
+  "b60e6553f8db470c": "Dashboard tab",
+  "491f0888e6989b68": "Floating popup",
+  "7929f030d5ef0bef": "Hidden",
   "42f634397f3960aa": "在会话详情中显示",
   "e3738ef0423ddfe7": "恢复默认值",
   "6db1a671fe0d556c": "机器负载",
@@ -24167,6 +24172,9 @@
   "e37677a15b1dc4dc": "开发版背景图",
   "83e9890e28774019": "版本标签",
   "fa19d6dfe885a810": "适中",
+  "972334b269bdd611": "Compact",
+  "7baeeba02d937f53": "Layout",
+  "e3710df9ae8aa02f": "Density",
   "82489df317cb56f7": "宽",
   "238e97d628be7d44": "全宽",
   "3030dbd27556b44d": "与聊天一致",
@@ -29454,6 +29462,14 @@
   "62510e88066336b3": "重置语言为默认值",
   "3f671ca6449aa067": "重置时间格式为默认值",
   "f2450e56e5c042ec": "时间格式",
+  "6adabec347d00459": "Could not save thread details layout.",
+  "bf7ca59999249eb2": "Show thread details as a resizable Dashboard tab in the right panel, or keep the floating popup card.",
+  "924e03e2b25540c1": "Reset thread details to default",
+  "df420cdf282dd4e3": "Could not save sidebar bottom widgets.",
+  "9086954112d6ad4c": "Choose which widgets appear at the bottom of the left sidebar and how usage limits are displayed.",
+  "48bad5f57c2e38f4": "Reset sidebar bottom widgets to default",
+  "4ef49e5f3a4a76fa": "Usage limits style",
+  "7b5a489634ce6a3c": "Bars",
   "76fe26bbd888a7eb": [
     [
       "modifierLabel"
@@ -32537,6 +32553,9 @@
   "621bd3cfb98d4ac9": "红 绿 蓝 橙 新增 删除 更改 计数 调色板 色盲",
   "a85e5014889a9732": "宽 全宽 列 布局 消息 输入框 显示器",
   "43641551d79f7e37": "宽 全宽 内嵌 页面 渲染 图表 仪表板 工件 居中",
+  "dfe68f1d70df48a7": "dashboard tab floating popup thread details widgets modular sidebar layout density compact comfortable",
+  "ad11828679b84dd4": "right panel tabs shortcuts always show used only never show dashboard git files terminal browser device subagents side chats lineage servers automations tasks",
+  "2531e5094782ca71": "left sidebar bottom slot widgets usage limits bars compact context window machine load servers tasks automations",
   "b5c67211f1634ede": "自定义 布局 侧边栏 线程 行 卡片 分支 工作树 环境 机器 项目 拉取请求 议题 终端 智能体 隐藏 移动",
   "a9c3ac6e1ee4a822": "推理强度 思考 条形 图表 文字 标签 级别 输入框",
   "d588ba32a73e7116": "latex tex katex 方程 公式 markdown",
@@ -32819,6 +32838,15 @@
   "a294d1740aa48375": "按下快捷键…",
   "9648647691fbd9e4": "更改快捷键",
   "5d79960ab601b701": "选择快捷键",
+  "640ef61ba6165793": [
+    "Reorder ",
+    [
+      "item"
+    ]
+  ],
+  "db0a2c7e7f2a0dc9": "Customize sidebar bottom widgets",
+  "58e2d9c07839c6e9": "Sidebar bottom widgets",
+  "be5ffdcd260fbf62": "Usage limits style",
   "5afc832c2b411877": "Wrapped 2026",
   "aba2fe3ecdb4e1ed": [
     [
@@ -33264,6 +33292,8 @@
   "3d9a2f6b9c114039": "智能体提供方",
   "f4baf8deafbb227d": "已跳过",
   "f938bb483eb3d189": "最后重启",
+  "cb274fc57d64f240": "Machine load",
+  "d6b78a6162dbf909": "Servers",
   "c7a96a282279387e": "请在该机器上更新 T3 Code",
   "4a537961b4c9ed6d": "未连接",
   "b65827a0bb2842d9": "需要手动更新",
@@ -36546,6 +36576,8 @@
   "1e8399e4f616e26d": "磁盘 I/O",
   "e8b1eff0331c7115": "等待时间很长",
   "4c87b38125336ea7": "等待时间较长",
+  "29acf7f3d6b171d3": "Customize dashboard",
+  "cff83f587a9f214b": "Customize",
   "8c4d63afc3ec27fc": "磁盘空间不足",
   "efe351f7ec99eea8": "无法朗读此回复。",
   "15dd6ee655517763": "无法继续朗读。",
@@ -38236,6 +38268,7 @@
   "2ecc1cc3cf5df71a": "还原差异弹窗大小",
   "32ccd108a256663d": "Copy pairing address",
   "333740de16d72e06": "Right panel",
+  "140ea041a401f719": "Left sidebar",
   "366571fb96df4f79": "Always show",
   "39d42b851a0cace1": "Could not save right panel tabs.",
   "3df332ba11925f77": "No automations for this thread.",
@@ -38253,9 +38286,9 @@
   "673d4463647176eb": "还原大小",
   "726238e4463d9d75": "No tasks yet.",
   "73bf79da4916bd79": "Right panel tabs",
+  "8b2fdfa8ab1324c5": "Sidebar bottom widgets",
   "745d7c73168a40c1": "调整已更改文件侧栏大小",
   "756ed70fc04f5bda": "Move working and monitoring threads below the active list, above Snoozed and Settled, grouped by project when chats are grouped by project. They return to the top when they need you.",
-  "78970fe89f5a3b06": "right panel tabs shortcuts always show used only never show git files terminal browser device subagents side chats lineage servers automations tasks",
   "795989502de991f3": "Servers",
   "7ab166d5930aab38": "在项目菜单中选择时间和状态的显示方式。移至“已隐藏”后，状态仍显示在首行末尾。",
   "7b1beb2a6932bc7f": [

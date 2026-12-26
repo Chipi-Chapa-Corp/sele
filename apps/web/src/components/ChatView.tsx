@@ -61,6 +61,8 @@ import { useLogicalProjectEnvironments } from "../hooks/useLogicalProjectEnviron
 import { useStableCallback } from "../hooks/useStableCallback";
 import { useProjectScriptEditing } from "./chat/useProjectScriptEditing";
 import {
+  ThreadDashboardPanelHost,
+  ThreadDetailsPanelHost,
   ThreadFilePreviewDialogHost,
   ThreadRightPanelSurfaceContent,
   ThreadWorkspaceMutationIdProvider,
@@ -976,6 +978,7 @@ export default function ChatView(props: ChatViewProps) {
   // Focusing the composer without a tap raises the on-screen keyboard on touch devices.
   const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
   const [workspaceLayoutElement, setWorkspaceLayoutElement] = useState<HTMLDivElement | null>(null);
+  const threadPanelPopoverAnchorRef = useRef<HTMLDivElement | null>(null);
   const [terminalUiLaunchContext, setTerminalUiLaunchContext] =
     useState<TerminalLaunchContext | null>(null);
   // Overrides chosen before a server thread's first turn; they belong to that thread only.
@@ -1665,17 +1668,6 @@ export default function ChatView(props: ChatViewProps) {
       composerModelSelectionApplies ? composerSelectedModelSelection : null,
       activeThread?.modelSelection,
     ].find((selection) => selection?.instanceId === activeProviderInstanceId)?.model ?? null;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this thread's usage to the sidebar, which renders outside this view
-  useEffect(() => {
-    if (embedded) return;
-    publishActiveThreadUsage({
-      providerInstanceId: activeProviderInstanceId,
-      model: activeUsageModel,
-      providers: providerStatuses,
-      sources: usageLimitSources,
-    });
-    return () => publishActiveThreadUsage(null);
-  }, [embedded, activeProviderInstanceId, activeUsageModel, providerStatuses, usageLimitSources]);
   const conversationProviderStatus =
     providerStatuses.find((status) => status.instanceId === activeRuntime?.providerInstanceId) ??
     activeProviderStatus;
@@ -2358,7 +2350,8 @@ export default function ChatView(props: ChatViewProps) {
       ? activePreviewMiniPlayer
       : null;
   const canvasPreview = useThreadPreviewCanvasSource(activeThreadRef, shownPreviewMiniPlayer);
-  const detailsCardThread = null;
+  const threadDetailsPresentation = settings.threadDetailsPresentation;
+  const detailsCardThread = threadDetailsPresentation === "popup" ? activeThreadRef : null;
   const threadPanelInlineOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, detailsCardThread, "inline"),
   );
@@ -2893,6 +2886,7 @@ export default function ChatView(props: ChatViewProps) {
   const {
     activateRightPanelSurfaceStable,
     addAutomationsSurfaceStable,
+    addDashboardSurfaceStable,
     addDeviceSurfaceStable,
     addDiffSurfaceStable,
     addFilesSurfaceStable,
@@ -2910,6 +2904,7 @@ export default function ChatView(props: ChatViewProps) {
     keepFileSurfaceStable,
     moveRightPanelSurfacesStable,
     onOpenToolDiffStable,
+    openChangesFromThreadPanelStable,
     openFileSurfaceStable,
     toggleRightPanelMaximizedStable,
     toggleRightPanelStable,
@@ -2921,6 +2916,7 @@ export default function ChatView(props: ChatViewProps) {
     activeRightPanelSurface,
     serverSettings: serverConfig?.settings ?? null,
     pullRequestPanelTarget,
+    threadDetailsPresentation,
     threadPanelPresentation,
     isServerThread,
     embedded,
@@ -2940,6 +2936,33 @@ export default function ChatView(props: ChatViewProps) {
   });
   const pullRequestSurfaceAvailable = supportsPullRequests && pullRequestPanelTarget !== null;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes this thread's usage and widget context to the sidebar, which renders outside this view
+  useEffect(() => {
+    if (embedded) return;
+    publishActiveThreadUsage({
+      providerInstanceId: activeProviderInstanceId,
+      model: activeUsageModel,
+      providers: providerStatuses,
+      sources: usageLimitSources,
+      environmentId,
+      threadId: activeThreadId ?? undefined,
+      isServerThread,
+      contextWindow: activeContextWindow,
+      taskList: detailsTaskList,
+    });
+    return () => publishActiveThreadUsage(null);
+  }, [
+    embedded,
+    activeProviderInstanceId,
+    activeUsageModel,
+    providerStatuses,
+    usageLimitSources,
+    environmentId,
+    activeThreadId,
+    isServerThread,
+    activeContextWindow,
+    detailsTaskList,
+  ]);
   const hasActivePreviewSessions = useAtomValue(
     previewStateAtom(activeThreadKey ?? ""),
     (state) => Object.keys(state.sessions).length > 0,
@@ -4088,6 +4111,73 @@ export default function ChatView(props: ChatViewProps) {
     return embedded ? null : <NoActiveThreadState />;
   }
 
+  const { environmentId: detailsEnvironmentId, id: detailsThreadId } = activeThread;
+  const threadDetailsHostProps = {
+    forceNewWorktree: multipleModelSelections !== null,
+    environmentId: detailsEnvironmentId,
+    threadId: detailsThreadId,
+    projectId: activeThread.projectId,
+    worktreePath: activeThreadWorktreePath,
+    isServerThread,
+    ...(draftId ? { draftId } : {}),
+    composerDraftTarget,
+    activeProjectName: activeProject?.title,
+    activeProjectScripts: activeProject ? activeProjectScripts : undefined,
+    preferredScriptId: activeProject
+      ? (lastInvokedScriptByProjectId[activeProject.id] ?? null)
+      : null,
+    keybindings,
+    availableEditors,
+    showOpenInPicker,
+    openInShortcutEnabled: !(
+      rightPanelOpen &&
+      renderedRightPanelSurface?.kind === "file" &&
+      renderedRightPanelSurface.attachment === undefined
+    ),
+    gitCwd,
+    workspace: threadWorkspace,
+    isGitRepo,
+    offersWorkspaceModes: workspaceModesOffered,
+    envLocked: workspaceLocked,
+    machineLocked,
+    availableEnvironments: logicalProjectEnvironments,
+    autoEnvironmentLabel,
+    onAutoEnvironment:
+      draftId &&
+      !machineLocked &&
+      canAutoBalanceEnvironments &&
+      loadBalancingSettings.loadBalancingEnabled
+        ? onAutoEnvironmentStable
+        : undefined,
+    ...(canChangeEnvironment ? { onEnvironmentChange: onEnvironmentChangeStable } : {}),
+    onEnvModeChange: onEnvModeChangeStable,
+    envMode,
+    ...(canOverrideServerThreadEnvMode
+      ? {
+          activeThreadBranchOverride: activeThreadBranch,
+          onActiveThreadBranchOverrideChange: setPendingServerThreadBranch,
+        }
+      : {}),
+    startFromOrigin,
+    onStartFromOriginChange,
+    ...(canCheckoutPullRequestIntoThread
+      ? { onCheckoutPullRequestRequest: openPullRequestDialogStable }
+      : {}),
+    onComposerFocusRequest: scheduleComposerFocusStable,
+    ...(isGitRepo ? { onOpenChanges: openChangesFromThreadPanelStable } : {}),
+    onRunProjectScript: runProjectScriptStable,
+    onAddProjectScript: saveProjectScriptStable,
+    onUpdateProjectScript: updateProjectScriptStable,
+    onDeleteProjectScript: deleteProjectScriptStable,
+    usage: {
+      providerInstanceId: activeProviderInstanceId,
+      model: activeUsageModel,
+      sources: usageLimitSources,
+      contextWindow: activeContextWindow,
+    },
+    taskList: detailsTaskList,
+  };
+
   const rightPanelContent = activeThreadRef ? (
     <ThreadRightPanelSurfaceContent
       surface={renderedRightPanelSurface}
@@ -4109,6 +4199,11 @@ export default function ChatView(props: ChatViewProps) {
       onSendAnnotation={sendPreviewAnnotationStable}
       onCloseSurface={closeRightPanelSurface}
       sideChatParentPanel={sideChatParentPanel}
+      dashboardPanel={
+        threadDetailsPresentation === "dashboard" ? (
+          <ThreadDashboardPanelHost {...threadDetailsHostProps} />
+        ) : null
+      }
       taskList={detailsTaskList}
       onBackToSubagents={subagentsSurfaceAvailable ? addSubagentsSurfaceStable : undefined}
       onOpenInMainView={openSurfaceInMainView}
@@ -4173,7 +4268,7 @@ export default function ChatView(props: ChatViewProps) {
   const panelToggleControls = (
     <PanelLayoutControls
       {...panelToggleControlProps}
-      showThreadPanelControl={false}
+      showThreadPanelControl={threadDetailsPresentation === "popup"}
       showTerminalControl={false}
     />
   );
@@ -4196,8 +4291,6 @@ export default function ChatView(props: ChatViewProps) {
     onUnreadyImages: handleUnreadyDroppedImagesStable,
   });
 
-  const { environmentId: detailsEnvironmentId, id: detailsThreadId } = activeThread;
-
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
@@ -4217,6 +4310,13 @@ export default function ChatView(props: ChatViewProps) {
         inert={rightPanelMaximized}
         onMouseUp={preventMiddleClickPasteOutsideEditable}
       >
+        {threadDetailsPresentation === "popup" && !embedded ? (
+          <div
+            ref={threadPanelPopoverAnchorRef}
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--workspace-topbar-height)]"
+          />
+        ) : null}
         {/* Frameless desktop windows only drag where CSS opts in, even when sidebar and panel are closed. */}
         {isElectron && !embedded ? (
           <div
@@ -4246,7 +4346,10 @@ export default function ChatView(props: ChatViewProps) {
             rightPanelOpen={rightPanelOpen}
             threadRef={detailsCardThread}
             preview={canvasPreview}
-            detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
+            detailsCardTopInset={
+              (isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0) +
+              (threadDetailsPresentation === "popup" ? 44 : 0)
+            }
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
             data-chat-workspace-drop-target="true"
             onDragEnter={workspaceFileDropHandlers.onDragEnter}
@@ -4807,6 +4910,14 @@ export default function ChatView(props: ChatViewProps) {
                   onConfirm={handleSwitchCheckoutToThreadStable}
                 />
 
+                {threadDetailsPresentation === "popup" ? (
+                  <ThreadDetailsPanelHost
+                    anchor={threadPanelPopoverAnchorRef}
+                    handle={threadPanelPopoverHandle}
+                    {...threadDetailsHostProps}
+                  />
+                ) : null}
+
                 <PullRequestThreadDialogHost
                   threadKey={activeThreadKey}
                   environmentId={detailsEnvironmentId}
@@ -4887,6 +4998,9 @@ export default function ChatView(props: ChatViewProps) {
           onAddPullRequest={addPullRequestSurfaceStable}
           onAddPullRequests={addPullRequestsSurfaceStable}
           onAddDevice={addDeviceSurfaceStable}
+          onAddDashboard={
+            threadDetailsPresentation === "dashboard" ? addDashboardSurfaceStable : undefined
+          }
           onAddSubagents={isServerThread ? addSubagentsSurfaceStable : undefined}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
           onAddLineage={isServerThread ? addLineageSurfaceStable : undefined}

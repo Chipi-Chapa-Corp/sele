@@ -51,6 +51,7 @@ describe("rightPanelGroups", () => {
   });
 
   it("maps thread detail tabs to their own right-panel groups", () => {
+    expect(rightPanelGroupOf({ kind: "dashboard" })).toBe("dashboard");
     expect(rightPanelGroupOf({ kind: "lineage" })).toBe("lineage");
     expect(rightPanelGroupOf({ kind: "servers" })).toBe("servers");
     expect(rightPanelGroupOf({ kind: "automations" })).toBe("automations");

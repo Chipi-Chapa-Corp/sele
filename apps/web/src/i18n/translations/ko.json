@@ -11700,6 +11700,7 @@
   "8bd90cda18ebade3": "이 스레드의 브랜치에 아직 풀 리퀘스트가 없습니다.",
   "a6eca6c52b605d23": "이 스레드에 연결된 항목이 없습니다.",
   "7c0ef22b4d86d3b2": "기기는 스레드에서만 사용할 수 있습니다.",
+  "8b28900483ca6ea6": "Dashboard is only available when set to Dashboard tab.",
   "55c60f20f43cc38d": "데스크톱 앱에서만 사용할 수 있습니다.",
   "867cd06c54968cc5": "프로젝트가 열려 있을 때 사용할 수 있습니다.",
   "087a6522627d7159": "Git 저장소에서 사용할 수 있습니다.",
@@ -11716,6 +11717,7 @@
   "3b14d39c5094189f": "연결된 항목",
   "1764defd1d3b1deb": "기기",
   "c3117cc485d775d5": "iOS 시뮬레이터나 Android 에뮬레이터를 봅니다.",
+  "86fb10c3c29624a0": "Dashboard",
   "e00d3a5841d2ccdc": "이 스레드가 계속 작업하는 동안 곁가지 질문을 하세요.",
   "39727ba5f67a4a40": [
     [
@@ -16416,6 +16418,9 @@
       "names"
     ]
   ],
+  "b60e6553f8db470c": "Dashboard tab",
+  "491f0888e6989b68": "Floating popup",
+  "7929f030d5ef0bef": "Hidden",
   "42f634397f3960aa": "스레드 세부 정보에 표시",
   "e3738ef0423ddfe7": "기본값으로 재설정",
   "6db1a671fe0d556c": "머신 부하",
@@ -24015,6 +24020,9 @@
   "e37677a15b1dc4dc": "Dev 아트워크",
   "83e9890e28774019": "버전 배지",
   "fa19d6dfe885a810": "보통",
+  "972334b269bdd611": "Compact",
+  "7baeeba02d937f53": "Layout",
+  "e3710df9ae8aa02f": "Density",
   "82489df317cb56f7": "넓게",
   "238e97d628be7d44": "전체",
   "3030dbd27556b44d": "채팅에 맞춤",
@@ -29254,6 +29262,14 @@
   "62510e88066336b3": "언어 기본값으로 재설정",
   "3f671ca6449aa067": "시간 형식 기본값으로 재설정",
   "f2450e56e5c042ec": "타임스탬프 형식",
+  "6adabec347d00459": "Could not save thread details layout.",
+  "bf7ca59999249eb2": "Show thread details as a resizable Dashboard tab in the right panel, or keep the floating popup card.",
+  "924e03e2b25540c1": "Reset thread details to default",
+  "df420cdf282dd4e3": "Could not save sidebar bottom widgets.",
+  "9086954112d6ad4c": "Choose which widgets appear at the bottom of the left sidebar and how usage limits are displayed.",
+  "48bad5f57c2e38f4": "Reset sidebar bottom widgets to default",
+  "4ef49e5f3a4a76fa": "Usage limits style",
+  "7b5a489634ce6a3c": "Bars",
   "76fe26bbd888a7eb": [
     "여러 줄 프롬프트는 ",
     [
@@ -32281,6 +32297,9 @@
   "621bd3cfb98d4ac9": "빨간색 녹색 파란색 주황색 추가 삭제 변경 개수 팔레트 색맹",
   "a85e5014889a9732": "넓게 전체 너비 열 레이아웃 메시지 입력창 모니터",
   "43641551d79f7e37": "넓게 전체 너비 인라인 페이지 렌더링 차트 대시보드 아티팩트 가운데",
+  "dfe68f1d70df48a7": "dashboard tab floating popup thread details widgets modular sidebar layout density compact comfortable",
+  "ad11828679b84dd4": "right panel tabs shortcuts always show used only never show dashboard git files terminal browser device subagents side chats lineage servers automations tasks",
+  "2531e5094782ca71": "left sidebar bottom slot widgets usage limits bars compact context window machine load servers tasks automations",
   "b5c67211f1634ede": "사용자 지정 레이아웃 사이드바 스레드 행 카드 줄 브랜치 워크트리 환경 머신 프로젝트 풀 리퀘스트 이슈 터미널 에이전트 숨기기 이동",
   "a9c3ac6e1ee4a822": "추론 수준 생각 막대 그래프 단어 레이블 수준 입력창",
   "d588ba32a73e7116": "latex tex katex 수식 공식 마크다운",
@@ -32562,6 +32581,15 @@
   "a294d1740aa48375": "단축키 누르기…",
   "9648647691fbd9e4": "단축키 변경",
   "5d79960ab601b701": "단축키 선택",
+  "640ef61ba6165793": [
+    "Reorder ",
+    [
+      "item"
+    ]
+  ],
+  "db0a2c7e7f2a0dc9": "Customize sidebar bottom widgets",
+  "58e2d9c07839c6e9": "Sidebar bottom widgets",
+  "be5ffdcd260fbf62": "Usage limits style",
   "5afc832c2b411877": "Wrapped 2026",
   "aba2fe3ecdb4e1ed": [
     [
@@ -33013,6 +33041,8 @@
   "3d9a2f6b9c114039": "제공자",
   "f4baf8deafbb227d": "건너뜀",
   "f938bb483eb3d189": "마지막에 다시 시작",
+  "cb274fc57d64f240": "Machine load",
+  "d6b78a6162dbf909": "Servers",
   "c7a96a282279387e": "해당 기기에서 T3 Code를 업데이트하세요",
   "4a537961b4c9ed6d": "연결되지 않음",
   "b65827a0bb2842d9": "수동 업데이트 필요",
@@ -36300,6 +36330,8 @@
   "1e8399e4f616e26d": "디스크 I/O",
   "e8b1eff0331c7115": "대기 시간 김",
   "4c87b38125336ea7": "대기 시간 다소 김",
+  "29acf7f3d6b171d3": "Customize dashboard",
+  "cff83f587a9f214b": "Customize",
   "8c4d63afc3ec27fc": "디스크 공간 부족",
   "efe351f7ec99eea8": "이 응답을 읽을 수 없습니다.",
   "15dd6ee655517763": "읽기를 다시 시작할 수 없습니다.",
@@ -37960,6 +37992,7 @@
   "2ecc1cc3cf5df71a": "diff 팝업 크기 복원",
   "32ccd108a256663d": "Copy pairing address",
   "333740de16d72e06": "Right panel",
+  "140ea041a401f719": "Left sidebar",
   "366571fb96df4f79": "Always show",
   "39d42b851a0cace1": "Could not save right panel tabs.",
   "3df332ba11925f77": "No automations for this thread.",
@@ -37977,9 +38010,9 @@
   "673d4463647176eb": "크기 복원",
   "726238e4463d9d75": "No tasks yet.",
   "73bf79da4916bd79": "Right panel tabs",
+  "8b2fdfa8ab1324c5": "Sidebar bottom widgets",
   "745d7c73168a40c1": "변경된 파일 사이드바 크기 조절",
   "756ed70fc04f5bda": "Move working and monitoring threads below the active list, above Snoozed and Settled, grouped by project when chats are grouped by project. They return to the top when they need you.",
-  "78970fe89f5a3b06": "right panel tabs shortcuts always show used only never show git files terminal browser device subagents side chats lineage servers automations tasks",
   "795989502de991f3": "Servers",
   "7ab166d5930aab38": "항목 메뉴에서 시간과 상태를 표시할 방법을 선택하세요. ‘숨김’으로 옮겨도 상태는 첫 줄 끝에 표시됩니다.",
   "7b1beb2a6932bc7f": [

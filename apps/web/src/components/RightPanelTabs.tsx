@@ -61,6 +61,7 @@ import {
   GitBranch,
   GitFork,
   Globe2,
+  LayoutDashboard,
   ListTodo,
   MessagesSquare,
   Plus,
@@ -190,6 +191,7 @@ export interface RightPanelTabsProps {
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
+  onAddDashboard?: (() => void) | undefined;
   /** Absent where subagents are not offered (e.g. non-thread pages). */
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
@@ -238,6 +240,7 @@ const SURFACE_DISABLED_REASONS = {
   pullRequest: msg("This thread's branch has no pull request yet."),
   pullRequests: msg("This thread has no linked items."),
   device: msg("Devices are only available from a thread."),
+  dashboard: msg("Dashboard is only available when set to Dashboard tab."),
   subagents: msg("This thread has no subagents yet."),
   sideChat: msg("Side chats start after the first message."),
   lineage: msg("This thread has no related threads yet."),
@@ -395,6 +398,7 @@ function RightPanelEmptyState(props: {
   onAddPullRequest: () => void;
   onAddPullRequests: () => void;
   onAddDevice: () => void;
+  onAddDashboard?: (() => void) | undefined;
   /** Absent where subagents are not offered. */
   onAddSubagents?: (() => void) | undefined;
   /** Absent where side chats are not offered. */
@@ -474,6 +478,19 @@ function RightPanelEmptyState(props: {
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.device),
       onClick: props.onAddDevice,
     },
+    ...(props.onAddDashboard
+      ? [
+          {
+            group: "dashboard" as const,
+            label: msg("Dashboard"),
+            icon: LayoutDashboard,
+            shortcut: "O",
+            available: true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.dashboard),
+            onClick: props.onAddDashboard,
+          },
+        ]
+      : []),
     ...(props.onAddSubagents
       ? [
           {
@@ -699,6 +716,8 @@ function surfaceTitle(
       return `#${surface.number}`;
     case "pull-requests":
       return resolve(msg("Linked items"));
+    case "dashboard":
+      return resolve(msg("Dashboard"));
     case "subagents":
       return resolve(msg("Subagents"));
     case "lineage":
@@ -811,6 +830,8 @@ function SurfaceIcon({
       );
     case "pull-requests":
       return <PullRequestGlyph.link className="size-3 shrink-0" />;
+    case "dashboard":
+      return <LayoutDashboard className="size-3 shrink-0" />;
     case "subagents":
       return (
         <>
@@ -1489,6 +1510,19 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       disabledReason: messages(SURFACE_DISABLED_REASONS.device),
       onClick: props.onAddDevice,
     },
+    ...(props.onAddDashboard
+      ? [
+          {
+            group: "dashboard" as const,
+            label: msg("Dashboard"),
+            icon: LayoutDashboard,
+            shortcut: "O",
+            available: true,
+            disabledReason: messages(SURFACE_DISABLED_REASONS.dashboard),
+            onClick: props.onAddDashboard,
+          },
+        ]
+      : []),
     ...(props.onAddSubagents
       ? [
           {
@@ -1586,6 +1620,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       action.group !== "terminal" &&
       !props.surfaces.some(
         (surface) =>
+          (action.label === "Dashboard" && surface.kind === "dashboard") ||
           (action.label === "Diff" && surface.kind === "diff") ||
           (action.label === "Files" && surface.kind === "files") ||
           (action.label === "Linked items" && surface.kind === "pull-requests") ||
@@ -1618,6 +1653,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       onAdd: (() => void) | undefined;
     }
   > = {
+    dashboard: {
+      label: messages(msg("Dashboard")),
+      icon: LayoutDashboard,
+      available: props.onAddDashboard !== undefined,
+      used: props.usedGroups?.dashboard ?? false,
+      onAdd: props.onAddDashboard,
+    },
     git: {
       label: gt`Git`,
       icon: GitBranch,
@@ -2318,6 +2360,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             onAddPullRequest={props.onAddPullRequest}
             onAddPullRequests={props.onAddPullRequests}
             onAddDevice={props.onAddDevice}
+            onAddDashboard={props.onAddDashboard}
             onAddSubagents={props.onAddSubagents}
             onAddSideChat={props.onAddSideChat}
             browserAvailable={props.browserAvailable}
