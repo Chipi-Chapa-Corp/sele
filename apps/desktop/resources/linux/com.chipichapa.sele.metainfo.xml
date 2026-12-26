@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.17.1" date="2026-12-26">
+      <description>
+        <p>Fixed opening external links in the system browser from Flatpak installs when a host xdg-open wrapper exists in PATH by invoking the Flatpak runtime's portal /usr/bin/xdg-open with the sandbox PATH directly.</p>
+      </description>
+    </release>
     <release version="4.17.0" date="2026-12-26">
       <description>
         <p>Added modular sidebars with a resizable right-panel Dashboard tab (drag-and-drop widget ordering, Comfortable/Compact density, inline Customize menu, and an option to switch back to the floating thread details popup or hide it) plus a modular left-sidebar bottom widget slot supporting Usage limits (Bars and Compact styles), Context window, Machine load, Servers, Agent tasks, and Automations. Also added combinable live composer prompt effects: typing megacook ignites a volumetric WebGL flame border with rising embers, and typing swarm it brings out 40 stylized coding-agent robots from t3-office around the entire composer perimeter.</p>
