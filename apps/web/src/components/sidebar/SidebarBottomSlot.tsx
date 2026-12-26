@@ -195,33 +195,21 @@ export function SidebarBottomSlot() {
     ) : null,
     contextWindow:
       visible.contextWindow && usage.contextWindow ? (
-        <div className="py-0.5">
-          <ThreadDetailsContext usage={usage.contextWindow} />
-        </div>
+        <ThreadDetailsContext usage={usage.contextWindow} />
       ) : null,
     machineLoad:
       visible.machineLoad && usage.environmentId ? (
-        <div className="py-0.5">
-          <ThreadDetailsMachineLoad environmentId={usage.environmentId} />
-        </div>
+        <ThreadDetailsMachineLoad environmentId={usage.environmentId} />
       ) : null,
     servers:
       visible.servers && usage.isServerThread && usage.environmentId && usage.threadId ? (
-        <div className="py-0.5">
-          <ThreadServersPanel environmentId={usage.environmentId} threadId={usage.threadId} />
-        </div>
+        <ThreadServersPanel environmentId={usage.environmentId} threadId={usage.threadId} />
       ) : null,
     tasks:
-      visible.tasks && usage.taskList ? (
-        <div className="py-0.5">
-          <ThreadDetailsTasks plan={usage.taskList} compact />
-        </div>
-      ) : null,
+      visible.tasks && usage.taskList ? <ThreadDetailsTasks plan={usage.taskList} compact /> : null,
     automations:
       visible.automations && usage.isServerThread && usage.environmentId && usage.threadId ? (
-        <div className="py-0.5">
-          <ThreadAutomationsPanel environmentId={usage.environmentId} threadId={usage.threadId} />
-        </div>
+        <ThreadAutomationsPanel environmentId={usage.environmentId} threadId={usage.threadId} />
       ) : null,
   };
 
@@ -327,7 +315,12 @@ export function SidebarBottomSlot() {
                 {canReorder ? (
                   <WidgetGrip widget={widget} disabled={hiddenWhileDragging.has(widget.id)} />
                 ) : null}
-                <div data-sidebar-bottom-block>{blocks[widget.id]}</div>
+                <div
+                  data-sidebar-bottom-block
+                  className={widget.id === "usageLimits" ? undefined : "py-0.5"}
+                >
+                  {blocks[widget.id]}
+                </div>
               </div>
             ))}
           </div>

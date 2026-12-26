@@ -49,7 +49,7 @@ import { ThreadDetailsThreadIssueRows } from "./ThreadDetailsIssueRows";
 import { ThreadDetailsThreadPrRows } from "./ThreadDetailsPrRows";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { cn } from "../../lib/utils";
-import { LayoutDashboardIcon, SlidersHorizontalIcon } from "lucide-react";
+import { SlidersHorizontalIcon } from "lucide-react";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import {
   THREAD_DETAILS_PANEL_ICON_CLASS,
@@ -446,27 +446,25 @@ export function ThreadDashboardPanel(props: ThreadDashboardPanelProps) {
         setMenuPosition({ x: event.clientX, y: event.clientY });
       }}
     >
-      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/65 px-3 py-1.5">
-        <div className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-          <LayoutDashboardIcon className="size-3.5 shrink-0" aria-hidden />
-          <span className="truncate">{gt`Dashboard`}</span>
-        </div>
-        <Menu>
-          <MenuTrigger
-            render={
-              <Button size="xs" variant="ghost" aria-label={gt`Customize dashboard`}>
-                <SlidersHorizontalIcon aria-hidden />
-                <span>{gt`Customize`}</span>
-              </Button>
-            }
-          />
-          <MenuPopup align="end" side="bottom">
-            <ThreadDetailsItemsMenuItems showLayoutOptions />
-          </MenuPopup>
-        </Menu>
-      </div>
       <ScrollArea scrollFade className="min-h-0 flex-1">
-        <div className="p-1">{renderBlocks(density, setMenuPosition)}</div>
+        <div className="group/dashboard-content p-1">
+          {renderBlocks(density, setMenuPosition)}
+          <div className="mt-1 hidden justify-end px-1 pb-1 group-has-[[data-thread-details-block]>*]/dashboard-content:flex">
+            <Menu>
+              <MenuTrigger
+                render={
+                  <Button size="xs" variant="ghost-muted" aria-label={gt`Customize dashboard`}>
+                    <SlidersHorizontalIcon aria-hidden />
+                    <span>{gt`Customize`}</span>
+                  </Button>
+                }
+              />
+              <MenuPopup align="end" side="bottom">
+                <ThreadDetailsItemsMenuItems showLayoutOptions />
+              </MenuPopup>
+            </Menu>
+          </div>
+        </div>
       </ScrollArea>
 
       <Menu open={menuPosition !== null} onOpenChange={(open) => !open && setMenuPosition(null)}>
