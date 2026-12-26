@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.17.0" date="2026-12-26">
+      <description>
+        <p>Added modular sidebars with a resizable right-panel Dashboard tab (drag-and-drop widget ordering, Comfortable/Compact density, inline Customize menu, and an option to switch back to the floating thread details popup or hide it) plus a modular left-sidebar bottom widget slot supporting Usage limits (Bars and Compact styles), Context window, Machine load, Servers, Agent tasks, and Automations. Also added combinable live composer prompt effects: typing megacook ignites a volumetric WebGL flame border with rising embers, and typing swarm it brings out 40 stylized coding-agent robots from t3-office around the entire composer perimeter.</p>
+      </description>
+    </release>
     <release version="4.16.0" date="2026-12-26">
       <description>
         <p>Synced with upstream T3 Code, adding redesigned Provider Settings with a master-detail layout and streamlined two-step Add Provider wizard (preserving Sele's separate Claude in-app sign-in and copyable sign-in links), Wrapped 2026 accessible from Sele's compact sidebar header, closing to the system tray while keeping agents running, moving threads with the project picker, pre-warmed worktrees ready on first send, t3 thread start --local, multi-file downloads in the Files panel, Wayland duplicate-launch and image clipboard fixes, crash-resilient composer drafts, and extensive server, startup, streaming, and provider reliability and performance improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
