@@ -1,0 +1,262 @@
+[data-composer-effect="megacook"] {
+  box-shadow:
+    0 0 3px rgb(255 122 24 / 55%),
+    0 0 26px 2px rgb(249 115 22 / 30%);
+}
+
+[data-composer-effect="swarm"] {
+  --robot-unit: clamp(0.7px, 0.136cqi, 1.15px);
+  --robot-tempo: 5s;
+  --robot-hidden: 0 100%;
+}
+
+[data-composer-effect="swarm"][data-energized] {
+  --robot-tempo: 2.5s;
+}
+
+/* The composer glass is painted below this layer, so the inside of the card is cut out instead. */
+[data-robot-layer="bodies"] {
+  clip-path: polygon(
+    evenodd,
+    -8rem -8rem,
+    calc(100% + 8rem) -8rem,
+    calc(100% + 8rem) calc(100% + 8rem),
+    -8rem calc(100% + 8rem),
+    -8rem -8rem,
+    16px 0,
+    calc(100% - 16px) 0,
+    calc(100% - 8px) 2px,
+    calc(100% - 2px) 8px,
+    100% 16px,
+    100% calc(100% - 16px),
+    calc(100% - 2px) calc(100% - 8px),
+    calc(100% - 8px) calc(100% - 2px),
+    calc(100% - 16px) 100%,
+    16px 100%,
+    8px calc(100% - 2px),
+    2px calc(100% - 8px),
+    0 calc(100% - 16px),
+    0 16px,
+    2px 8px,
+    8px 2px,
+    16px 0
+  );
+}
+
+[data-robot-sprite] {
+  background: url("./composer-swarm/robots.webp") var(--robot-cell) / 400% 800%;
+  filter: drop-shadow(0 0 1px light-dark(rgb(15 23 42 / 18%), rgb(148 170 214 / 75%)));
+}
+
+[data-robot-pose="wave"] > *,
+[data-robot-pose="cheer"] > * {
+  filter: brightness(0.84);
+}
+
+[data-energized] [data-robot-sprite] {
+  filter: brightness(1.12) drop-shadow(0 0 1px rgb(255 190 90))
+    drop-shadow(0 0 5px rgb(255 106 0 / 60%));
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, #ff8b3d 15%, #ffd6a8 45%, #fff3e2 75%);
+    mask: url("./composer-swarm/robots.webp") var(--robot-cell) / 400% 800%;
+    mix-blend-mode: multiply;
+  }
+}
+
+[data-energized] [data-robot="hands"] > ::after {
+  background: #ffe3c2;
+}
+
+[data-robot="hands"] {
+  animation: composer-robot-grab 240ms cubic-bezier(0.34, 1.56, 0.64, 1)
+    calc(var(--robot-delay) + 120ms) backwards;
+}
+
+[data-robot="body"] {
+  animation: var(--robot-idle) var(--robot-tempo) calc(var(--robot-delay) * 3 + 500ms) infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+
+  & > [data-robot-sprite] {
+    animation: composer-robot-emerge 460ms cubic-bezier(0.3, 1.5, 0.5, 1) var(--robot-delay)
+      backwards;
+  }
+}
+
+[data-robot-pose="peek"],
+[data-robot-pose="tilt"] {
+  --robot-idle: composer-robot-bob;
+}
+
+[data-robot-pose="wave"],
+[data-robot-pose="cheer"] {
+  --robot-idle: composer-robot-cheer;
+}
+
+[data-robot-pose="lean-left"] {
+  --robot-idle: composer-robot-peep;
+  --robot-hidden: 85% 0;
+  --robot-outward: -1;
+}
+
+[data-robot-pose="lean-right"] {
+  --robot-idle: composer-robot-peep;
+  --robot-hidden: -85% 0;
+  --robot-outward: 1;
+}
+
+[data-robot-pose="hang"] {
+  --robot-idle: composer-robot-swing;
+  --robot-hidden: 0 -100%;
+}
+
+@keyframes composer-robot-grab {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+}
+
+@keyframes composer-robot-emerge {
+  from {
+    translate: var(--robot-hidden);
+  }
+}
+
+/* One percent is one tick (50ms, or 25ms energized) and every delay is a whole number of ticks, so
+   the whole crowd moves on shared frames instead of repainting on every vsync. */
+@keyframes composer-robot-bob {
+  0%,
+  14% {
+    transform: none;
+    animation-timing-function: steps(4);
+  }
+  18% {
+    transform: translateY(-7%);
+    animation-timing-function: steps(4);
+  }
+  22%,
+  40% {
+    transform: none;
+    animation-timing-function: steps(5);
+  }
+  45%,
+  62% {
+    transform: translateY(1%) rotate(-6deg);
+    animation-timing-function: steps(6);
+  }
+  68%,
+  84% {
+    transform: translateY(1%) rotate(6deg);
+    animation-timing-function: steps(5);
+  }
+  89%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes composer-robot-cheer {
+  0%,
+  100% {
+    transform: none;
+    animation-timing-function: steps(5);
+  }
+  5%,
+  17% {
+    transform: rotate(-5deg);
+    animation-timing-function: steps(6);
+  }
+  11%,
+  23% {
+    transform: rotate(5deg);
+    animation-timing-function: steps(6);
+  }
+  29% {
+    transform: rotate(-5deg);
+    animation-timing-function: steps(5);
+  }
+  34%,
+  56% {
+    transform: none;
+    animation-timing-function: steps(4);
+  }
+  60%,
+  69% {
+    transform: translateY(-10%);
+    animation-timing-function: steps(4);
+  }
+  64%,
+  73% {
+    transform: none;
+    animation-timing-function: steps(5);
+  }
+}
+
+@keyframes composer-robot-peep {
+  0%,
+  20% {
+    transform: none;
+    animation-timing-function: steps(5);
+  }
+  25%,
+  36% {
+    transform: rotate(calc(var(--robot-outward) * 7deg));
+    animation-timing-function: steps(5);
+  }
+  41%,
+  60% {
+    transform: none;
+    animation-timing-function: steps(4);
+  }
+  64%,
+  70% {
+    transform: translateX(calc(var(--robot-outward) * -32%));
+    animation-timing-function: steps(4);
+  }
+  74% {
+    transform: translateX(calc(var(--robot-outward) * 6%));
+    animation-timing-function: steps(4);
+  }
+  78%,
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes composer-robot-swing {
+  0%,
+  72%,
+  100% {
+    transform: none;
+    animation-timing-function: steps(6);
+  }
+  6%,
+  54% {
+    transform: rotate(6deg);
+    animation-timing-function: steps(12);
+  }
+  18%,
+  42% {
+    transform: rotate(-6deg);
+    animation-timing-function: steps(12);
+  }
+  30% {
+    transform: rotate(8deg);
+    animation-timing-function: steps(12);
+  }
+  66% {
+    transform: rotate(-3deg);
+    animation-timing-function: steps(6);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-robot],
+  [data-robot="body"] > [data-robot-sprite] {
+    animation: none;
+  }
+}
