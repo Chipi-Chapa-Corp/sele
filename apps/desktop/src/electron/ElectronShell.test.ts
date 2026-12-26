@@ -1,10 +1,16 @@
 import { assert, describe, it } from "@effect/vitest";
+import { FLATPAK_SANDBOX_PATH_ENV } from "@t3tools/shared/flatpak";
 import * as Effect from "effect/Effect";
-import { beforeEach, vi } from "vite-plus/test";
+import { afterEach, beforeEach, vi } from "vite-plus/test";
 
-const { openExternalMock, writeTextMock } = vi.hoisted(() => ({
+const { execFileMock, openExternalMock, writeTextMock } = vi.hoisted(() => ({
+  execFileMock: vi.fn(),
   openExternalMock: vi.fn(),
   writeTextMock: vi.fn(),
+}));
+
+vi.mock("node:child_process", () => ({
+  execFile: execFileMock,
 }));
 
 vi.mock("electron", () => ({
@@ -20,8 +26,15 @@ import * as ElectronShell from "./ElectronShell.ts";
 
 describe("ElectronShell", () => {
   beforeEach(() => {
+    execFileMock.mockReset();
     openExternalMock.mockReset();
     writeTextMock.mockReset();
+    vi.stubEnv("FLATPAK_ID", "");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
   });
 
   it.effect("opens remote SSH editor URLs", () =>
@@ -111,6 +124,64 @@ describe("ElectronShell", () => {
     Effect.gen(function* () {
       const electronShell = yield* ElectronShell.ElectronShell;
       const result = yield* electronShell.openExternal("file:///etc/passwd");
+
+      assert.equal(result, false);
+      assert.equal(openExternalMock.mock.calls.length, 0);
+      assert.equal(execFileMock.mock.calls.length, 0);
+    }).pipe(Effect.provide(ElectronShell.layer)),
+  );
+
+  it.effect("uses Flatpak's sandbox xdg-open instead of Electron.shell.openExternal", () =>
+    Effect.gen(function* () {
+      vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+      vi.stubEnv("FLATPAK_ID", "com.chipichapa.sele");
+      vi.stubEnv("PATH", "/home/user/.local/bin:/usr/bin");
+      vi.stubEnv(FLATPAK_SANDBOX_PATH_ENV, "/app/bin:/usr/bin");
+      execFileMock.mockImplementation(
+        (
+          _file: string,
+          _args: ReadonlyArray<string>,
+          _options: unknown,
+          callback: (error: Error | null) => void,
+        ) => {
+          callback(null);
+        },
+      );
+
+      const electronShell = yield* ElectronShell.ElectronShell;
+      const result = yield* electronShell.openExternal("https://example.com/path?a=1");
+
+      assert.equal(result, true);
+      assert.equal(openExternalMock.mock.calls.length, 0);
+      assert.equal(execFileMock.mock.calls.length, 1);
+      const [file, args, options] = execFileMock.mock.calls[0] as [
+        string,
+        ReadonlyArray<string>,
+        { env: NodeJS.ProcessEnv },
+      ];
+      assert.equal(file, "/usr/bin/xdg-open");
+      assert.deepEqual(args, ["https://example.com/path?a=1"]);
+      assert.equal(options.env.PATH, "/app/bin:/usr/bin");
+    }).pipe(Effect.provide(ElectronShell.layer)),
+  );
+
+  it.effect("returns false when Flatpak's sandbox xdg-open fails", () =>
+    Effect.gen(function* () {
+      vi.spyOn(process, "platform", "get").mockReturnValue("linux");
+      vi.stubEnv("FLATPAK_ID", "com.chipichapa.sele");
+      execFileMock.mockImplementation(
+        (
+          _file: string,
+          _args: ReadonlyArray<string>,
+          _options: unknown,
+          callback: (error: Error | null) => void,
+        ) => {
+          callback(new Error("portal failed"));
+        },
+      );
+
+      const electronShell = yield* ElectronShell.ElectronShell;
+      const result = yield* electronShell.openExternal("https://example.com/");
 
       assert.equal(result, false);
       assert.equal(openExternalMock.mock.calls.length, 0);

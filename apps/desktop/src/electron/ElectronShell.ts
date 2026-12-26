@@ -1,3 +1,5 @@
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- Invokes Flatpak's sandbox portal xdg-open directly without routing through FlatpakHostSpawner.
+import * as NodeChildProcess from "node:child_process";
 import { MAC_PERMISSION_SETTINGS_URLS } from "../permissions/MacPermission.ts";
 import {
   isLocalEditorFileUrl,
@@ -5,6 +7,7 @@ import {
   remoteSchemeForEditor,
 } from "@t3tools/contracts/editor";
 import type { SystemSettingsPane } from "@t3tools/contracts/ipc";
+import { FLATPAK_SANDBOX_PATH_ENV, isRunningInFlatpak } from "@t3tools/shared/flatpak";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -83,6 +86,29 @@ export class ElectronShell extends Context.Service<
   }
 >()("@t3tools/desktop/electron/ElectronShell") {}
 
+const FLATPAK_XDG_OPEN_PATH = "/usr/bin/xdg-open";
+const FLATPAK_DEFAULT_SANDBOX_PATH = "/app/bin:/usr/bin";
+
+// DesktopShellEnvironment hydrates process.env.PATH with host dirs, so Electron.shell.openExternal
+// would pick up host xdg-open binaries linked against host glibc inside the Flatpak sandbox.
+const openExternalInFlatpak = (externalUrl: string): Promise<boolean> =>
+  new Promise((resolve) => {
+    const sandboxPath = process.env[FLATPAK_SANDBOX_PATH_ENV]?.trim();
+    NodeChildProcess.execFile(
+      FLATPAK_XDG_OPEN_PATH,
+      [externalUrl],
+      {
+        env: {
+          ...process.env,
+          PATH: sandboxPath || FLATPAK_DEFAULT_SANDBOX_PATH,
+        },
+      },
+      (error) => {
+        resolve(error === null);
+      },
+    );
+  });
+
 /** @public */
 export const make = ElectronShell.of({
   openExternal: Effect.fn("ElectronShell.openExternal")(function (rawUrl) {
@@ -90,10 +116,12 @@ export const make = ElectronShell.of({
       onNone: () => Effect.succeed(false),
       onSome: (externalUrl) =>
         Effect.promise(() =>
-          Electron.shell.openExternal(externalUrl).then(
-            () => true,
-            () => false,
-          ),
+          isRunningInFlatpak()
+            ? openExternalInFlatpak(externalUrl)
+            : Electron.shell.openExternal(externalUrl).then(
+                () => true,
+                () => false,
+              ),
         ),
     });
   }),
