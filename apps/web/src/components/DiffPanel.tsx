@@ -918,7 +918,7 @@ export default function DiffPanel({
   };
   const shownFileEntries = renderableFileEntries.filter(({ fileDiff }) => isFileShown(fileDiff));
   const diffLineStat = sourceLineStat ?? getDiffLineStat(renderableFiles);
-  const fileTreeEntries = diffFileTreeEntries(renderableFiles.filter(isFileShown));
+  const fileTreeEntries = diffFileTreeEntries(shownFileEntries.map((entry) => entry.fileDiff));
   const hasTreeDirectories = fileTreeEntries.some((entry) => entry.path.includes("/"));
   const openPopupFile = useStableCallback((filePath: string) => {
     const exists = renderableFileEntries.some(

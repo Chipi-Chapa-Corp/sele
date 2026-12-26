@@ -518,6 +518,8 @@ export interface ChatComposerHandle {
 }
 
 export interface ChatComposerProps {
+  /** Runs on each edit of the message, but not of an answer to a question. */
+  onPromptEdit: () => void;
   composerDraftTarget: ScopedThreadRef | DraftId;
   /** The project's actions, shown beside Attach; absent without a project. */
   projectScripts?: ComposerProjectActionsProps["scripts"] | undefined;
@@ -2172,6 +2174,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return;
     }
     onTypingGuardDraftChange();
+    if (textChanged) props.onPromptEdit();
     if (textChanged) pendingPromptHistoryRef.current = null;
     promptRef.current = nextPrompt;
     setPrompt(nextPrompt);
@@ -2758,6 +2761,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         if (applied) {
           setComposerHighlightedItemId(null);
           setIsComposerModelPickerOpen(true);
+        }
+        return;
+      }
+      if (item.command === "wrapped") {
+        const applied = applyPromptReplacement(trigger.rangeStart, trigger.rangeEnd, "", {
+          expectedText: snapshot.value.slice(trigger.rangeStart, trigger.rangeEnd),
+          focusEditorAfterReplace: false,
+        });
+        if (applied) {
+          setComposerHighlightedItemId(null);
+          void navigate({ to: "/wrapped" });
         }
         return;
       }

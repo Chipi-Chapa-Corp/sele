@@ -1,10 +1,11 @@
-import { ChartNoAxesColumnIcon, SettingsIcon } from "lucide-react";
+import { ChartNoAxesColumnIcon, GiftIcon, SettingsIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useGT } from "gt-react";
 import { memo } from "react";
 import { useNavigate } from "@tanstack/react-router";
 
 import { cn } from "../../lib/utils";
+import { useWrappedUnopened } from "../../state/wrappedNotice";
 import { SidebarTrigger, useSidebarMobile } from "../ui/sidebar";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
@@ -18,6 +19,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   const navigate = useNavigate();
   const gt = useGT();
   const { isMobile, setOpenMobile } = useSidebarMobile();
+  const isWrappedUnopened = useWrappedUnopened();
 
   const closeMobileSidebar = () => {
     if (isMobile) {
@@ -28,6 +30,11 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
   const handleUsageClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/usage" });
+  };
+
+  const handleWrappedClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/wrapped" });
   };
 
   const handleSettingsClick = () => {
@@ -64,6 +71,19 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
             onClick={handleUsageClick}
           >
             <ChartNoAxesColumnIcon />
+          </SidebarHeaderIconButton>
+          <SidebarHeaderIconButton
+            label={gt`Wrapped 2026`}
+            className="[-webkit-app-region:no-drag]"
+            onClick={handleWrappedClick}
+          >
+            <GiftIcon />
+            {isWrappedUnopened ? (
+              <span
+                aria-hidden
+                className="absolute right-1 top-1 size-2 rounded-full bg-primary ring-2 ring-sidebar"
+              />
+            ) : null}
           </SidebarHeaderIconButton>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">{actions}</div>

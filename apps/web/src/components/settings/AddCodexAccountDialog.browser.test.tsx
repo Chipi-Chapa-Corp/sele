@@ -153,7 +153,7 @@ describe("AddCodexAccountDialog", () => {
       </AppAtomRegistryProvider>,
     );
 
-    await userEvent.click(page.getByRole("button", { name: "Continue" }));
+    await userEvent.click(page.getByRole("button", { name: "Add provider" }));
     const instanceId = createdInstanceId();
     await act(() => registry.set(atom, [codexProvider(instanceId, { status: "unauthenticated" })]));
     // Telling the owner about the account does not skip the dialog's own sign-in.
@@ -206,7 +206,7 @@ describe("AddCodexAccountDialog", () => {
     );
     using clipboard = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
 
-    await userEvent.click(page.getByRole("button", { name: "Continue" }));
+    await userEvent.click(page.getByRole("button", { name: "Add provider" }));
     const instanceId = createdInstanceId();
     const flow = {
       instanceId,
