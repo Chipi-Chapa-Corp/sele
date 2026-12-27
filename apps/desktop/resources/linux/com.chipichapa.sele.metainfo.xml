@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.18.0" date="2026-12-27">
+      <description>
+        <p>Synced with upstream T3 Code, adding a Shared threads section in Sharing &amp; access settings to find and end active guest links (while preserving Sele's floating guest share pill), a Labs toggle to fold superseded background subagent and pull request updates, unified in-app context menus on Linux and Windows matching macOS, persistent collapsed folder state in the Diff panel, full-document Ctrl+F search in opened PDFs and structured row/column copying from CSV previews, resumable installer downloads and cleaner Linux/macOS agent process shutdown on quit (preserving Flatpak host execution), and extensive Markdown, streaming, Git/PR, provider (Claude, Codex, OpenCode, Antigravity, Copilot), and server performance and reliability improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
+      </description>
+    </release>
     <release version="4.17.1" date="2026-12-26">
       <description>
         <p>Fixed opening external links in the system browser from Flatpak installs when a host xdg-open wrapper exists in PATH by invoking the Flatpak runtime's portal /usr/bin/xdg-open with the sandbox PATH directly.</p>
