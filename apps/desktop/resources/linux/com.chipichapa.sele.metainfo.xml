@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.19.0" date="2026-12-28">
+      <description>
+        <p>Synced with upstream T3 Code, adding resilient per-field client settings recovery (one unreadable saved setting no longer locks you out of the app), Settings search matching section headings (including Sele's Right panel and Left sidebar sections), faster slash and dollar skill menus and large whitespace-hidden diffs, fixed long-thread scroll crashes and jump-to-top glitches, context meter clearing the previous provider's limit on provider switch in both Dashboard and popup modes, Back/Forward skipping pages inside embedded HTML previews, richer RTF/EPUB/Jupyter/PDF/video previews, Linux tray icon restoration when the tray starts after Sele, and broad Claude, Codex, OpenCode, Antigravity, Copilot, Git/PR, and server stability and performance fixes while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
+      </description>
+    </release>
     <release version="4.18.0" date="2026-12-27">
       <description>
         <p>Synced with upstream T3 Code, adding a Shared threads section in Sharing &amp; access settings to find and end active guest links (while preserving Sele's floating guest share pill), a Labs toggle to fold superseded background subagent and pull request updates, unified in-app context menus on Linux and Windows matching macOS, persistent collapsed folder state in the Diff panel, full-document Ctrl+F search in opened PDFs and structured row/column copying from CSV previews, resumable installer downloads and cleaner Linux/macOS agent process shutdown on quit (preserving Flatpak host execution), and extensive Markdown, streaming, Git/PR, provider (Claude, Codex, OpenCode, Antigravity, Copilot), and server performance and reliability improvements while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
