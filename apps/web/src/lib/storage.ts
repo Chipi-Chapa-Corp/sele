@@ -141,7 +141,10 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /** Local storage for a store of keyed records that keeps the entries other tabs saved. */
-export function createTabMergedStorage(): PersistStorage<TabMergedFields> & {
+export function createTabMergedStorage(options?: {
+  /** Each companion entry is saved from the same tab as the source entry it describes. */
+  readonly pairedFields?: ReadonlyArray<readonly [sourceField: string, companionField: string]>;
+}): PersistStorage<TabMergedFields> & {
   /** Also drops an entry that only another tab saved, with the next write. */
   forget: (key: string) => void;
 } {
@@ -152,6 +155,8 @@ export function createTabMergedStorage(): PersistStorage<TabMergedFields> & {
   /** This tab's own state as of its last read or write; entries it still matches were not edited here. */
   let baseline: StorageValue<TabMergedFields> | null = null;
   let lastWrite: { text: string; value: StorageValue<TabMergedFields> } | null = null;
+  /** Stored text without entries from other tabs. While it is still stored there is nothing to merge. */
+  let ownText: string | null = null;
   const forgotten = new Set<string>();
 
   const readStored = (text: unknown) => {
@@ -166,19 +171,25 @@ export function createTabMergedStorage(): PersistStorage<TabMergedFields> & {
   return {
     getItem: (name) => {
       baseline = null;
+      ownText = null;
       let text: unknown = null;
       try {
         text = storage().getItem(name);
       } catch {}
-      return (baseline = parse(text));
+      baseline = parse(text);
+      if (typeof text === "string") ownText = text;
+      return baseline;
     },
     setItem: (name, value) => {
-      if (forgotten.size === 0 && baseline && Equal.equals(baseline, value)) return;
       try {
         // A failed read or write leaves the baseline alone, so the next change saves this one too.
-        const stored = readStored(storage().getItem(name));
+        const storedText = storage().getItem(name);
+        const own = storedText === ownText;
+        if (!own && forgotten.size === 0 && baseline && Equal.equals(baseline, value)) return;
+        const stored = own ? null : readStored(storedText);
+        const merges = stored?.version === value.version;
         const state: TabMergedFields = { ...value.state };
-        if (stored && stored.version === value.version) {
+        if (stored && merges) {
           for (const [field, local] of Object.entries(value.state)) {
             if (isPlainRecord(local)) {
               const storedField = stored.state[field];
@@ -188,7 +199,9 @@ export function createTabMergedStorage(): PersistStorage<TabMergedFields> & {
                 local,
                 isPlainRecord(baselineField) ? baselineField : {},
               );
-              for (const key of forgotten) delete mergedField[key];
+              for (const key of forgotten) {
+                if (!(key in local)) delete mergedField[key];
+              }
               state[field] = mergedField;
             } else if (
               baseline !== null &&
@@ -198,17 +211,45 @@ export function createTabMergedStorage(): PersistStorage<TabMergedFields> & {
               state[field] = stored.state[field];
             }
           }
+          for (const [sourceField, companionField] of options?.pairedFields ?? []) {
+            const localRaw = value.state[sourceField];
+            const previousRaw = baseline?.state[sourceField];
+            const storedSourceRaw = stored.state[sourceField];
+            const storedCompanionRaw = stored.state[companionField];
+            const localCompanionRaw = value.state[companionField];
+            const stateSourceRaw = state[sourceField];
+            const local = isPlainRecord(localRaw) ? localRaw : {};
+            const previous = isPlainRecord(previousRaw) ? previousRaw : {};
+            const storedSource = isPlainRecord(storedSourceRaw) ? storedSourceRaw : {};
+            const storedCompanion = isPlainRecord(storedCompanionRaw) ? storedCompanionRaw : {};
+            const localCompanion = isPlainRecord(localCompanionRaw) ? localCompanionRaw : {};
+            const stateSource = isPlainRecord(stateSourceRaw) ? stateSourceRaw : {};
+            const companion = isPlainRecord(state[companionField])
+              ? { ...state[companionField] }
+              : {};
+            state[companionField] = companion;
+            for (const key of new Set([...Object.keys(stateSource), ...Object.keys(previous)])) {
+              const changed = !Equal.equals(local[key], previous[key]);
+              const paired = (changed ? localCompanion : storedCompanion)[key];
+              if (companion[key] === paired) continue;
+              if (!changed && Equal.equals(local[key], storedSource[key])) continue;
+              if (paired === undefined) delete companion[key];
+              else companion[key] = paired;
+            }
+          }
         }
         const merged = { ...value, state };
         const text = JSON.stringify(merged);
-        storage().setItem(name, text);
+        if (text !== storedText) storage().setItem(name, text);
         lastWrite = { text, value: merged };
+        ownText = merges ? null : text;
         baseline = value;
         forgotten.clear();
       } catch {}
     },
     removeItem: (name) => {
       baseline = null;
+      ownText = null;
       try {
         storage().removeItem(name);
       } catch {}
