@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.19.1" date="2026-12-28">
+      <description>
+        <p>Expose only live-connected paired browsers (Chrome, Opera, Firefox) and Linux desktop sharing to agents, hide built-in preview tools and prompts when Agent browser access is off, and update agent browser guidance dynamically across all providers.</p>
+      </description>
+    </release>
     <release version="4.19.0" date="2026-12-28">
       <description>
         <p>Synced with upstream T3 Code, adding resilient per-field client settings recovery (one unreadable saved setting no longer locks you out of the app), Settings search matching section headings (including Sele's Right panel and Left sidebar sections), faster slash and dollar skill menus and large whitespace-hidden diffs, fixed long-thread scroll crashes and jump-to-top glitches, context meter clearing the previous provider's limit on provider switch in both Dashboard and popup modes, Back/Forward skipping pages inside embedded HTML previews, richer RTF/EPUB/Jupyter/PDF/video previews, Linux tray icon restoration when the tray starts after Sele, and broad Claude, Codex, OpenCode, Antigravity, Copilot, Git/PR, and server stability and performance fixes while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
