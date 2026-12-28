@@ -50,6 +50,8 @@ export class PairedBrowserHost extends Context.Service<
       owner: string,
       action: PairedBrowserAction,
     ) => Promise<PairedBrowserResult>;
+    readonly connectedBrowsers: () => ReadonlyArray<Browser>;
+    readonly onChange: (listener: () => void) => () => void;
   }
 >()("@t3tools/desktop/pairedBrowser/PairedBrowserHost") {}
 
@@ -77,43 +79,59 @@ const make = Effect.gen(function* () {
     }
   });
 
+  const listeners = new Set<() => void>();
+  let lastConnectedKey = "";
+  const browserOrder: ReadonlyArray<Browser> = ["chrome", "opera", "firefox"];
+  const connectedBrowsers = (): ReadonlyArray<Browser> =>
+    browserOrder.filter((browser) => browsers[browser].connected);
+  const notifyChange = () => {
+    const key = connectedBrowsers().join(",");
+    if (key === lastConnectedKey) return;
+    lastConnectedKey = key;
+    for (const listener of listeners) listener();
+  };
+
   const createConnection = (browser: Browser, name: "Chrome" | "Opera" | "Firefox") => {
     const file = environment.path.join(folder, `${browser}.json`);
-    return new PairedBrowserConnection(name, {
-      async load() {
-        let encrypted: Buffer;
-        try {
-          encrypted = await NodeFSP.readFile(file);
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-          throw new Error(`Unable to read the saved ${name} connection.`, { cause: error });
-        }
-        await runPromise(assertEncryption);
-        try {
-          const json = await runPromise(safeStorage.decryptString(encrypted));
-          return decodePairing(json);
-        } catch {
-          throw new Error(
-            `Unable to decrypt the saved ${name} connection. Pair it again in Settings.`,
-          );
-        }
+    return new PairedBrowserConnection(
+      name,
+      {
+        async load() {
+          let encrypted: Buffer;
+          try {
+            encrypted = await NodeFSP.readFile(file);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+            throw new Error(`Unable to read the saved ${name} connection.`, { cause: error });
+          }
+          await runPromise(assertEncryption);
+          try {
+            const json = await runPromise(safeStorage.decryptString(encrypted));
+            return decodePairing(json);
+          } catch {
+            throw new Error(
+              `Unable to decrypt the saved ${name} connection. Pair it again in Settings.`,
+            );
+          }
+        },
+        async save(pairing) {
+          await runPromise(assertEncryption);
+          const encrypted = await runPromise(safeStorage.encryptString(JSON.stringify(pairing)));
+          await NodeFSP.mkdir(folder, { recursive: true, mode: 0o700 });
+          const temporary = `${file}.${NodeCrypto.randomUUID()}.tmp`;
+          try {
+            await NodeFSP.writeFile(temporary, encrypted, { mode: 0o600, flag: "wx" });
+            await NodeFSP.rename(temporary, file);
+          } finally {
+            await NodeFSP.rm(temporary, { force: true });
+          }
+        },
+        async clear() {
+          await NodeFSP.rm(file, { force: true });
+        },
       },
-      async save(pairing) {
-        await runPromise(assertEncryption);
-        const encrypted = await runPromise(safeStorage.encryptString(JSON.stringify(pairing)));
-        await NodeFSP.mkdir(folder, { recursive: true, mode: 0o700 });
-        const temporary = `${file}.${NodeCrypto.randomUUID()}.tmp`;
-        try {
-          await NodeFSP.writeFile(temporary, encrypted, { mode: 0o600, flag: "wx" });
-          await NodeFSP.rename(temporary, file);
-        } finally {
-          await NodeFSP.rm(temporary, { force: true });
-        }
-      },
-      async clear() {
-        await NodeFSP.rm(file, { force: true });
-      },
-    });
+      notifyChange,
+    );
   };
 
   const browsers = {
@@ -185,6 +203,13 @@ const make = Effect.gen(function* () {
       }).pipe(Effect.catch((message) => Effect.succeed({ status: "error" as const, message })));
     }),
     invoke: (browser, owner, action) => browsers[browser].invoke(owner, action),
+    connectedBrowsers,
+    onChange: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
   });
 });
 

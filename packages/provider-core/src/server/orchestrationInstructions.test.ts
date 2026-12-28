@@ -125,7 +125,85 @@ describe("T3 device instructions", () => {
     });
     assert.include(withProxy, "including `delegate_task`");
     assert.include(withProxy, "tool_call({ name, arguments })");
+    assert.notInclude(withProxy, "preview_*");
     assert.notInclude(t3AcpPromptWithInstructions({ prompt: "Hi.", state }), "tool_call(");
+  });
+
+  it("shows only connected paired browsers without mentioning preview when preview is off", () => {
+    const firefoxOnly = {
+      preview: false,
+      pairedBrowsers: ["firefox"] as const,
+      computerUse: false,
+    };
+    const none = {
+      preview: false,
+      pairedBrowsers: [] as const,
+      computerUse: false,
+    };
+    const acpFirefox = t3AcpPromptWithInstructions({
+      prompt: "Do it in my browser.",
+      state: {
+        interactionMode: "default",
+        hasT3Mcp: true,
+        hasDeviceTools: false,
+        hasBrowserTools: firefoxOnly,
+        toolExposure: "deferred-proxy",
+      },
+    });
+    assert.include(acpFirefox, "The user has connected Firefox (`firefox_tab`).");
+    assert.notInclude(acpFirefox, "preview_*");
+    assert.notInclude(acpFirefox, "chrome_tab");
+    assert.notInclude(acpFirefox, "opera_tab");
+    assert.notInclude(acpFirefox, "computer_use");
+
+    // Connecting Firefox mid-thread re-injects instructions on the next turn.
+    const acpConnectedMidThread = t3AcpPromptWithInstructions({
+      prompt: "Now check GitHub.",
+      state: {
+        interactionMode: "default",
+        hasT3Mcp: true,
+        hasDeviceTools: false,
+        hasBrowserTools: firefoxOnly,
+      },
+      previousState: {
+        interactionMode: "default",
+        hasT3Mcp: true,
+        hasDeviceTools: false,
+        hasBrowserTools: none,
+      },
+    });
+    assert.include(acpConnectedMidThread, "The user has connected Firefox (`firefox_tab`).");
+    assert.notInclude(acpConnectedMidThread, "preview_*");
+
+    // Unchanged state skips re-injection.
+    assert.equal(
+      t3AcpPromptWithInstructions({
+        prompt: "Next step.",
+        state: {
+          interactionMode: "default",
+          hasT3Mcp: true,
+          hasDeviceTools: false,
+          hasBrowserTools: firefoxOnly,
+        },
+        previousState: {
+          interactionMode: "default",
+          hasT3Mcp: true,
+          hasDeviceTools: false,
+          hasBrowserTools: firefoxOnly,
+        },
+      }),
+      "Next step.",
+    );
+
+    const systemFirefox = t3OrchestrationSystemPrompt(true, false, firefoxOnly);
+    assert.isDefined(systemFirefox);
+    assert.include(systemFirefox!, "The user has connected Firefox (`firefox_tab`).");
+    assert.notInclude(systemFirefox!, "preview_*");
+
+    const systemNone = t3OrchestrationSystemPrompt(true, false, none);
+    assert.isDefined(systemNone);
+    assert.notInclude(systemNone!, "## T3 Code browser");
+    assert.notInclude(systemNone!, "preview_*");
   });
 
   it("strips echoed T3 prompt-instruction envelopes without mangling normal prose", () => {

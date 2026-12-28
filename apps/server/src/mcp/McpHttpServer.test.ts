@@ -252,6 +252,10 @@ it.effect(
           pointer: () => Effect.void,
           viewerSize: () => Effect.void,
           turn: () => Effect.void,
+          pairedBrowserState: () => ({
+            browsers: ["chrome", "opera", "firefox"],
+            computerUse: true,
+          }),
           pairedBrowser: ({ action }) =>
             Effect.succeed({
               description: action.type,
@@ -307,6 +311,88 @@ it.effect(
         expect(denied).toMatchObject({
           _tag: "InvalidParams",
           message: "Tool 'computer_use' not found",
+        });
+      }).pipe(Effect.provide(layer));
+    }),
+);
+
+it.effect(
+  "hides preview and disconnected paired browsers from tool_search when only Firefox is connected",
+  () =>
+    Effect.gen(function* () {
+      const channel = Layer.succeed(
+        DesktopBrowserChannel,
+        DesktopBrowserChannel.of({
+          available: true,
+          awaitAttached: () => Effect.succeed(false),
+          detached: Stream.empty,
+          attached: Stream.empty,
+          isAttached: () => Effect.succeed(false),
+          isShown: () => false,
+          isRecording: () => false,
+          awaitShown: () => Effect.succeed(false),
+          loadFailure: () => undefined,
+          endpoint: () => Effect.die("unused"),
+          pointer: () => Effect.void,
+          viewerSize: () => Effect.void,
+          turn: () => Effect.void,
+          pairedBrowserState: () => ({ browsers: ["firefox"], computerUse: false }),
+          pairedBrowser: ({ action }) => Effect.succeed({ description: action.type }),
+        }),
+      );
+      const brokerLayer = PreviewAutomationBroker.layer.pipe(
+        Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      );
+      const configLayer = ServerConfig.layerTest(process.cwd(), {
+        prefix: "t3-mcp-firefox-only-test-",
+      }).pipe(Layer.provide(NodeServices.layer));
+      const layer = Layer.mergeAll(
+        McpHttpServer.layerPreviewToolkit,
+        McpHttpServer.layerPairedBrowsers,
+        McpHttpServer.layerToolSearch,
+      ).pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
+        Layer.provide(brokerLayer),
+        Layer.provide(channel),
+        Layer.provide(configLayer),
+        Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+      );
+      yield* Effect.gen(function* () {
+        const server = yield* McpServer.McpServer;
+        const firefoxOnlyScope: McpInvocationContext.McpInvocationScope = {
+          ...invocation,
+          capabilities: new Set<McpInvocationContext.McpCapability>(["paired-browser"]),
+          toolExposure: "deferred-proxy",
+        };
+        const call = (name: string, args: Record<string, unknown>) =>
+          server
+            .callTool({ name, arguments: args })
+            .pipe(
+              Effect.provideService(McpSchema.McpServerClient, client),
+              Effect.provideService(McpInvocationContext.McpInvocationContext, firefoxOnlyScope),
+            );
+
+        const searchResult = yield* call("tool_search", { query: "preview browser tab" });
+        const foundTools = (
+          searchResult.structuredContent as {
+            readonly tools: ReadonlyArray<{ readonly name: string }>;
+          }
+        ).tools.map((tool) => tool.name);
+        expect(foundTools).toEqual(["firefox_tab"]);
+
+        expect(yield* call("firefox_tab", { action: { type: "status" } })).toMatchObject({
+          structuredContent: { description: "status" },
+        });
+        expect(yield* Effect.flip(call("preview_status", {}))).toMatchObject({
+          _tag: "InvalidParams",
+          message: "Tool 'preview_status' not found",
+        });
+        expect(
+          yield* Effect.flip(call("chrome_tab", { action: { type: "status" } })),
+        ).toMatchObject({
+          _tag: "InvalidParams",
+          message: "Tool 'chrome_tab' not found",
         });
       }).pipe(Effect.provide(layer));
     }),

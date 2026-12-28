@@ -1,8 +1,72 @@
 import type { ResolvedMcpServer, ThreadToolOverrides } from "@t3tools/contracts/agentTools";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
+import type { PairedBrowser } from "@t3tools/contracts/pairedBrowser";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
+
+export interface PairedBrowserAvailability {
+  readonly browsers: ReadonlyArray<PairedBrowser>;
+  readonly computerUse: boolean;
+}
+
+export interface BrowserToolsAvailability {
+  readonly preview: boolean;
+  readonly pairedBrowsers: ReadonlyArray<PairedBrowser>;
+  readonly computerUse: boolean;
+}
+
+export const NO_BROWSER_TOOLS: BrowserToolsAvailability = {
+  preview: false,
+  pairedBrowsers: [],
+  computerUse: false,
+};
+
+export function browserToolsAvailabilityEqual(
+  left: BrowserToolsAvailability | undefined,
+  right: BrowserToolsAvailability | undefined,
+): boolean {
+  if (left === right) return true;
+  if (left === undefined || right === undefined) return false;
+  return (
+    left.preview === right.preview &&
+    left.computerUse === right.computerUse &&
+    left.pairedBrowsers.length === right.pairedBrowsers.length &&
+    left.pairedBrowsers.every((browser, index) => browser === right.pairedBrowsers[index])
+  );
+}
+
+export function normalizeBrowserToolsAvailability(
+  input: boolean | BrowserToolsAvailability | undefined,
+): BrowserToolsAvailability {
+  if (input === undefined || input === false) return NO_BROWSER_TOOLS;
+  if (input === true) return { preview: true, pairedBrowsers: [], computerUse: false };
+  return input;
+}
+
+export function resolveBrowserToolsAvailability(
+  session:
+    | Pick<
+        McpProviderSessionConfig,
+        "browserToolsAvailable" | "capabilities" | "getPairedBrowserState"
+      >
+    | undefined,
+): BrowserToolsAvailability {
+  if (session === undefined) return NO_BROWSER_TOOLS;
+  const preview =
+    session.capabilities !== undefined
+      ? session.capabilities.has("preview")
+      : session.browserToolsAvailable;
+  const paired =
+    session.capabilities?.has("paired-browser") === true
+      ? session.getPairedBrowserState?.()
+      : undefined;
+  return {
+    preview,
+    pairedBrowsers: paired?.browsers ?? [],
+    computerUse: paired?.computerUse === true,
+  };
+}
 
 /**
  * Sent by MCP clients that cannot defer tools themselves. `"deferred"` lists a core set plus
@@ -70,6 +134,8 @@ export interface McpProviderSessionConfig {
   /** Omit preview_* instructions when the user withholds agent browser access. */
   readonly browserToolsAvailable: boolean;
   readonly capabilities?: ReadonlySet<string>;
+  /** Live connected paired browsers and Linux desktop sharing when `paired-browser` is granted. */
+  readonly getPairedBrowserState?: () => PairedBrowserAvailability;
   readonly agentDeviceEnvironment?: Readonly<Record<string, string>>;
   /** True while a delegated task, or a pull request watch the current goal asked for, will wake this thread. */
   readonly hasPendingWake?: Effect.Effect<boolean>;

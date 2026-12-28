@@ -54,6 +54,12 @@ export const DesktopBrowserEvent = Schema.Union([
   Schema.Struct({ type: Schema.Literal("shown"), ...TabKey, shown: Schema.Boolean }),
   /** The desktop app's own recorder, which can film a tab that is not on screen, started or stopped. */
   Schema.Struct({ type: Schema.Literal("recording"), ...TabKey, recording: Schema.Boolean }),
+  /** Live connected paired browsers and Linux desktop sharing state. */
+  Schema.Struct({
+    type: Schema.Literal("pairedBrowserState"),
+    browsers: Schema.Array(PairedBrowser),
+    computerUse: Schema.Boolean,
+  }),
 ]);
 export type DesktopBrowserEvent = typeof DesktopBrowserEvent.Type;
 

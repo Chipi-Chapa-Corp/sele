@@ -11,6 +11,8 @@ import * as NodeEvents from "node:events";
 import { vi } from "vite-plus/test";
 
 import * as DesktopBrowserHost from "./DesktopBrowserHost.ts";
+import { ComputerUseHost } from "../pairedBrowser/ComputerUseHost.ts";
+import { PairedBrowserHost } from "../pairedBrowser/PairedBrowserHost.ts";
 
 const decodeEvent = Schema.decodeUnknownSync(Schema.fromJsonString(DesktopBrowserEvent));
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -1331,5 +1333,64 @@ describe("DesktopBrowserHost", () => {
         expect(dialogEvents.slice(4)).toEqual(["Opening", "Closed"]);
         expect(debuggee.methods).not.toContain("Page.handleJavaScriptDialog");
       }).pipe(Effect.scoped),
+  );
+
+  it.effect("announces initial and live paired browser state to subscribed backends", () =>
+    Effect.gen(function* () {
+      let browsers: ReadonlyArray<"chrome" | "opera" | "firefox"> = ["firefox"];
+      let computerUseConnected = false;
+      const pairedListeners = new Set<() => void>();
+      const computerListeners = new Set<() => void>();
+
+      const host = yield* DesktopBrowserHost.make.pipe(
+        Effect.provideService(
+          PairedBrowserHost,
+          PairedBrowserHost.of({
+            restore: Effect.void,
+            settings: () => Effect.succeed({ status: "disabled" }),
+            invoke: () => Promise.reject(new Error("unused")),
+            connectedBrowsers: () => browsers,
+            onChange: (listener) => {
+              pairedListeners.add(listener);
+              return () => {
+                pairedListeners.delete(listener);
+              };
+            },
+          }),
+        ),
+        Effect.provideService(
+          ComputerUseHost,
+          ComputerUseHost.of({
+            settings: () => Effect.succeed({ status: "disconnected" }),
+            invoke: () => Promise.reject(new Error("unused")),
+            isConnected: () => computerUseConnected,
+            onChange: (listener) => {
+              computerListeners.add(listener);
+              return () => {
+                computerListeners.delete(listener);
+              };
+            },
+          }),
+        ),
+      );
+
+      const eventsFiber = yield* takeEvents(host, 3).pipe(Effect.forkChild);
+      yield* settle;
+
+      browsers = ["chrome", "firefox"];
+      for (const listener of pairedListeners) listener();
+      yield* settle;
+
+      computerUseConnected = true;
+      for (const listener of computerListeners) listener();
+
+      expect(yield* Fiber.join(eventsFiber)).toEqual([
+        { type: "pairedBrowserState", browsers: ["firefox"], computerUse: false },
+        { type: "pairedBrowserState", browsers: ["chrome", "firefox"], computerUse: false },
+        { type: "pairedBrowserState", browsers: ["chrome", "firefox"], computerUse: true },
+      ]);
+      expect(pairedListeners.size).toBe(0);
+      expect(computerListeners.size).toBe(0);
+    }),
   );
 });

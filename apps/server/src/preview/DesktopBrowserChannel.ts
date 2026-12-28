@@ -12,6 +12,7 @@ import {
 import type {
   ComputerUseAction,
   ComputerUseResult,
+  PairedBrowser,
   PairedBrowserResult,
 } from "@t3tools/contracts/pairedBrowser";
 import type { PreviewAutomationLoadError } from "@t3tools/contracts/previewAutomation";
@@ -77,6 +78,10 @@ export class DesktopBrowserChannel extends Context.Service<
     readonly computerUse?: (
       action: ComputerUseAction,
     ) => Effect.Effect<ComputerUseResult, PairedBrowserRequestError>;
+    readonly pairedBrowserState: () => {
+      readonly browsers: ReadonlyArray<PairedBrowser>;
+      readonly computerUse: boolean;
+    };
     /** Subscribe before checking so concurrent attaches cannot be missed. */
     readonly awaitAttached: (key: DesktopTabKey, timeout: Duration.Input) => Effect.Effect<boolean>;
     readonly detached: Stream.Stream<DesktopTabKey>;
@@ -116,6 +121,8 @@ export const makeFromInput = Effect.fn("DesktopBrowserChannel.makeFromInput")(fu
   const shownReports = yield* PubSub.unbounded<string>();
   const loadFailures = new Map<string, PreviewAutomationLoadError>();
   const inbound = new Map<string, Queue.Queue<string>>();
+  let connectedPairedBrowsers: ReadonlyArray<PairedBrowser> = [];
+  let computerUseConnected = false;
   const writeLock = yield* Semaphore.make(1);
 
   const pending = new Map<string, Deferred.Deferred<PairedBrowserOutcome>>();
@@ -202,6 +209,11 @@ export const makeFromInput = Effect.fn("DesktopBrowserChannel.makeFromInput")(fu
         const reply = pendingComputerUse.get(event.requestId);
         return reply ? Deferred.succeed(reply, event.outcome) : Effect.void;
       }
+      if (event.type === "pairedBrowserState") {
+        connectedPairedBrowsers = event.browsers;
+        computerUseConnected = event.computerUse;
+        return Effect.void;
+      }
       const key = { threadId: event.threadId, tabId: event.tabId };
       const id = keyOf(key);
       switch (event.type) {
@@ -244,6 +256,8 @@ export const makeFromInput = Effect.fn("DesktopBrowserChannel.makeFromInput")(fu
         shownTabs.clear();
         recordingTabs.clear();
         loadFailures.clear();
+        connectedPairedBrowsers = [];
+        computerUseConnected = false;
       }),
     ),
     Effect.forkScoped,
@@ -317,6 +331,10 @@ export const makeFromInput = Effect.fn("DesktopBrowserChannel.makeFromInput")(fu
     available: true,
     pairedBrowser,
     computerUse,
+    pairedBrowserState: () => ({
+      browsers: connectedPairedBrowsers,
+      computerUse: computerUseConnected,
+    }),
     awaitAttached: Effect.fn("DesktopBrowserChannel.awaitAttached")(function (key, timeout) {
       return Effect.scoped(
         Effect.gen(function* () {
@@ -382,6 +400,7 @@ const make = Effect.gen(function* () {
   if (inputFd === undefined || controlFd === undefined) {
     return DesktopBrowserChannel.of({
       available: false,
+      pairedBrowserState: () => ({ browsers: [], computerUse: false }),
       awaitAttached: Effect.fn("DesktopBrowserChannel.awaitAttached")(function () {
         return Effect.succeed(false);
       }),

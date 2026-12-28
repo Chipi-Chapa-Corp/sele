@@ -315,6 +315,19 @@ export const make = Effect.gen(function* () {
   const drawnTabs = new Set<string>();
   const drawWaiters = new Map<string, Set<() => void>>();
   const emit = (event: DesktopBrowserEventType) => runFork(PubSub.publish(outbox, event));
+  const hasPairedHost = Option.isSome(paired) || Option.isSome(computerUse);
+  const pairedBrowserStateEvent = (): DesktopBrowserEventType => ({
+    type: "pairedBrowserState",
+    browsers: Option.match(paired, {
+      onNone: () => [],
+      onSome: (host) => host.connectedBrowsers(),
+    }),
+    computerUse: Option.match(computerUse, {
+      onNone: () => false,
+      onSome: (host) => host.isConnected(),
+    }),
+  });
+  const emitPairedBrowserState = () => emit(pairedBrowserStateEvent());
   const announcement = (key: DesktopBrowserTabKey): ReadonlyArray<DesktopBrowserEventType> => {
     const shown = shownTabs.get(keyOf(key));
     return [
@@ -1220,15 +1233,19 @@ export const make = Effect.gen(function* () {
   const announceAll = Effect.suspend(() => {
     // A new backend: the old one's turns ended without telling us.
     agentTurns.clear();
-    return Effect.forEach(
-      [...tabs.values()],
-      (tab) => {
-        dropRelay(tab);
-        // Announced once its first page is up.
-        if (tab.stopWaiting !== null) return Effect.void;
-        return PubSub.publishAll(outbox, announcement(tab.key));
-      },
-      { discard: true },
+    return (hasPairedHost ? PubSub.publish(outbox, pairedBrowserStateEvent()) : Effect.void).pipe(
+      Effect.andThen(
+        Effect.forEach(
+          [...tabs.values()],
+          (tab) => {
+            dropRelay(tab);
+            // Announced once its first page is up.
+            if (tab.stopWaiting !== null) return Effect.void;
+            return PubSub.publishAll(outbox, announcement(tab.key));
+          },
+          { discard: true },
+        ),
+      ),
     );
   });
 
@@ -1240,8 +1257,21 @@ export const make = Effect.gen(function* () {
     events: Stream.unwrap(
       Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(outbox);
+        const unsubscribes: Array<() => void> = [];
+        if (Option.isSome(paired)) {
+          unsubscribes.push(paired.value.onChange(emitPairedBrowserState));
+        }
+        if (Option.isSome(computerUse)) {
+          unsubscribes.push(computerUse.value.onChange(emitPairedBrowserState));
+        }
         yield* announceAll;
-        return Stream.fromSubscription(subscription);
+        return Stream.fromSubscription(subscription).pipe(
+          Stream.ensuring(
+            Effect.sync(() => {
+              for (const unsubscribe of unsubscribes) unsubscribe();
+            }),
+          ),
+        );
       }),
     ).pipe(
       Stream.map((event) => lineEncoder.encode(`${encodeEvent(event)}\n`)),

@@ -1,7 +1,13 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- prompts are wrapped synchronously; Crypto.digest is effectful.
 import * as NodeCrypto from "node:crypto";
+import type { PairedBrowser } from "@t3tools/contracts/pairedBrowser";
 import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
-import type { McpToolExposureMode } from "./mcpSession.ts";
+import {
+  browserToolsAvailabilityEqual,
+  normalizeBrowserToolsAvailability,
+  type BrowserToolsAvailability,
+  type McpToolExposureMode,
+} from "./mcpSession.ts";
 import { AGENT_FEEDBACK_INSTRUCTIONS } from "./runtimeInstructions.ts";
 
 // In the evals only an OpenAI model (GPT-6 Luna) edited files when asked to restyle T3 Code, so
@@ -17,12 +23,17 @@ const WIDGET_ROUTING = `- A widget for the user's own phone Home Screen: \`t3_wi
 export interface T3CodeOrchestrationOptions {
   readonly themeRouting?: boolean;
   readonly widgetRouting?: boolean;
+  readonly previewRouting?: boolean;
 }
 
 // Codex truncates entries over 4,000 bytes; keep each section self-contained and below that limit.
 export const t3CodeOrchestrationSections = (
   nativeSubagents = true,
-  { themeRouting = false, widgetRouting = false }: T3CodeOrchestrationOptions = {},
+  {
+    themeRouting = false,
+    widgetRouting = false,
+    previewRouting = true,
+  }: T3CodeOrchestrationOptions = {},
 ): ReadonlyArray<string> => [
   `## T3 Code orchestration
 
@@ -55,10 +66,14 @@ ${widgetRouting ? WIDGET_ROUTING : ""}${themeRouting ? THEME_ROUTING : ""}- ${
       : `\`t3_theme_set\` also arranges T3 Code's own sidebar thread rows. Asked by name to change what they show: use it`
   }, never settings.json, and T3's source only when asked to edit it. Any other sidebar is the project's: edit its files.
 - T3 tools may load late. Try the name once before calling it absent.`,
-  `### Visuals and preview
+  previewRouting
+    ? `### Visuals and preview
 
 - Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.
-- Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`,
+- Never use \`preview_*\` unasked to verify or show your own edit. Use them when the current request asks for browser work, including recording edits, or names a page or tab. Don't repeat preview calls from an earlier turn. Public pages: web fetch or search unless browser work was asked; then preview tools only, no web fetch. Close a tab you opened before you reply, unless the user asked for it or uses it.`
+    : `### Visuals
+
+- Answer data with a trend or comparison with a chart and show any visual asked for here: pass an HTML file or inline HTML to \`html_preview\`, then \`html_render\`. A screenshot file or text reply doesn't show it. Never start a server for it. Local images: absolute paths, unresized. Page tools write only on user request. Never use them to show results. An image to post, send or use elsewhere: a \`.png\` file path, never \`html_render\`.`,
 ];
 
 export const t3CodeOrchestrationInstructions = (options: T3CodeOrchestrationOptions = {}) => `
@@ -68,14 +83,42 @@ ${t3CodeOrchestrationSections(true, options).join("\n\n")}
 
 export const T3_CODE_ORCHESTRATION_INSTRUCTIONS = t3CodeOrchestrationInstructions();
 
-export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = `
+const PAIRED_BROWSER_LABEL: Readonly<Record<PairedBrowser, string>> = {
+  chrome: "Chrome (`chrome_tab`)",
+  opera: "Opera (`opera_tab`)",
+  firefox: "Firefox (`firefox_tab`)",
+};
 
-## T3 Code browser
+const formatConnectedList = (items: ReadonlyArray<string>): string => {
+  if (items.length <= 1) return items[0] ?? "";
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(", ")}, and ${items.at(-1)}`;
+};
 
-When browser work was asked, \`preview_*\` is the built-in browser you share with the user: \`preview_status\` first, then \`preview_open\` if no tab can be automated. Prefer snapshot locators over coordinates. Switch browsers only if the tools are absent or \`preview_open\` says unsupported, the user asks, or two preview calls fail on one step. Then quote the error and switch.
+export function t3CodeBrowserToolInstructions(input: boolean | BrowserToolsAvailability): string {
+  const availability = normalizeBrowserToolsAvailability(input);
+  const parts: Array<string> = [];
+  if (availability.preview) {
+    parts.push(
+      "When browser work was asked, `preview_*` is the built-in browser you share with the user: `preview_status` first, then `preview_open` if no tab can be automated. Prefer snapshot locators over coordinates. Switch browsers only if the tools are absent or `preview_open` says unsupported, the user asks, or two preview calls fail on one step. Then quote the error and switch.",
+    );
+  }
+  if (availability.pairedBrowsers.length > 0) {
+    const connected = formatConnectedList(
+      availability.pairedBrowsers.map((browser) => PAIRED_BROWSER_LABEL[browser]),
+    );
+    parts.push(`The user has connected ${connected}. Call \`status\` to list open tabs.`);
+  }
+  if (availability.computerUse) {
+    parts.push(
+      "The user has shared their Linux desktop (`computer_use`). Take a screenshot before choosing coordinates.",
+    );
+  }
+  if (parts.length === 0) return "";
+  return `\n\n## T3 Code browser\n\n${parts.join("\n\n")}\n`;
+}
 
-For the user's paired Chrome, Opera, or Firefox, use \`chrome_tab\`, \`opera_tab\`, or \`firefox_tab\`. Call \`status\` to list open tabs. Use \`computer_use\` for the shared Linux desktop and take a screenshot before choosing coordinates.
-`;
+export const T3_CODE_BROWSER_TOOL_INSTRUCTIONS = t3CodeBrowserToolInstructions(true);
 
 const T3_CODE_DEVICE_TOOLS = ["device_list", "device_open", "device_screenshot", "device_close"];
 
@@ -96,8 +139,23 @@ export const T3_CODE_DEVICE_TOOL_INSTRUCTIONS_WITH_TOOL_SEARCH = deviceToolInstr
   ` Load them with ToolSearch \`select:${T3_CODE_DEVICE_TOOLS.map((tool) => `mcp__t3-code__${tool}`).join(",")}\`.`,
 );
 
-const T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS =
-  "Deferred T3 tools: only core orchestration tools, `tool_search`, and `tool_call` are declared directly. For any T3 tool not declared directly (including `delegate_task` if omitted, or optional tools like `preview_*`, `device_*`, `html_preview`, `html_render`, `t3_thread_*`, `t3_project_*`, `t3_worktree_*`, pull requests, `schedule_task`, `request_secret`, etc.), call `tool_search` to get its schema and `tool_call({ name, arguments })` to run it.";
+const deferredProxyInstructions = (browser: BrowserToolsAvailability): string => {
+  const optionalTools = [
+    ...(browser.preview ? ["`preview_*`"] : []),
+    ...browser.pairedBrowsers.map((name) => `\`${name}_tab\``),
+    ...(browser.computerUse ? ["`computer_use`"] : []),
+    "`device_*`",
+    "`html_preview`",
+    "`html_render`",
+    "`t3_thread_*`",
+    "`t3_project_*`",
+    "`t3_worktree_*`",
+    "pull requests",
+    "`schedule_task`",
+    "`request_secret`",
+  ].join(", ");
+  return `Deferred T3 tools: only core orchestration tools, \`tool_search\`, and \`tool_call\` are declared directly. For any T3 tool not declared directly (including \`delegate_task\` if omitted, or optional tools like ${optionalTools}, etc.), call \`tool_search\` to get its schema and \`tool_call({ name, arguments })\` to run it.`;
+};
 
 // ACP only: some ACP agents accept the injected MCP server but never expose
 // its tools, so they need the terminal transport other harnesses never use.
@@ -115,23 +173,23 @@ export interface T3AcpInstructionState {
   readonly interactionMode: ProviderInteractionMode;
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
-  readonly hasBrowserTools: boolean;
+  readonly hasBrowserTools: boolean | BrowserToolsAvailability;
   readonly toolExposure?: McpToolExposureMode | undefined;
 }
 
 export function t3AcpInstructions(state: T3AcpInstructionState): string {
+  const browser = normalizeBrowserToolsAvailability(state.hasBrowserTools);
+  const browserInstructions = t3CodeBrowserToolInstructions(browser).trim();
   return [
     state.interactionMode === "plan"
       ? T3_CODE_ACP_PLAN_MODE_INSTRUCTIONS
       : T3_CODE_ACP_DEFAULT_MODE_INSTRUCTIONS,
     ...(state.hasT3Mcp
       ? [
-          ...(state.hasBrowserTools ? [T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()] : []),
+          ...(browserInstructions ? [browserInstructions] : []),
           ...(state.hasDeviceTools ? [T3_CODE_DEVICE_TOOL_INSTRUCTIONS] : []),
-          T3_CODE_ORCHESTRATION_INSTRUCTIONS.trim(),
-          ...(state.toolExposure === "deferred-proxy"
-            ? [T3_CODE_ACP_DEFERRED_PROXY_INSTRUCTIONS]
-            : []),
+          t3CodeOrchestrationInstructions({ previewRouting: browser.preview }).trim(),
+          ...(state.toolExposure === "deferred-proxy" ? [deferredProxyInstructions(browser)] : []),
           T3_CODE_ACP_MCP_FALLBACK_INSTRUCTIONS,
         ]
       : []),
@@ -162,7 +220,10 @@ export function t3AcpPromptWithInstructions(input: {
     input.previousState?.interactionMode === input.state.interactionMode &&
     input.previousState.hasT3Mcp === input.state.hasT3Mcp &&
     input.previousState.hasDeviceTools === input.state.hasDeviceTools &&
-    input.previousState.hasBrowserTools === input.state.hasBrowserTools &&
+    browserToolsAvailabilityEqual(
+      normalizeBrowserToolsAvailability(input.previousState.hasBrowserTools),
+      normalizeBrowserToolsAvailability(input.state.hasBrowserTools),
+    ) &&
     input.previousState.toolExposure === input.state.toolExposure
   ) {
     return input.prompt;
@@ -244,10 +305,18 @@ export function stripT3PromptInstructions(text: string): string {
   return text.slice(...t3UserTextRange(text));
 }
 
-const orchestrationInstructions = (hasDeviceTools: boolean, hasBrowserTools: boolean) =>
-  T3_CODE_ORCHESTRATION_INSTRUCTIONS +
-  (hasBrowserTools ? `\n${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()}\n` : "") +
-  (hasDeviceTools ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS}\n` : "");
+const orchestrationInstructions = (
+  hasDeviceTools: boolean,
+  hasBrowserTools: boolean | BrowserToolsAvailability,
+) => {
+  const browser = normalizeBrowserToolsAvailability(hasBrowserTools);
+  const browserInstructions = t3CodeBrowserToolInstructions(browser).trim();
+  return (
+    t3CodeOrchestrationInstructions({ previewRouting: browser.preview }) +
+    (browserInstructions ? `\n${browserInstructions}\n` : "") +
+    (hasDeviceTools ? `\n${T3_CODE_DEVICE_TOOL_INSTRUCTIONS}\n` : "")
+  );
+};
 
 function prependT3OrchestrationInstructions(prompt: string, instructions: string): string {
   return `<t3_code_orchestration_instructions>${instructions.trim()}</t3_code_orchestration_instructions>\n\n<user_request>\n${prompt}\n</user_request>`;
@@ -258,26 +327,29 @@ export function t3OrchestrationPrompt(input: {
   readonly prompt: string;
   readonly hasT3Mcp: boolean;
   readonly hasDeviceTools: boolean;
-  readonly hasBrowserTools: boolean;
+  readonly hasBrowserTools: boolean | BrowserToolsAvailability;
   readonly orchestrationDelivered: boolean;
   readonly deviceInstructionsDelivered: boolean;
-  readonly browserInstructionsDelivered: boolean;
+  readonly browserInstructionsDelivered: boolean | BrowserToolsAvailability;
   /** Guidance for this provider's own tools, sent until `providerInstructionsDelivered`. */
   readonly providerInstructions?: string;
   readonly providerInstructionsDelivered?: boolean;
 }): string {
   if (!input.hasT3Mcp) return input.prompt;
+  const browser = normalizeBrowserToolsAvailability(input.hasBrowserTools);
+  const deliveredBrowser = normalizeBrowserToolsAvailability(input.browserInstructionsDelivered);
+  const browserInstructions = t3CodeBrowserToolInstructions(browser);
   const instructions = [
     ...(input.orchestrationDelivered
       ? [
-          input.hasBrowserTools && !input.browserInstructionsDelivered
-            ? T3_CODE_BROWSER_TOOL_INSTRUCTIONS
+          browserInstructions && !browserToolsAvailabilityEqual(browser, deliveredBrowser)
+            ? browserInstructions
             : undefined,
           input.hasDeviceTools && !input.deviceInstructionsDelivered
             ? T3_CODE_DEVICE_TOOL_INSTRUCTIONS
             : undefined,
         ]
-      : [orchestrationInstructions(input.hasDeviceTools, input.hasBrowserTools)]),
+      : [orchestrationInstructions(input.hasDeviceTools, browser)]),
     input.providerInstructionsDelivered === true ? undefined : input.providerInstructions,
   ].flatMap((part) => (part === undefined ? [] : [part.trim()]));
   return instructions.length === 0
@@ -288,7 +360,7 @@ export function t3OrchestrationPrompt(input: {
 export function t3OrchestrationSystemPrompt(
   hasT3Mcp: boolean,
   hasDeviceTools: boolean,
-  hasBrowserTools: boolean,
+  hasBrowserTools: boolean | BrowserToolsAvailability,
 ): string | undefined {
   return hasT3Mcp ? orchestrationInstructions(hasDeviceTools, hasBrowserTools) : undefined;
 }

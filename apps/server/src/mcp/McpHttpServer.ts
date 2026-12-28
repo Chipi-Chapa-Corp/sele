@@ -2104,6 +2104,23 @@ const registerPairedBrowsers = Effect.fn("McpHttpServer.registerPairedBrowsers")
   >();
   const built = yield* decodeAsAdvertised(PairedBrowserToolkit);
   const tools = [ChromeTabTool, OperaTabTool, FirefoxTabTool, ComputerUseTool] as const;
+  const pairedEnabledWhen = (name: (typeof tools)[number]["name"]) => () => {
+    const fiber = Fiber.getCurrent();
+    const scope =
+      fiber && Context.getOrUndefined(fiber.context, McpInvocationContext.McpInvocationContext);
+    if (scope?.thread === undefined || !scope.capabilities.has("paired-browser")) return false;
+    const state = channel.pairedBrowserState();
+    switch (name) {
+      case "chrome_tab":
+        return state.browsers.includes("chrome");
+      case "opera_tab":
+        return state.browsers.includes("opera");
+      case "firefox_tab":
+        return state.browsers.includes("firefox");
+      case "computer_use":
+        return state.computerUse;
+    }
+  };
 
   for (const tool of tools) {
     yield* server.addTool({
@@ -2122,7 +2139,11 @@ const registerPairedBrowsers = Effect.fn("McpHttpServer.registerPairedBrowsers")
           openWorldHint: Context.get(tool.annotations, Tool.OpenWorld),
         },
       }),
-      annotations: tool.annotations,
+      annotations: Context.add(
+        tool.annotations,
+        McpSchema.EnabledWhen,
+        pairedEnabledWhen(tool.name),
+      ),
       handle: (payload) =>
         Effect.withFiber((fiber) => {
           const invocation = Context.getUnsafe(

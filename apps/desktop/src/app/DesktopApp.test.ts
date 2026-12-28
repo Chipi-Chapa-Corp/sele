@@ -241,12 +241,16 @@ const runStubbedDesktop = (stub: StubbedDesktop) =>
             invoke: async () => {
               throw new Error("unexpected desktop sharing request");
             },
+            isConnected: () => false,
+            onChange: () => () => {},
           }),
           Layer.mock(PairedBrowserHost, {
             restore: Effect.void,
             invoke: async () => {
               throw new Error("unexpected paired browser request");
             },
+            connectedBrowsers: () => [],
+            onChange: () => () => {},
           }),
           Layer.mock(DesktopLocalEnvironmentAuth.DesktopLocalEnvironmentAuth, {
             getBearerToken: stub

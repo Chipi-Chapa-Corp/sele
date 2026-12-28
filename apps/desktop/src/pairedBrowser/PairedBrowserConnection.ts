@@ -238,10 +238,20 @@ export class PairedBrowserConnection {
 
   private readonly name: "Chrome" | "Opera" | "Firefox";
   private readonly store: PairingStore;
+  private readonly onStatusChange: (() => void) | undefined;
 
-  constructor(name: "Chrome" | "Opera" | "Firefox", store: PairingStore) {
+  constructor(
+    name: "Chrome" | "Opera" | "Firefox",
+    store: PairingStore,
+    onStatusChange?: () => void,
+  ) {
     this.name = name;
     this.store = store;
+    this.onStatusChange = onStatusChange;
+  }
+
+  get connected(): boolean {
+    return this.socket?.readyState === WebSocket.OPEN;
   }
 
   get status(): PairedBrowserSettingsState {
@@ -355,6 +365,7 @@ export class PairedBrowserConnection {
 
   private attach(socket: WebSocket): void {
     this.socket = socket;
+    this.onStatusChange?.();
     socket.on("error", () => socket.terminate());
     socket.on("close", () => {
       if (this.socket !== socket) return;
@@ -362,6 +373,7 @@ export class PairedBrowserConnection {
       this.documents.clear();
       this.fileChoosers.clear();
       for (const settle of this.pending.values()) settle({ error: `${this.name} disconnected.` });
+      this.onStatusChange?.();
     });
     socket.on("message", (raw) => {
       if (this.socket !== socket) return;
@@ -901,7 +913,12 @@ export class PairedBrowserConnection {
     const listener = this.listener;
     this.listener = undefined;
     this.address = undefined;
-    this.socket?.terminate();
+    const socket = this.socket;
+    this.socket = undefined;
+    if (socket) {
+      socket.terminate();
+      this.onStatusChange?.();
+    }
     if (listener) await new Promise<void>((resolve) => listener.close(() => resolve()));
   }
 }

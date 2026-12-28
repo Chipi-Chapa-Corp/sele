@@ -38,6 +38,24 @@ it.effect("protects unknown desktop visibility until an explicit hidden report a
       yield* channel.awaitAttached({ threadId: key.threadId, tabId: "sentinel-3" }, "5 seconds");
       expect(channel.isShown(key)).toBe(true);
       expect(channel.isRecording(key)).toBe(false);
+
+      expect(channel.pairedBrowserState()).toEqual({ browsers: [], computerUse: false });
+      yield* send({ type: "pairedBrowserState", browsers: ["firefox"], computerUse: false });
+      yield* send({ type: "attached", threadId: key.threadId, tabId: "sentinel-4" });
+      yield* channel.awaitAttached({ threadId: key.threadId, tabId: "sentinel-4" }, "5 seconds");
+      expect(channel.pairedBrowserState()).toEqual({ browsers: ["firefox"], computerUse: false });
+
+      yield* send({
+        type: "pairedBrowserState",
+        browsers: ["chrome", "firefox"],
+        computerUse: true,
+      });
+      yield* send({ type: "attached", threadId: key.threadId, tabId: "sentinel-5" });
+      yield* channel.awaitAttached({ threadId: key.threadId, tabId: "sentinel-5" }, "5 seconds");
+      expect(channel.pairedBrowserState()).toEqual({
+        browsers: ["chrome", "firefox"],
+        computerUse: true,
+      });
     }).pipe(
       Effect.provideServiceEffect(
         DesktopBrowserChannel.DesktopBrowserChannel,

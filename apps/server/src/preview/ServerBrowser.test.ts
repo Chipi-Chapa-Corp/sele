@@ -481,6 +481,7 @@ const dependencies = Layer.mergeAll(
     pointer: () => Effect.void,
     viewerSize: () => Effect.void,
     turn: () => Effect.void,
+    pairedBrowserState: () => ({ browsers: [], computerUse: false }),
   }),
   PreviewAgentActivity.layer,
   fakeContextsLayer,

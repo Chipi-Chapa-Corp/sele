@@ -61,6 +61,7 @@ import {
 import * as DocumentText from "../provider/DocumentText.ts";
 import { ProviderWorkspaceMissingError } from "../provider/Errors.ts";
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
+import * as DesktopBrowserChannel from "../preview/DesktopBrowserChannel.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { isUnreachableFolder } from "../workspace/WorkspacePaths.ts";
@@ -855,6 +856,13 @@ export const layerWithOptions = (
         (mcpCredentialReservations.get(mcpReservationKey(threadId, mcpCredentialId)) ?? 0) > 0;
       const mcpGateway = yield* Effect.serviceOption(McpGateway.McpGateway);
       const commandRelay = yield* Effect.serviceOption(CommandRelay.CommandRelay);
+      const desktopBrowserChannel = yield* Effect.serviceOption(
+        DesktopBrowserChannel.DesktopBrowserChannel,
+      );
+      const pairedBrowserStateGetter = (enabled: boolean) =>
+        enabled && Option.isSome(desktopBrowserChannel)
+          ? desktopBrowserChannel.value.pairedBrowserState
+          : undefined;
       const mcpGatewayEnabled =
         Option.isSome(serverSettings) &&
         managedCapabilityDenial(serverSettings.value.managedPolicy, "mcpGateway") === undefined;
@@ -980,10 +988,12 @@ export const layerWithOptions = (
                 // every prepare so a reopened process picks up an edit. Routing reads the
                 // secret store, so an interruption before the caller gets the credential
                 // releases the reservation, as during resolution.
+                const getPairedBrowserState = pairedBrowserStateGetter(pairedBrowserToolsAvailable);
                 yield* Effect.gen(function* () {
                   yield* mcpSessions.set({
                     ...existing,
                     mcpProject,
+                    ...(getPairedBrowserState === undefined ? {} : { getPairedBrowserState }),
                     ...gatewayHooks(threadId, routedFingerprint),
                     tools: yield* routeThroughGateway(existing, tools),
                   });
@@ -1015,10 +1025,12 @@ export const layerWithOptions = (
               capabilities,
               subagent,
             });
+            const getPairedBrowserState = pairedBrowserStateGetter(pairedBrowserToolsAvailable);
             yield* mcpSessions.set({
               ...credential.config,
               subagent,
               mcpProject,
+              ...(getPairedBrowserState === undefined ? {} : { getPairedBrowserState }),
               ...gatewayHooks(threadId, routedFingerprint),
               tools: yield* routeThroughGateway(credential.config, tools),
               hasPendingWake: Effect.gen(function* () {

@@ -88,6 +88,7 @@ class ComputerAutomationController {
   private executing = false;
   private generation = 0;
   private state: ComputerUseSettingsState = { status: "disconnected" };
+  private readonly listeners = new Set<() => void>();
 
   private readonly platform: NodeJS.Platform;
   private readonly helperPath: string;
@@ -101,12 +102,31 @@ class ComputerAutomationController {
     return { ...this.state };
   }
 
+  get connected(): boolean {
+    return this.state.status === "connected";
+  }
+
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private setState(next: ComputerUseSettingsState): void {
+    const wasConnected = this.state.status === "connected";
+    this.state = next;
+    if (wasConnected !== (next.status === "connected")) {
+      for (const listener of this.listeners) listener();
+    }
+  }
+
   async connect(): Promise<ComputerUseSettingsState> {
     if (this.state.status === "connected" || this.state.status === "connecting") {
       return this.status;
     }
     const generation = ++this.generation;
-    this.state = { status: "connecting" };
+    this.setState({ status: "connecting" });
     try {
       if (this.platform !== "linux") {
         throw new Error("Desktop portal sharing is currently supported on Linux.");
@@ -155,7 +175,7 @@ class ComputerAutomationController {
       const ended = (error: Error): void => {
         if (this.child !== child) return;
         this.child = null;
-        this.state = { status: "error", message: error.message };
+        this.setState({ status: "error", message: error.message });
         for (const pending of this.pending.values()) {
           NodeTimers.clearTimeout(pending.timer);
           pending.reject(error);
@@ -172,13 +192,13 @@ class ComputerAutomationController {
       if (backend !== "portal" && backend !== "x11") {
         throw new Error("Desktop sharing helper returned an unknown backend.");
       }
-      this.state = { status: "connected", backend };
+      this.setState({ status: "connected", backend });
       return this.status;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (generation === this.generation) {
         this.disconnect();
-        this.state = { status: "error", message };
+        this.setState({ status: "error", message });
       }
       return this.status;
     }
@@ -205,7 +225,7 @@ class ComputerAutomationController {
       pending.reject(new Error("Desktop sharing was disconnected."));
     }
     this.pending.clear();
-    this.state = { status: "disconnected" };
+    this.setState({ status: "disconnected" });
     return this.status;
   }
 
@@ -330,6 +350,8 @@ export class ComputerUseHost extends Context.Service<
       request: ComputerUseSettingsRequest,
     ) => Effect.Effect<ComputerUseSettingsState>;
     readonly invoke: (action: ComputerUseAction) => Promise<ComputerUseResult>;
+    readonly isConnected: () => boolean;
+    readonly onChange: (listener: () => void) => () => void;
   }
 >()("@t3tools/desktop/pairedBrowser/ComputerUseHost") {}
 
@@ -363,6 +385,8 @@ const make = Effect.gen(function* () {
       }
     }),
     invoke: (action) => controller.invoke(action),
+    isConnected: () => controller.connected,
+    onChange: (listener) => controller.onChange(listener),
   });
 });
 

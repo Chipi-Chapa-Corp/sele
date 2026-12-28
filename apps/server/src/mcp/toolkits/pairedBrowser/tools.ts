@@ -39,7 +39,7 @@ export const ChromeTabTool = Tool.make("chrome_tab", {
   failure,
   dependencies,
   success: PairedBrowserResult,
-  description: `Use for work in the user's paired Chrome profile. If both chrome_tab and a legacy sele_chrome connector are available, use chrome_tab when connected. ${pairedBrowserGuidance} ${chromiumGuidance}`,
+  description: `Control the user's connected Chrome browser. If both chrome_tab and a legacy sele_chrome connector are available, use chrome_tab when connected. ${pairedBrowserGuidance} ${chromiumGuidance}`,
 })
   .annotate(Tool.Title, "Control paired Chrome")
   .annotate(Tool.OpenWorld, true)
@@ -51,7 +51,7 @@ export const OperaTabTool = Tool.make("opera_tab", {
   failure,
   dependencies,
   success: PairedBrowserResult,
-  description: `Use for work in the user's paired Opera profile. ${pairedBrowserGuidance} ${chromiumGuidance}`,
+  description: `Control the user's connected Opera browser. ${pairedBrowserGuidance} ${chromiumGuidance}`,
 })
   .annotate(Tool.Title, "Control paired Opera")
   .annotate(Tool.OpenWorld, true)
@@ -63,7 +63,7 @@ export const FirefoxTabTool = Tool.make("firefox_tab", {
   failure,
   dependencies,
   success: PairedBrowserResult,
-  description: `Use for work in the user's paired Firefox profile. ${pairedBrowserGuidance} Firefox uploads accept up to 8 MiB. diagnostics returns resource timings. evaluate is unsupported; use desktop sharing for dialogs.`,
+  description: `Control the user's connected Firefox browser. ${pairedBrowserGuidance} Firefox uploads accept up to 8 MiB. diagnostics returns resource timings. evaluate is unsupported; use desktop sharing for dialogs.`,
 })
   .annotate(Tool.Title, "Control paired Firefox")
   .annotate(Tool.OpenWorld, true)

@@ -2315,7 +2315,7 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
             t3OrchestrationSystemPrompt(
               mcp !== undefined,
               mcp?.capabilities?.has("device") === true,
-              mcp?.capabilities?.has("preview") === true,
+              McpProviderSession.resolveBrowserToolsAvailability(mcp),
             ),
             mcp === undefined ? undefined : BACKGROUND_WAIT_INSTRUCTIONS,
             buildRuntimeInstructions({
