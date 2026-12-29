@@ -76,7 +76,7 @@ export const ComputerUseTool = Tool.make("computer_use", {
   dependencies,
   success: ComputerUseResult,
   description:
-    "Control the user-shared Linux desktop (Wayland portal or X11). Connect Desktop sharing in Settings -> Browser first. status checks connection. screenshot returns the full PNG image and coordinates (save=true also writes PNG to disk). Always call screenshot before choosing coordinates. move, click (button 1..3, count 1..3), and drag (toX, toY) take full-image x,y coordinates. key accepts chords like ctrl+l, Return, Tab, Escape. type inserts literal text. scroll takes dx, dy.",
+    "Control the user-shared desktop (current desktop, separate Wayland seat, or isolated desktop). Connect Desktop sharing in Settings -> Browser first. status checks connection, mode, and backend. screenshot returns the full PNG image and coordinates (save=true also writes PNG to disk). Always call screenshot before choosing coordinates. move, click (button 1..3, count 1..3), and drag (toX, toY) take full-image x,y coordinates. key accepts chords like ctrl+l, Return, Tab, Escape. type inserts literal text. scroll takes dx, dy. launch starts a program (command, optional args) inside an isolated desktop.",
 })
   .annotate(Tool.Title, "Control shared desktop")
   .annotate(Tool.OpenWorld, true)

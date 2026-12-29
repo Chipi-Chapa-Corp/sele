@@ -1,4 +1,4 @@
-// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Manages the long-lived Wayland/X11 portal helper process over stdio JSON-lines.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- Manages the long-lived OS desktop helper process over stdio JSON-lines.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeReadline from "node:readline";
@@ -6,6 +6,9 @@ import * as NodeTimers from "node:timers";
 
 import type {
   ComputerUseAction,
+  ComputerUseBackend,
+  ComputerUseMode,
+  ComputerUseModeAvailability,
   ComputerUseResult,
   ComputerUseSettingsRequest,
   ComputerUseSettingsState,
@@ -25,8 +28,44 @@ import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
 
 const FALLBACK_HOST_PYTHON_PATHS = ["/usr/bin/python3", "/bin/python3"] as const;
 
+const VALID_BACKENDS = new Set<ComputerUseBackend>([
+  "portal",
+  "x11",
+  "transient-seat",
+  "isolated-wayland",
+  "isolated-x11",
+  "macos",
+  "windows",
+]);
+
+const VALID_MODES = new Set<ComputerUseMode>([
+  "current-desktop",
+  "current-desktop-seat",
+  "isolated-desktop",
+]);
+
+export function supportedComputerUseModes(
+  platform: NodeJS.Platform,
+): ReadonlyArray<ComputerUseMode> {
+  if (platform === "linux") {
+    return ["current-desktop", "current-desktop-seat", "isolated-desktop"];
+  }
+  if (platform === "darwin" || platform === "win32") {
+    return ["current-desktop"];
+  }
+  return [];
+}
+
+export function computerHelperResourceName(platform: NodeJS.Platform): string | null {
+  if (platform === "linux") return "computer-helper-linux.py";
+  if (platform === "darwin") return "computer-helper-macos.jxa.js";
+  if (platform === "win32") return "computer-helper-windows.ps1";
+  return null;
+}
+
 export function resolveComputerHelperLaunch(input: {
-  readonly script: string;
+  readonly helperPath?: string;
+  readonly script?: string;
   readonly env: NodeJS.ProcessEnv;
   readonly platform: NodeJS.Platform;
   readonly hostRoot?: string;
@@ -35,10 +74,44 @@ export function resolveComputerHelperLaunch(input: {
   readonly args: ReadonlyArray<string>;
   readonly env: NodeJS.ProcessEnv;
 } {
+  if (input.platform === "darwin") {
+    if (!input.helperPath) {
+      throw new Error("macOS desktop helper path is missing.");
+    }
+    return {
+      command: "/usr/bin/osascript",
+      args: ["-l", "JavaScript", input.helperPath],
+      env: input.env,
+    };
+  }
+
+  if (input.platform === "win32") {
+    if (!input.helperPath) {
+      throw new Error("Windows desktop helper path is missing.");
+    }
+    const windowsRoot = input.env.SystemRoot ?? input.env.SYSTEMROOT;
+    const command = windowsRoot
+      ? `${windowsRoot}\\System32\\WindowsPowerShell\\v1.0\\powershell.exe`
+      : "powershell.exe";
+    return {
+      command,
+      args: [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        input.helperPath,
+      ],
+      env: input.env,
+    };
+  }
+
+  const script = input.script ?? "";
   if (!isRunningInFlatpak(input.env, input.platform)) {
     return {
       command: "python3",
-      args: ["-E", "-s", "-u", "-c", input.script],
+      args: ["-E", "-s", "-u", "-c", script],
       env: input.env,
     };
   }
@@ -57,7 +130,7 @@ export function resolveComputerHelperLaunch(input: {
   }
   const wrapped = buildFlatpakHostSpawn({
     command: pythonPath ?? "python3",
-    args: ["-E", "-s", "-u", "-c", input.script],
+    args: ["-E", "-s", "-u", "-c", script],
     sandboxEnv: {},
     env: {
       PATH: FLATPAK_HOST_DEFAULT_PATH,
@@ -74,6 +147,58 @@ export function resolveComputerHelperLaunch(input: {
   };
 }
 
+function isComputerUseBackend(value: unknown): value is ComputerUseBackend {
+  return typeof value === "string" && VALID_BACKENDS.has(value as ComputerUseBackend);
+}
+
+function isComputerUseMode(value: unknown): value is ComputerUseMode {
+  return typeof value === "string" && VALID_MODES.has(value as ComputerUseMode);
+}
+
+function parseProbedModes(
+  raw: unknown,
+  allowed: ReadonlyArray<ComputerUseMode>,
+): ReadonlyArray<ComputerUseModeAvailability> {
+  const allowedSet = new Set(allowed);
+  if (!Array.isArray(raw)) {
+    return allowed.map((mode) => ({ mode, available: true }));
+  }
+  const parsed: ComputerUseModeAvailability[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const record = item as Record<string, unknown>;
+    if (!isComputerUseMode(record.mode) || !allowedSet.has(record.mode)) continue;
+    if (typeof record.available !== "boolean") continue;
+    parsed.push({
+      mode: record.mode,
+      available: record.available,
+      ...(typeof record.reason === "string" && record.reason.trim()
+        ? { reason: record.reason.trim() }
+        : {}),
+    });
+  }
+  return parsed.length > 0 ? parsed : allowed.map((mode) => ({ mode, available: true }));
+}
+
+function describeBackend(backend: ComputerUseBackend): string {
+  switch (backend) {
+    case "portal":
+      return "Wayland portal";
+    case "x11":
+      return "X11";
+    case "transient-seat":
+      return "Wayland separate seat";
+    case "isolated-wayland":
+      return "isolated Wayland desktop";
+    case "isolated-x11":
+      return "isolated X11 desktop";
+    case "macos":
+      return "macOS";
+    case "windows":
+      return "Windows";
+  }
+}
+
 class ComputerAutomationController {
   private child: NodeChildProcess.ChildProcessWithoutNullStreams | null = null;
   private pending = new Map<
@@ -87,19 +212,34 @@ class ComputerAutomationController {
   private nextId = 0;
   private executing = false;
   private generation = 0;
-  private state: ComputerUseSettingsState = { status: "disconnected" };
+  private state: ComputerUseSettingsState;
+  private probedModes: ReadonlyArray<ComputerUseModeAvailability> | null = null;
+  private probeInFlight: Promise<ReadonlyArray<ComputerUseModeAvailability>> | null = null;
   private readonly listeners = new Set<() => void>();
 
   private readonly platform: NodeJS.Platform;
-  private readonly helperPath: string;
+  private readonly helperPath: string | null;
+  private readonly supportedModes: ReadonlyArray<ComputerUseMode>;
 
-  constructor(platform: NodeJS.Platform, helperPath: string) {
+  constructor(platform: NodeJS.Platform, helperPath: string | null) {
     this.platform = platform;
     this.helperPath = helperPath;
+    this.supportedModes = supportedComputerUseModes(platform);
+    const defaultModes = this.supportedModes.map((mode) => ({ mode, available: true }));
+    if (platform !== "linux") {
+      this.probedModes = defaultModes;
+    }
+    this.state = {
+      status: "disconnected",
+      modes: defaultModes,
+    };
   }
 
   get status(): ComputerUseSettingsState {
-    return { ...this.state };
+    return {
+      ...this.state,
+      ...(this.probedModes ? { modes: [...this.probedModes] } : {}),
+    };
   }
 
   get connected(): boolean {
@@ -115,25 +255,111 @@ class ComputerAutomationController {
 
   private setState(next: ComputerUseSettingsState): void {
     const wasConnected = this.state.status === "connected";
-    this.state = next;
+    this.state = {
+      ...next,
+      ...(this.probedModes
+        ? { modes: [...this.probedModes] }
+        : next.modes
+          ? { modes: next.modes }
+          : {}),
+    };
     if (wasConnected !== (next.status === "connected")) {
       for (const listener of this.listeners) listener();
     }
   }
 
-  async connect(): Promise<ComputerUseSettingsState> {
+  async ensureModesProbed(): Promise<ComputerUseSettingsState> {
+    if (this.probedModes !== null || this.platform !== "linux" || !this.helperPath) {
+      return this.status;
+    }
+    if (!this.probeInFlight) {
+      this.probeInFlight = this.runProbe().finally(() => {
+        this.probeInFlight = null;
+      });
+    }
+    await this.probeInFlight;
+    return this.status;
+  }
+
+  private async runProbe(): Promise<ReadonlyArray<ComputerUseModeAvailability>> {
+    const fallback = this.supportedModes.map((mode) => ({ mode, available: true }));
+    if (!this.helperPath) {
+      this.probedModes = fallback;
+      return fallback;
+    }
+    try {
+      const script = await NodeFSP.readFile(this.helperPath, "utf8");
+      const launch = resolveComputerHelperLaunch({
+        helperPath: this.helperPath,
+        script,
+        env: process.env,
+        platform: this.platform,
+      });
+      const child = NodeChildProcess.spawn(launch.command, [...launch.args], {
+        env: launch.env,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      const result = await new Promise<Record<string, unknown>>((resolve, reject) => {
+        const timer = NodeTimers.setTimeout(() => {
+          child.kill("SIGTERM");
+          reject(new Error("Desktop mode probe timed out."));
+        }, 5_000);
+        const finish = (fn: () => void) => {
+          NodeTimers.clearTimeout(timer);
+          child.stdin.end();
+          fn();
+        };
+        NodeReadline.createInterface({ input: child.stdout }).on("line", (line) => {
+          try {
+            const message = JSON.parse(line) as {
+              id?: number;
+              error?: string;
+              result?: Record<string, unknown>;
+            };
+            if (message.id !== 1) return;
+            if (typeof message.error === "string") {
+              finish(() => reject(new Error(message.error)));
+            } else {
+              finish(() => resolve(message.result ?? {}));
+            }
+          } catch {
+            // Ignore unrelated stdout lines.
+          }
+        });
+        child.once("error", (error) => finish(() => reject(error)));
+        child.once("exit", () => finish(() => reject(new Error("Desktop mode probe exited."))));
+        child.stdin.write(`${JSON.stringify({ id: 1, action: "probe" })}\n`);
+      });
+      const modes = parseProbedModes(result.modes, this.supportedModes);
+      this.probedModes = modes;
+      this.state = { ...this.state, modes: [...modes] };
+      return modes;
+    } catch {
+      this.probedModes = fallback;
+      return fallback;
+    }
+  }
+
+  async connect(requestedMode?: ComputerUseMode): Promise<ComputerUseSettingsState> {
     if (this.state.status === "connected" || this.state.status === "connecting") {
       return this.status;
     }
+    const mode = requestedMode ?? "current-desktop";
+    if (!this.supportedModes.includes(mode) || !this.helperPath) {
+      this.setState({
+        status: "error",
+        message: `Desktop sharing mode "${mode}" is not supported on ${this.platform}.`,
+      });
+      return this.status;
+    }
     const generation = ++this.generation;
-    this.setState({ status: "connecting" });
+    this.setState({ status: "connecting", mode });
     try {
-      if (this.platform !== "linux") {
-        throw new Error("Desktop portal sharing is currently supported on Linux.");
-      }
-      const script = await NodeFSP.readFile(this.helperPath, "utf8");
+      const script =
+        this.platform === "linux" ? await NodeFSP.readFile(this.helperPath, "utf8") : undefined;
       const launch = resolveComputerHelperLaunch({
-        script,
+        helperPath: this.helperPath,
+        ...(script !== undefined ? { script } : {}),
         env: process.env,
         platform: this.platform,
       });
@@ -186,13 +412,14 @@ class ComputerAutomationController {
       child.stdin.on("error", ended);
       child.on("exit", () => ended(new Error(diagnostics.trim() || "Desktop sharing has ended.")));
 
-      const result = await this.request({ action: "connect" }, 150_000);
+      const result = await this.request({ action: "connect", mode }, 150_000);
       if (generation !== this.generation) return this.status;
       const backend = result.backend;
-      if (backend !== "portal" && backend !== "x11") {
+      if (!isComputerUseBackend(backend)) {
         throw new Error("Desktop sharing helper returned an unknown backend.");
       }
-      this.setState({ status: "connected", backend });
+      const resolvedMode = isComputerUseMode(result.mode) ? result.mode : mode;
+      this.setState({ status: "connected", mode: resolvedMode, backend });
       return this.status;
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -233,7 +460,8 @@ class ComputerAutomationController {
     if (action.type === "status") {
       if (this.state.status === "connected" && this.state.backend) {
         return {
-          description: `Desktop sharing is connected via ${this.state.backend === "portal" ? "Wayland portal" : "X11"}.`,
+          description: `Desktop sharing is connected via ${describeBackend(this.state.backend)}.`,
+          ...(this.state.mode ? { mode: this.state.mode } : {}),
           backend: this.state.backend,
         };
       }
@@ -256,6 +484,7 @@ class ComputerAutomationController {
     this.executing = true;
     try {
       const backend = this.state.backend;
+      const mode = this.state.mode;
       const payload = toHelperPayload(action);
       const result = await this.request(payload);
       if (action.type === "screenshot") {
@@ -267,12 +496,25 @@ class ComputerAutomationController {
         }
         return {
           description: `Shared desktop: ${width} × ${height}. Coordinates refer to this full image.`,
+          ...(mode ? { mode } : {}),
           ...(backend ? { backend } : {}),
           screenshot: { mimeType: "image/png", data, width, height },
         };
       }
+      if (action.type === "launch") {
+        const pid = typeof result.pid === "number" ? result.pid : undefined;
+        return {
+          description:
+            pid !== undefined
+              ? `Launched ${action.command} (pid ${pid}) on the isolated desktop.`
+              : `Launched ${action.command} on the isolated desktop.`,
+          ...(mode ? { mode } : {}),
+          ...(backend ? { backend } : {}),
+        };
+      }
       return {
         description: `Completed desktop ${action.type}.`,
+        ...(mode ? { mode } : {}),
         ...(backend ? { backend } : {}),
       };
     } finally {
@@ -340,6 +582,12 @@ function toHelperPayload(
         dx: action.dx ?? 0,
         dy: action.dy ?? 0,
       };
+    case "launch":
+      return {
+        action: "launch",
+        command: action.command,
+        ...(action.args !== undefined ? { args: [...action.args] } : {}),
+      };
   }
 }
 
@@ -357,15 +605,13 @@ export class ComputerUseHost extends Context.Service<
 
 const make = Effect.gen(function* () {
   const environment = yield* DesktopEnvironment.DesktopEnvironment;
-  const helperPath = environment.isPackaged
-    ? environment.path.join(environment.resourcesPath, "computer-helper.py")
-    : environment.path.join(
-        environment.rootDir,
-        "apps",
-        "desktop",
-        "resources",
-        "computer-helper.py",
-      );
+  const resourceName = computerHelperResourceName(environment.platform);
+  const helperPath =
+    resourceName === null
+      ? null
+      : environment.isPackaged
+        ? environment.path.join(environment.resourcesPath, resourceName)
+        : environment.path.join(environment.rootDir, "apps", "desktop", "resources", resourceName);
   const controller = new ComputerAutomationController(environment.platform, helperPath);
 
   yield* Effect.addFinalizer(() => Effect.sync(() => void controller.disconnect()));
@@ -374,10 +620,10 @@ const make = Effect.gen(function* () {
     settings: Effect.fn("ComputerUseHost.settings")(function (request: ComputerUseSettingsRequest) {
       switch (request.action) {
         case "status":
-          return Effect.sync(() => controller.status);
+          return Effect.promise(() => controller.ensureModesProbed());
         case "connect":
           return Effect.sync(() => {
-            void controller.connect();
+            void controller.connect(request.mode);
             return controller.status;
           });
         case "disconnect":

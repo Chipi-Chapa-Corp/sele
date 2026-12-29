@@ -1137,16 +1137,30 @@ export const DESKTOP_EXTRA_RESOURCES = [
     to: "sele-browser-extension",
   },
   {
-    from: "apps/desktop/resources/computer-helper.py",
-    to: "computer-helper.py",
-  },
-  {
     from: "apps/desktop/prod-resources/cursor-sdk",
     to: "node_modules/@cursor",
   },
   {
     from: "apps/desktop/prod-resources/resource-monitor",
     to: "resource-monitor",
+  },
+] as const;
+export const LINUX_COMPUTER_USE_EXTRA_RESOURCES = [
+  {
+    from: "apps/desktop/resources/computer-helper-linux.py",
+    to: "computer-helper-linux.py",
+  },
+] as const;
+export const MAC_COMPUTER_USE_EXTRA_RESOURCES = [
+  {
+    from: "apps/desktop/resources/computer-helper-macos.jxa.js",
+    to: "computer-helper-macos.jxa.js",
+  },
+] as const;
+export const WINDOWS_COMPUTER_USE_EXTRA_RESOURCES = [
+  {
+    from: "apps/desktop/resources/computer-helper-windows.ps1",
+    to: "computer-helper-windows.ps1",
   },
 ] as const;
 export const LINUX_CAPTURE_EXTRA_RESOURCES = [
@@ -3076,9 +3090,12 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
         }),
     extraResources: [
       ...DESKTOP_EXTRA_RESOURCES,
+      ...(platform === "linux" ? LINUX_COMPUTER_USE_EXTRA_RESOURCES : []),
       ...(platform === "linux" ? LINUX_CAPTURE_EXTRA_RESOURCES : []),
       ...(platform === "linux" ? LINUX_BROWSER_SECRET_EXTRA_RESOURCES : []),
+      ...(platform === "mac" ? MAC_COMPUTER_USE_EXTRA_RESOURCES : []),
       ...(platform === "mac" ? MAC_APPLE_SPEECH_EXTRA_RESOURCES : []),
+      ...(platform === "win" ? WINDOWS_COMPUTER_USE_EXTRA_RESOURCES : []),
       ...(platform === "win" ? WINDOWS_SERVER_EXTRA_RESOURCES : []),
       ...(platform === "win" && wslRuntimeBundled ? WSL_RUNTIME_EXTRA_RESOURCES : []),
     ],

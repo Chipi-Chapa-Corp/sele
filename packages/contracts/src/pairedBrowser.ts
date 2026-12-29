@@ -174,8 +174,30 @@ export const PairedBrowserSettingsState = Schema.Struct({
 });
 export type PairedBrowserSettingsState = typeof PairedBrowserSettingsState.Type;
 
-export const ComputerUseBackend = Schema.Literals(["portal", "x11"]);
+export const ComputerUseMode = Schema.Literals([
+  "current-desktop",
+  "current-desktop-seat",
+  "isolated-desktop",
+]);
+export type ComputerUseMode = typeof ComputerUseMode.Type;
+
+export const ComputerUseBackend = Schema.Literals([
+  "portal",
+  "x11",
+  "transient-seat",
+  "isolated-wayland",
+  "isolated-x11",
+  "macos",
+  "windows",
+]);
 export type ComputerUseBackend = typeof ComputerUseBackend.Type;
+
+export const ComputerUseModeAvailability = Schema.Struct({
+  mode: ComputerUseMode,
+  available: Schema.Boolean,
+  reason: Schema.optionalKey(Schema.String),
+});
+export type ComputerUseModeAvailability = typeof ComputerUseModeAvailability.Type;
 
 export const ComputerUseAction = Schema.Union([
   Schema.Struct({ type: Schema.Literal("status") }),
@@ -215,11 +237,17 @@ export const ComputerUseAction = Schema.Union([
     dx: Schema.optionalKey(Schema.Finite),
     dy: Schema.optionalKey(Schema.Finite),
   }),
+  Schema.Struct({
+    type: Schema.Literal("launch"),
+    command: Schema.String,
+    args: Schema.optionalKey(Schema.Array(Schema.String)),
+  }),
 ]);
 export type ComputerUseAction = typeof ComputerUseAction.Type;
 
 export const ComputerUseResult = Schema.Struct({
   description: Schema.String,
+  mode: Schema.optionalKey(ComputerUseMode),
   backend: Schema.optionalKey(ComputerUseBackend),
   screenshot: Schema.optionalKey(PairedBrowserScreenshot),
   screenshotPath: Schema.optionalKey(Schema.String),
@@ -228,12 +256,15 @@ export type ComputerUseResult = typeof ComputerUseResult.Type;
 
 export const ComputerUseSettingsRequest = Schema.Struct({
   action: Schema.Literals(["status", "connect", "disconnect"]),
+  mode: Schema.optionalKey(ComputerUseMode),
 });
 export type ComputerUseSettingsRequest = typeof ComputerUseSettingsRequest.Type;
 
 export const ComputerUseSettingsState = Schema.Struct({
   status: Schema.Literals(["disconnected", "connecting", "connected", "error"]),
+  mode: Schema.optionalKey(ComputerUseMode),
   backend: Schema.optionalKey(ComputerUseBackend),
+  modes: Schema.optionalKey(Schema.Array(ComputerUseModeAvailability)),
   message: Schema.optionalKey(Schema.String),
 });
 export type ComputerUseSettingsState = typeof ComputerUseSettingsState.Type;

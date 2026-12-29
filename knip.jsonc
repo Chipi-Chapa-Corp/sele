@@ -91,6 +91,7 @@
       // Electron loads these bundles by filename rather than importing them.
       "entry": [
         "gnome-extension/extension.js!",
+        "resources/computer-helper-macos.jxa.js!",
         "resources/sele-browser-extension/*!",
         "resources/sele-browser-extension/firefox/firefox-page.js!",
         "src/backend/DesktopBackendRecoveryWorker.ts!",
