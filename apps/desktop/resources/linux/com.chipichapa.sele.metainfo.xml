@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.20.0" date="2026-12-29">
+      <description>
+        <p>Synced with upstream T3 Code, adding a Claude auto-resume fix when waking during a usage limit, ChatGPT-to-Codex CLI migration recommendations in Provider Settings, right panel resize bounds that stop crushing chat or growing on window resize, cross-tab persistence for Diff panel, right panel file open mode, and worktree selections, pinned thread reordering improvements and folder-drag resting in Boring sidebar, faster chat rendering during background tool calls and faster Find in Thread, richer document and media previews (.xlsm, .docm, .pptm, .mdx, .m4b, .m4r, .wave, ODP, RTF, EPUB, and Jupyter notebooks), Wayland URL-handler activation and Linux UTF-8 terminal defaults, Settings Navigation entries listing enabled links by name, and broad Claude, Codex, Antigravity, Pi, Git/PR, T3 Connect, and mobile stability fixes while preserving all Sele customizations, Flatpak packaging, T3 Connect, and zero-telemetry defaults.</p>
+      </description>
+    </release>
     <release version="4.19.1" date="2026-12-28">
       <description>
         <p>Expose only live-connected paired browsers (Chrome, Opera, Firefox) and Linux desktop sharing to agents, hide built-in preview tools and prompts when Agent browser access is off, and update agent browser guidance dynamically across all providers.</p>
