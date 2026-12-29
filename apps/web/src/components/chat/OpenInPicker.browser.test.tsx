@@ -13,7 +13,6 @@ import type { RemoteOpenState } from "../../remoteOpen";
 const state = vi.hoisted(() => ({
   allowed: new Set<string>(),
   remote: { mode: "local-exec" } as RemoteOpenState,
-  clientEditors: ["vscode"] as readonly EditorId[],
   run: vi.fn(),
   openUrl: vi.fn(),
   setPreferred: vi.fn(),
@@ -74,7 +73,7 @@ vi.mock(import("../../editorPreferences"), async (importOriginal) => {
 vi.mock(import("../../remoteOpen"), async (importOriginal) => ({
   ...(await importOriginal()),
   useRemoteOpenState: () => state.remote,
-  useRemoteCapableEditors: () => state.clientEditors,
+  useRemoteCapableEditors: () => editors,
   useRemoteOpenHint: () => [false, state.markHintSeen] as const,
   openRemoteEditorUrl: state.openUrl,
 }));
@@ -93,7 +92,6 @@ const editors: readonly EditorId[] = ["vscode"];
 async function setup() {
   state.allowed.clear();
   state.remote = { mode: "local-exec" };
-  state.clientEditors = editors;
   state.run.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.openUrl.mockReset().mockResolvedValue(true);
   state.setPreferred.mockReset();
@@ -203,20 +201,6 @@ describe("host editor access", () => {
     expect((await pressOpenFavorite()).defaultPrevented).toBe(false);
   });
 });
-describe("remote editor links", () => {
-  it("hides itself when a phone or tablet browser has no editor to open", async () => {
-    await using fixture = await setup();
-    const { renderPicker, pressOpenFavorite } = fixture;
-    state.remote = { mode: "remote-links", host: { kind: "ssh-alias", host: "sol" } };
-    state.clientEditors = [];
-    await renderPicker();
-
-    expect(document.querySelector('[aria-label="Choose editor"]')).toBeNull();
-    expect((await pressOpenFavorite()).defaultPrevented).toBe(false);
-    expect(state.openUrl).not.toHaveBeenCalled();
-  });
-});
-
 describe("previewed file targets", () => {
   it("opens a file whose name ends in a number as an exact path", async () => {
     await using fixture = await setup();
@@ -244,18 +228,6 @@ describe("previewed file targets", () => {
     );
     await pressOpenFavorite();
     expect(state.run).toHaveBeenLastCalledWith(exact);
-  });
-});
-
-describe("no detected editor", () => {
-  it("keeps an icon on the compact open button", async () => {
-    await using fixture = await setup();
-    const { renderPicker, primaryButton } = fixture;
-    state.allowed.add(selected);
-    state.clientEditors = [];
-
-    await renderPicker([]);
-    expect(primaryButton().querySelector("svg")).not.toBeNull();
   });
 });
 

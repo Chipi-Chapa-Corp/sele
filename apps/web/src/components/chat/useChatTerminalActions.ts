@@ -34,6 +34,9 @@ import { isPreviewAvailableFor } from "../../browser/previewRuntime";
 import { resolveDiscoveredServerUrl } from "../../browser/browserTargetResolver";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { cycleThreadTerminal } from "../../lib/cycleThreadTerminal";
+import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import { uncoverTerminalDrawer } from "../../lib/revealThreadTerminal";
+import { readRightPanelSheetLayout } from "../../hooks/useRightPanelSheetLayout";
 import { useOwnerWindow } from "~/lib/ownerWindow";
 import {
   confirmTerminalClose,
@@ -156,6 +159,20 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
     focusActiveDrawerTerminal(activeThreadRef);
   };
   const setTerminalOpenStable = useStableCallback(setTerminalOpen);
+  const uncoverDrawer = () => {
+    if (
+      !activeThreadRef ||
+      !uncoverTerminalDrawer(activeThreadRef, { sheetLayout: readRightPanelSheetLayout(view) })
+    )
+      return false;
+    // A closing sheet hands focus back to the message box, which drops the terminal's own waiting
+    // request while the drawer still loads.
+    requestWorkspaceFocus(
+      { area: "terminal", selector: "[data-active-terminal] textarea" },
+      view.document,
+    );
+    return true;
+  };
   const toggleTerminalVisibility = () => {
     if (!activeThreadRef) return;
     const nextOpen = !terminalUiState.terminalOpen;
@@ -165,6 +182,11 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       !hasTerminalWriteAccess()
     )
       return;
+    // An open drawer behind the panel is shown, not closed unseen.
+    if (uncoverDrawer() && !nextOpen) {
+      focusActiveDrawerTerminal(activeThreadRef);
+      return;
+    }
     if (nextOpen && hasTerminalWriteAccess() && terminalUiState.terminalIds.length === 0) {
       // Server-created setup terminals exist before this client's drawer mounts.
       // Reuse them before allocating a shell from the still-empty UI state.
@@ -275,6 +297,7 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       ...(options?.env ? { extraEnv: options.env } : {}),
     });
     if (!launched) return;
+    uncoverDrawer();
     const targetTerminalId = launched.terminalId;
     focusTerminal(activeThreadRef, targetTerminalId);
     const reportFailure = (error?: unknown) =>

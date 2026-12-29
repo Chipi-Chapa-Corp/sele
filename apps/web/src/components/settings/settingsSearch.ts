@@ -339,8 +339,10 @@ const SETTINGS_ROWS = [
       msg("Checkouts"),
       msg("Archive"),
       msg({ context: "verb, archives a project" })`Archive`,
+      msg("Unarchive"),
       msg("Pin"),
       msg("Pinned projects come first in project pickers."),
+      msg("Remove project"),
       msg("name icon emoji image checkout remove delete"),
     ],
   },
@@ -772,6 +774,7 @@ const SETTINGS_ROWS = [
     id: "speech-translate-to-english",
     title: msg("Translate to English"),
     to: "/settings/voice",
+    searchTerms: [msg("Recognition")],
   },
   {
     id: "speech-dictionary",
@@ -809,13 +812,13 @@ const SETTINGS_ROWS = [
     id: "speech-silence-filtering",
     title: msg("Silence filtering"),
     to: "/settings/voice",
-    searchTerms: [msg("voice speech vad silero pauses noise")],
+    searchTerms: [msg("Recognition"), msg("voice speech vad silero pauses noise")],
   },
   {
     id: "remove-filler-words",
     title: msg("Remove filler words"),
     to: "/settings/voice",
-    searchTerms: [msg("voice speech transcription hesitation um uh cleanup")],
+    searchTerms: [msg("Recognition"), msg("voice speech transcription hesitation um uh cleanup")],
   },
   {
     id: "speech-post-processing",
@@ -849,6 +852,7 @@ const SETTINGS_ROWS = [
     title: msg("Transcription hardware and model unloading"),
     to: "/settings/voice",
     searchTerms: [
+      msg("Recognition"),
       msg("Unload model"),
       msg("Model memory"),
       msg("Unload now"),
@@ -860,6 +864,7 @@ const SETTINGS_ROWS = [
     title: msg("Streaming transcription"),
     to: "/settings/voice",
     searchTerms: [
+      msg("Recognition"),
       msg("speech voice stt advanced native live preview batch after stopping slow lag"),
     ],
   },

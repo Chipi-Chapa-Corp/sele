@@ -1619,6 +1619,7 @@ function TerminalSplitPanes({
         return (
           <div
             key={terminalId}
+            data-active-terminal={terminalId === activeTerminalId ? "" : undefined}
             className={`min-h-0 min-w-0 ${
               splitDirection === "vertical"
                 ? "border-t first:border-t-0"

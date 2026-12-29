@@ -1596,7 +1596,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             return { ...current, isOpen: true, activeSurfaceId: target.id, surfaces };
           }),
         ),
-      moveFileSurfaceToPopup: (ref, surfaceId) =>
+      moveFileSurfaceToPopup: (ref, surfaceId) => {
+        rightPanelStorage.claim("fileOpenMode");
         set((state) => {
           const threadKey = panelThreadKey(ref);
           const surface = state.byThreadKey[threadKey]?.surfaces.find(
@@ -1628,8 +1629,10 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               false,
             ),
           };
-        }),
-      moveFilePopupToSidebar: () =>
+        });
+      },
+      moveFilePopupToSidebar: () => {
+        rightPanelStorage.claim("fileOpenMode");
         set((state) => {
           const popup = state.filePopup;
           if (popup === null) return { fileOpenMode: "sidebar" };
@@ -1643,7 +1646,8 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
               false,
             ),
           };
-        }),
+        });
+      },
       navigateFilePopupFolder: (relativePath, folderTrail) =>
         set((state) => {
           if (state.filePopup === null) return state;
@@ -1982,7 +1986,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         })),
       removeThread: (ref) => {
         const threadKey = scopedThreadKey(ref);
-        rightPanelStorage.forget(threadKey);
+        rightPanelStorage.claim(threadKey);
         set((state) => {
           if (
             !(threadKey in state.byThreadKey) &&
