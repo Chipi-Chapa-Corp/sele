@@ -3,12 +3,14 @@ import { isElectron } from "~/env";
 import { isMacPlatform, isWindowsPlatform, normalizeSearchText } from "~/lib/utils";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { STATIC_KEYBINDING_COMMANDS, type KeybindingCommand } from "@t3tools/contracts/keybindings";
+import { hiddenSettingsTitle } from "@t3tools/client-runtime/hidden-settings";
 import { languageSearchTerms } from "@t3tools/client-runtime/locales";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import { RESET_CREDIT_SETTINGS } from "@t3tools/client-runtime/state/reset-credits";
 import {
   sourceControlClients,
   type SourceControlDefinition,
+  sourceControlProviderName,
 } from "@t3tools/client-runtime/source-control-clients";
 import { DEFAULT_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import * as Schema from "effect/Schema";
@@ -80,6 +82,8 @@ export interface SettingsSearchItem {
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly deleteOldToolCallsOnly?: boolean;
   readonly resetCreditsOnly?: boolean;
+  /** Listed only while the hidden Labs section shows. */
+  readonly hiddenOnly?: boolean;
   readonly agentFeedbackOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
@@ -99,6 +103,7 @@ export interface SettingsSearchAvailability {
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasDeleteOldToolCallsEnvironment?: boolean;
   readonly hasResetCreditsEnvironment?: boolean;
+  readonly hiddenSettingsVisible?: boolean;
   readonly hasAgentFeedbackEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
@@ -234,14 +239,17 @@ function sourceControlHostSearchItems(
 > {
   return definitions.flatMap((definition) => {
     if (!definition.settings) return [];
-    const names = [definition.label, ...(definition.searchKeywords ?? [])].join(" ");
+    const names = [
+      sourceControlProviderName(definition.kind),
+      ...(definition.searchKeywords ?? []),
+    ].join(" ");
     const { credentials } = definition;
     return [
       {
         id: sourceControlHostSettingsSearchId(definition.kind),
         title: credentials
-          ? msg`${{ label: definition.label }} accounts and token`
-          : msg`${{ label: definition.label }} credentials`,
+          ? msg`${{ label: sourceControlProviderName(definition.kind) }} accounts and token`
+          : msg`${{ label: sourceControlProviderName(definition.kind) }} credentials`,
         to: "/settings/source-control" as const,
         searchTerms: [
           credentials
@@ -609,12 +617,6 @@ const SETTINGS_ROWS = [
     ],
   },
   {
-    id: "thread-group-tint",
-    title: msg("Group color background"),
-    to: "/settings/labs",
-    searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
-  },
-  {
     id: "broadcast-mode",
     title: msg("Broadcast mode"),
     to: "/settings/labs",
@@ -631,6 +633,7 @@ const SETTINGS_ROWS = [
     id: "fold-background-updates",
     title: msg("Fold background updates"),
     to: "/settings/labs",
+    hiddenOnly: true,
     searchTerms: [msg("beta collapse hide subagent review pull request watch status replies chat")],
   },
 
@@ -694,15 +697,6 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("beta workflow durable runs automation steps schedule webhook folder")],
   },
   {
-    id: "workflow-skipped-runs",
-    title: msg("Skipped runs kept"),
-    to: "/settings/labs",
-    // Shown only while workflows are on, so search lands on the switch that turns them on.
-    targetId: "workflows-beta",
-    scope: "environment-defaults",
-    searchTerms: [msg("workflow history retention delete old skipped runs webhook")],
-  },
-  {
     id: "background-compaction-beta",
     title: msg("Background compaction"),
     to: "/settings/labs",
@@ -714,10 +708,13 @@ const SETTINGS_ROWS = [
   {
     id: "worktree-fast-checkout",
     title: msg("Fast worktree checkout"),
-    to: "/settings/labs",
+    to: "/settings/worktrees",
     scope: "environment",
     fastWorktreeCheckoutOnly: true,
-    searchTerms: [msg("beta fast worktree checkout clone apfs copy-on-write cache macos speed")],
+    searchTerms: [
+      msg({ context: "settings section about creating worktrees" })`Creation`,
+      msg("fast worktree checkout clone apfs copy-on-write cache macos speed"),
+    ],
   },
   {
     id: "delete-old-tool-calls",
@@ -762,7 +759,7 @@ const SETTINGS_ROWS = [
     id: "dictation-shortcut-mode",
     title: msg("Dictation shortcut"),
     to: "/settings/voice",
-    searchTerms: [msg("speech voice keyboard hotkey hold toggle auto")],
+    searchTerms: [msg("Microphone"), msg("speech voice keyboard hotkey hold toggle auto")],
   },
   {
     id: "speech-language",
@@ -796,6 +793,12 @@ const SETTINGS_ROWS = [
     ],
   },
   {
+    id: "speech-cleanup-instructions",
+    title: msg("Cleanup instructions"),
+    to: "/settings/voice",
+    searchTerms: [msg("Custom cleanup instructions")],
+  },
+  {
     id: "speech-post-processing-model",
     title: msg("Cleanup model"),
     to: "/settings/voice",
@@ -806,7 +809,7 @@ const SETTINGS_ROWS = [
     id: "speech-correction-word",
     title: msg("Correction cue"),
     to: "/settings/voice",
-    searchTerms: [msg("speech voice cleanup sorry scratch that fix mistake")],
+    searchTerms: [msg("Cleanup"), msg("speech voice cleanup sorry scratch that fix mistake")],
   },
   {
     id: "speech-silence-filtering",
@@ -2032,6 +2035,7 @@ const SETTINGS_SUBSECTIONS = {
       "speech-models",
       "transcription-test",
       "speech-project-dictionary",
+      "speech-cleanup-instructions",
       "speech-post-processing-model",
       "speech-correction-word",
     ],
@@ -2041,19 +2045,16 @@ const SETTINGS_SUBSECTIONS = {
     title: msg("Beta"),
     rows: [
       "thread-groups",
-      "thread-group-tint",
       "broadcast-mode",
       "thread-popout-windows",
-      "fold-background-updates",
       "guest-links",
       "workflows-beta",
-      "workflow-skipped-runs",
       "background-compaction-beta",
-      "worktree-fast-checkout",
       "keep-running-in-tray",
       "delete-old-tool-calls",
     ],
   },
+  "hidden-settings": { title: hiddenSettingsTitle, rows: ["fold-background-updates"] },
   about: {
     title: msg("App"),
     rows: ["app-version", "update-track", "cli-command", "mobile-app", "welcome-page"],
@@ -2118,6 +2119,7 @@ const SPLIT_SETTINGS_PATHS: ReadonlySet<string> = new Set([
   "/settings/appearance",
   "/settings/source-control",
   "/settings/connections",
+  "/settings/labs",
   ...RENAMED_SETTINGS_PATHS.keys(),
 ]);
 // Section anchors that moved but are not search results themselves.
@@ -2244,6 +2246,7 @@ export function filterAvailableSettingsSearchItems(
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
       (!item.resetCreditsOnly || availability.hasResetCreditsEnvironment === true) &&
+      (!item.hiddenOnly || availability.hiddenSettingsVisible === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),

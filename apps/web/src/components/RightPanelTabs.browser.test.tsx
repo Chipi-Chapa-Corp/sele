@@ -3,7 +3,7 @@ import "~/index.css";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import {
@@ -226,6 +226,30 @@ describe("right panel thumb buttons", () => {
 });
 
 describe("add surface launcher", () => {
+  it("opens the surface the arrow keys moved to, also from an unavailable one", async () => {
+    const onAddTerminal = vi.fn();
+    const onAddFiles = vi.fn();
+    await using screen = await render(
+      panel(DIFF_SURFACE, [], false, {
+        open: true,
+        activeSurfaceId: null,
+        children: null,
+        browserAvailable: false,
+        onAddTerminal,
+        onAddFiles,
+      }),
+    );
+    const launcher = screen.getByRole("group", { name: "Open a surface" });
+    launcher.element().focus();
+    await userEvent.keyboard("{Tab}");
+    await expect.element(launcher.getByRole("button", { name: /^Browser/ })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.element(launcher.getByRole("button", { name: /^Terminal/ })).toHaveFocus();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(onAddTerminal).not.toHaveBeenCalled();
+    expect(onAddFiles).toHaveBeenCalledTimes(1);
+  });
+
   it("hides the kind's add button and stops taking Mod+T and the desktop menu action once that kind cannot add a tab", async () => {
     const menuListeners = new Set<(action: string) => void>();
     using _bridge = stubGlobal("desktopBridge", {

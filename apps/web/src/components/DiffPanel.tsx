@@ -965,19 +965,25 @@ export default function DiffPanel({
 
   // A file another view asked to reveal (a chat diff link): retried as the diff loads until it
   // holds the file, then not again until a new request, so it does not undo what the user did since.
-  const externalRevealRef = useRef<string | null>(null);
+  const externalRevealKey =
+    collapseScopeKey === null || !selectedFilePath
+      ? null
+      : JSON.stringify([selectedFilePath, selectedFileRevealRequestId]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens an externally requested file in the diff popup once the diff loads
   useEffect(() => {
-    if (!selectedFilePath) {
-      externalRevealRef.current = null;
+    if (
+      !selectedFilePath ||
+      collapseScopeKey === null ||
+      externalRevealKey === null ||
+      useDiffPanelSessionStore.getState().revealedFileRequestByScopeKey[collapseScopeKey] ===
+        externalRevealKey
+    ) {
       return;
     }
-    const key = JSON.stringify([collapseScopeKey, selectedFilePath, selectedFileRevealRequestId]);
-    if (externalRevealRef.current === key) return;
     if (openPopupFile(selectedFilePath)) {
-      externalRevealRef.current = key;
+      useDiffPanelSessionStore.getState().rememberRevealedFile(collapseScopeKey, externalRevealKey);
     }
-  }, [collapseScopeKey, selectedFilePath, selectedFileRevealRequestId, openPopupFile]);
+  }, [collapseScopeKey, externalRevealKey, selectedFilePath, openPopupFile]);
 
   // A tracked repository's file is named from the thread's folder; on disk it belongs to the
   // repository's own folder, which may sit outside the thread's.
