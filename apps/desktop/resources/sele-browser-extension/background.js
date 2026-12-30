@@ -361,7 +361,7 @@ async function connect(endpoint, reconnect = false) {
     connectionError = "Connection failed.";
   };
 }
-let operations = Promise.resolve();
+const operations = new Map();
 function handle(method, params) {
   const revision = generation;
   const run = async () => {
@@ -376,8 +376,15 @@ function handle(method, params) {
   ) {
     return run();
   }
-  const operation = operations.then(run);
-  operations = operation.catch(() => {});
+  // A stalled page must not block other tabs or chats.
+  const key = params.tabId ?? `create:${params.owner}`;
+  const operation = (operations.get(key) ?? Promise.resolve()).then(run);
+  const settled = operation
+    .catch(() => {})
+    .finally(() => {
+      if (operations.get(key) === settled) operations.delete(key);
+    });
+  operations.set(key, settled);
   return operation;
 }
 async function navigateFirefox(tab, url) {

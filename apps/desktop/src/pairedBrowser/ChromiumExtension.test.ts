@@ -7,7 +7,8 @@ const background = new URL("../../resources/sele-browser-extension/background.js
 
 async function browserFixture() {
   const tab = { id: 1, title: "Conversation list", url: "about:blank", active: false };
-  const createTab = vi.fn(async () => tab);
+  let nextTabId = 0;
+  const createTab = vi.fn(async () => (++nextTabId === 1 ? tab : { ...tab, id: nextTabId }));
   const detach = vi.fn(async () => {});
   let emulatedFocus = false;
   let pressed = false;
@@ -45,7 +46,7 @@ async function browserFixture() {
   const command = (method: string, params: Record<string, unknown>) =>
     invoke("executeCdp", { owner, tabId: tab.id, method, params });
   await invoke("createTab", { owner });
-  return { tab, createTab, detach, sendCommand, command };
+  return { tab, createTab, detach, sendCommand, command, invoke };
 }
 
 describe("paired Chromium extension input", () => {
@@ -57,6 +58,30 @@ describe("paired Chromium extension input", () => {
 
     expect(createTab).toHaveBeenCalledWith({ active: false, url: "about:blank" });
     expect(tab).toMatchObject({ active: false, url: "https://example.com/inbox#conversation" });
+  });
+
+  it("keeps new tabs available while a command in another tab is pending", async () => {
+    const { command, invoke, createTab, sendCommand } = await browserFixture();
+    await command("Page.navigate", { url: "https://example.com/inbox" });
+    const started = Promise.withResolvers<void>();
+    const blocked = Promise.withResolvers<void>();
+    sendCommand.mockImplementationOnce(async () => {
+      started.resolve();
+      await blocked.promise;
+    });
+    const pending = command("Runtime.evaluate", { expression: "pending" });
+    await started.promise;
+    const sameTab = command("Page.getLayoutMetrics", {});
+    const anotherTab = invoke("createTab", { owner: "another-chat" });
+    try {
+      await vi.waitFor(() => expect(createTab).toHaveBeenCalledTimes(2));
+      expect(sendCommand.mock.calls.some(([, method]) => method === "Page.getLayoutMetrics")).toBe(
+        false,
+      );
+    } finally {
+      blocked.resolve();
+      await Promise.all([pending, sameTab, anotherTab]);
+    }
   });
 
   it("cleans up an attachment if Chrome cannot initialize focus emulation", async () => {
