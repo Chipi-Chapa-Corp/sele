@@ -51,6 +51,11 @@
   <content_rating type="oars-1.1" />
 
   <releases>
+    <release version="4.22.0" date="2026-12-30">
+      <description>
+        <p>Synced with upstream T3 Code, adding shared single-process execution for Antigravity threads, faster streaming Markdown rendering and composer typing/model-picker responsiveness, cleaner Labs settings (graduating Fast worktree checkout to Worktrees and tucking experimental toggles behind a search phrase while keeping Sele's Group chats by project), LAN and Tailscale connections surviving T3 Connect outages, smarter pop-out thread windows (staggered placement, Ctrl+wheel zoom, browser and theme shortcuts, preserved Markdown copy, and live diff/PR refreshes), Diff panel remembering revealed files across tab switches, richer document and notebook previews (PowerPoint slideshows, Office templates, GeoJSON, BetterOffice Markdown export, and math search in Markdown), restored New thread on branch in the sidebar menu, notifications following the sidebar environment filter, terminal shortcut yielding and Mod+G/Mod+Shift+G find navigation, major mobile settings upgrades (Environments, Diffs, Source control, Worktrees, Threads, and terminal dev-server stops), and broad Claude, Codex, OpenCode, Antigravity, Git/PR, and server reliability fixes while preserving all Sele customizations, branding, Flatpak packaging, cross-platform computer use, T3 Connect, and zero-telemetry defaults.</p>
+      </description>
+    </release>
     <release version="4.21.0" date="2026-12-29">
       <description>
         <p>Added cross-platform native desktop sharing for macOS and Windows alongside three Linux computer-use modes (current desktop, separate Wayland seat via ext-transient-seat-v1, and isolated headless desktop with app launching), packaging only each OS's supported modes and native helper.</p>
