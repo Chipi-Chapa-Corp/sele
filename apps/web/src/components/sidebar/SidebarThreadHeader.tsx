@@ -186,10 +186,12 @@ function SidebarSearchInput({
   );
   const resultsVisible = open && props.resultKeys.length > 0;
   return (
+    // Native search inputs clear on Escape even during IME composition.
     <SidebarInput
       ref={inputRef}
       nativeInput
-      type="search"
+      type="text"
+      enterKeyHint="search"
       dir={textDirection(props.query) ?? "auto"}
       tabIndex={open ? 0 : -1}
       value={props.query}

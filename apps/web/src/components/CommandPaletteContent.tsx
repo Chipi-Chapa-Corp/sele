@@ -1,6 +1,9 @@
+import { useGT } from "gt-react";
 import { type ComponentProps, type ReactNode, type RefObject, useRef } from "react";
 
+import { COPY_SHORTCUT, formatShortcutLabel } from "../keybindings";
 import { Command, CommandFooter, CommandInput, CommandPanel } from "./ui/command";
+import { Kbd, KbdGroup } from "./ui/kbd";
 
 /**
  * Keeps typing out of the composer behind the modal: a view that replaces another
@@ -41,6 +44,7 @@ type CommandPaletteContentProps = Omit<ComponentProps<typeof Command>, "children
   readonly inputProps: ComponentProps<typeof CommandInput>;
   readonly pendingSelectionRef?: RefObject<PendingInputSelection | null>;
   readonly panelSize?: "list" | "tall-list" | "fill";
+  readonly showCopyThreadHint?: boolean;
   readonly testId?: string;
 };
 
@@ -51,9 +55,11 @@ export function CommandPaletteContent({
   inputProps,
   pendingSelectionRef,
   panelSize = "list",
+  showCopyThreadHint,
   testId,
   ...commandProps
 }: CommandPaletteContentProps) {
+  const gt = useGT();
   const inputDisabled = Boolean(inputProps.disabled);
   const mountedInputRef = useRef<HTMLInputElement | null>(null);
   return (
@@ -84,8 +90,23 @@ export function CommandPaletteContent({
         >
           {children}
         </CommandPanel>
-        {footerTrailing ? (
-          <CommandFooter className="justify-end max-sm:flex-col max-sm:items-start">
+        {showCopyThreadHint || footerTrailing ? (
+          <CommandFooter
+            className={
+              showCopyThreadHint
+                ? "max-sm:flex-col max-sm:items-start"
+                : "justify-end max-sm:flex-col max-sm:items-start"
+            }
+          >
+            {showCopyThreadHint ? (
+              // Wraps on narrow screens, so the footer would change height between rows.
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
+                <KbdGroup className="max-sm:hidden">
+                  <Kbd>{formatShortcutLabel(COPY_SHORTCUT)}</Kbd>
+                  <span>{gt`Copy thread`}</span>
+                </KbdGroup>
+              </div>
+            ) : null}
             {footerTrailing}
           </CommandFooter>
         ) : null}

@@ -146,6 +146,11 @@ const setup = (options: { readonly usageReadable: boolean }) => {
               pendingRuntimeRequest: null,
               limitRecovery: null,
               snoozedUntil: null,
+              lineage: {
+                parentThreadId: null,
+                relationshipToParent: null,
+                rootThreadId: ThreadId.make("thread:limited"),
+              },
             },
           ]),
       })),

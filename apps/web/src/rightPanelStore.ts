@@ -262,12 +262,14 @@ interface RightPanelStoreState {
     relativePath: string,
     line?: number,
     tabMode?: FileTabMode,
+    dialogRequestId?: number,
   ) => void;
   openFileInSidebar: (
     ref: ScopedThreadRef,
     relativePath: string,
     line?: number,
     tabMode?: FileTabMode,
+    dialogRequestId?: number,
   ) => void;
   keepFile: (ref: ScopedThreadRef, relativePath: string) => void;
   /** Moves a panel file tab into the popup and makes the popup the default. */
@@ -1472,9 +1474,9 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
         }),
       fileOpenMode: "popup",
       filePopup: null,
-      openFile: (ref, requestedPath, line, tabMode = "kept") => {
+      openFile: (ref, requestedPath, line, tabMode = "kept", dialogRequestId) => {
         if (requestedPath === "." || get().fileOpenMode === "sidebar") {
-          get().openFileInSidebar(ref, requestedPath, line, tabMode);
+          get().openFileInSidebar(ref, requestedPath, line, tabMode, dialogRequestId);
           return;
         }
         set((state) => {
@@ -1485,12 +1487,12 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             fileSurface(
               normalizeWorkspaceFilePath(requestedPath),
               normalizeRevealLine(line),
-              (previous?.kind === "file" ? previous.revealRequestId : 0) + 1,
+              dialogRequestId ?? (previous?.kind === "file" ? previous.revealRequestId : 0) + 1,
             ),
           );
         });
       },
-      openFileInSidebar: (ref, requestedPath, line, tabMode = "kept") =>
+      openFileInSidebar: (ref, requestedPath, line, tabMode = "kept", dialogRequestId) =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
             if (requestedPath === ".") {
@@ -1509,7 +1511,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             const surface = fileSurface(
               relativePath,
               normalizeRevealLine(line),
-              nextFileRevealRequestId(),
+              dialogRequestId ?? nextFileRevealRequestId(),
               preview ? "preview" : "kept",
             );
             const previewIndex = preview

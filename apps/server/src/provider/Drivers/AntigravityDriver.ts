@@ -1029,6 +1029,7 @@ export const AntigravityDriver: ProviderDriver<
         Effect.forkScoped,
       );
       let sawAuthorizationUrl = false;
+      let blockedByConfiguration = false;
       let diagnosticTail = "";
       const rememberDiagnostic = (line: string) => {
         const trimmed = line.trim();
@@ -1036,6 +1037,9 @@ export const AntigravityDriver: ProviderDriver<
         diagnosticTail = `${diagnosticTail}\n${trimmed}`.slice(-512);
       };
       const handleLine = (line: string) => {
+        if (line.includes("sign-in isn't available in this configuration")) {
+          blockedByConfiguration = true;
+        }
         const extracted = extractAntigravityAuthorizationUrl(line);
         if (extracted !== undefined) {
           sawAuthorizationUrl = true;
@@ -1070,6 +1074,11 @@ export const AntigravityDriver: ProviderDriver<
           const exitCode = yield* child.exitCode.pipe(
             Effect.mapError((cause) => failed("Antigravity sign-in stopped unexpectedly.", cause)),
           );
+          if (blockedByConfiguration) {
+            return yield* failed(
+              "Antigravity's configuration does not allow Google sign-in. A custom gateway (AGY_LLM_GATEWAY_URL) is a common cause.",
+            );
+          }
           if (!sawAuthorizationUrl) {
             const unsupportedLogin =
               /unknown flag|flag provided but not defined|unrecognized/i.test(diagnosticTail);

@@ -136,8 +136,10 @@ export const make = Effect.fn("MobileStorage.make")(function* () {
     });
     yield* secureStorage.setItem(key, created);
     return created;
-  }, deviceIdLock.withPermits(1));
-  const loadOrCreateAgentAwarenessDeviceId = loadOrCreateRandomId(AGENT_AWARENESS_DEVICE_ID_KEY);
+  });
+  const loadOrCreateAgentAwarenessDeviceId = loadOrCreateRandomId(
+    AGENT_AWARENESS_DEVICE_ID_KEY,
+  ).pipe(deviceIdLock.withPermits(1));
 
   const loadAgentAwarenessDeviceId = secureStorage
     .getItem(AGENT_AWARENESS_DEVICE_ID_KEY)

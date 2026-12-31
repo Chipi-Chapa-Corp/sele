@@ -59,12 +59,18 @@ interface DiffPanelStoreState {
   gitRepositoryPathByThreadKey: Record<string, string>;
   rememberScope: (scope: ReusableDiffScope) => void;
   selectLatestTurn: (ref: ScopedThreadRef) => void;
-  selectGitScope: (ref: ScopedThreadRef, scope: "branch" | "unstaged") => void;
-  selectDefaultScope: (ref: ScopedThreadRef) => void;
+  /** An explicit checkout opens its own changes. Omit it to stay on the current checkout. */
+  selectGitScope: (
+    ref: ScopedThreadRef,
+    scope: "branch" | "unstaged",
+    repositoryPath?: string | null,
+  ) => void;
+  selectDefaultScope: (ref: ScopedThreadRef, repositoryPath?: string | null) => void;
   setDefaultScope: (scope: DiffPanelDefaultScope) => void;
   selectBranchBaseRef: (
     ref: ScopedThreadRef,
     baseRef: string | null,
+    repositoryPath?: string | null,
     repositoryKey?: string,
   ) => void;
   selectToolCall: (ref: ScopedThreadRef, target: ToolCallDiffTarget) => void;
@@ -102,24 +108,26 @@ function withGitRepositoryPath(
 }
 
 function withScope(
-  state: Pick<DiffPanelStoreState, "byThreadKey" | "branchBaseRefByThreadKey">,
+  state: DiffPanelStoreState,
   ref: ScopedThreadRef,
   scope: DiffPanelDefaultScope,
-): Pick<DiffPanelStoreState, "byThreadKey" | "branchBaseRefByThreadKey"> {
+  repositoryPath?: string | null,
+) {
   const threadKey = scopedThreadKey(ref);
-  const previous = state.byThreadKey[threadKey];
+  const switching =
+    repositoryPath !== undefined && repositoryPath !== selectThreadGitRepositoryPath(state, ref);
+  const baseRef = switching ? null : branchBaseRef(state, threadKey);
   return {
     byThreadKey: {
       ...state.byThreadKey,
       [threadKey]:
-        scope === "branch"
-          ? { kind: "branch", baseRef: branchBaseRef(state, threadKey) }
-          : { ...DEFAULT_SELECTIONS[scope] },
+        // A pending commit link uses selection identity to notice even a return to the same scope.
+        scope === "branch" ? { kind: "branch" as const, baseRef } : { kind: scope },
     },
-    branchBaseRefByThreadKey:
-      previous?.kind === "branch" || previous?.kind === "commit"
-        ? { ...state.branchBaseRefByThreadKey, [threadKey]: previous.baseRef }
-        : state.branchBaseRefByThreadKey,
+    branchBaseRefByThreadKey: { ...state.branchBaseRefByThreadKey, [threadKey]: baseRef },
+    gitRepositoryPathByThreadKey: switching
+      ? withGitRepositoryPath(state.gitRepositoryPathByThreadKey, threadKey, repositoryPath)
+      : state.gitRepositoryPathByThreadKey,
   };
 }
 
@@ -152,14 +160,15 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
         });
       },
       selectLatestTurn: (ref) => setThread(ref, (state) => withScope(state, ref, "latest-turn")),
-      selectGitScope: (ref, scope) => setThread(ref, (state) => withScope(state, ref, scope)),
-      selectDefaultScope: (ref) =>
-        setThread(ref, (state) => withScope(state, ref, state.defaultScope)),
+      selectGitScope: (ref, scope, repositoryPath) =>
+        setThread(ref, (state) => withScope(state, ref, scope, repositoryPath)),
+      selectDefaultScope: (ref, repositoryPath) =>
+        setThread(ref, (state) => withScope(state, ref, state.defaultScope, repositoryPath)),
       setDefaultScope: (defaultScope) => {
         diffPanelStorage.claim("defaultScope");
         set({ defaultScope });
       },
-      selectBranchBaseRef: (ref, baseRef, repositoryKey) => {
+      selectBranchBaseRef: (ref, baseRef, repositoryPath, repositoryKey) => {
         if (repositoryKey !== undefined) {
           diffPanelStorage.claim(repositoryKey, "branchBaseRefByRepository");
         }
@@ -167,6 +176,14 @@ export const useDiffPanelStore = create<DiffPanelStoreState>()(
           const threadKey = scopedThreadKey(ref);
           const normalizedBaseRef = normalizeBaseRef(baseRef);
           return {
+            gitRepositoryPathByThreadKey:
+              repositoryPath === undefined
+                ? state.gitRepositoryPathByThreadKey
+                : withGitRepositoryPath(
+                    state.gitRepositoryPathByThreadKey,
+                    threadKey,
+                    repositoryPath,
+                  ),
             byThreadKey: {
               ...state.byThreadKey,
               [threadKey]: { kind: "branch", baseRef: normalizedBaseRef },
