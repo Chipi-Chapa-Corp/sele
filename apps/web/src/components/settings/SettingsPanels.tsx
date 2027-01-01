@@ -120,6 +120,7 @@ import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
+import { PhoneAlertHoldSetting } from "./PhoneAlertHoldSetting";
 import { ResetCreditSettings } from "./ResetCreditSettings";
 import { ScopedSwitch } from "./ScopedSwitch";
 import { stackedThreadToast, toastManager } from "../ui/toast";
@@ -948,6 +949,7 @@ export function GeneralSettingsPanel() {
             />
           }
         />
+        <PhoneAlertHoldSetting />
         <SettingsRow
           {...setting("in-app-notifications")}
           description={

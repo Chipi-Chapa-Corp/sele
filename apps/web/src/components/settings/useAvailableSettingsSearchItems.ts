@@ -1,5 +1,6 @@
 import { useMessages } from "gt-react";
 import { hiddenSettingsVisible } from "@t3tools/client-runtime/hidden-settings";
+import { phoneAlertHoldTargets } from "@t3tools/client-runtime/phone-alert-hold";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
 import { AuthEnvironmentMaintainScope } from "@t3tools/contracts/auth";
 
@@ -79,6 +80,12 @@ export function useAvailableSettingsSearchItems() {
   const canMaintain = useEnvironmentScope(primaryEnvironmentId, AuthEnvironmentMaintainScope);
   const hasPeerLinkHost = usePeerLinkHosts().length > 0;
   const cloudLinkState = usePrimaryCloudLinkState().data;
+  const hasPhoneAlertHoldEnvironment =
+    phoneAlertHoldTargets(
+      environments,
+      () => true,
+      cloudLinkState?.publishAgentActivity === true ? primaryEnvironmentId : null,
+    ).length > 0;
   // Same fallback as the Connections row: older servers imply a tunnel from `linked`.
   const managedTunnelActive =
     cloudLinkState?.linkRevoked !== true &&
@@ -106,6 +113,7 @@ export function useAvailableSettingsSearchItems() {
     hasFastWorktreeCheckoutEnvironment,
     hasDeleteOldToolCallsEnvironment,
     hasResetCreditsEnvironment,
+    hasPhoneAlertHoldEnvironment,
     hiddenSettingsVisible: showsHiddenSettings,
     hasAgentFeedbackEnvironment,
     hasTextGeneratorsEnvironment,

@@ -613,6 +613,49 @@ it("reloads an open file beyond the initial batch when toggling whitespace in th
   await expect.element(popup.getByText("with-whitespace-change", { exact: true })).toBeVisible();
 });
 
+it("starts the file list below toolbar controls that wrap in a narrow right panel", async () => {
+  using context = setup(null);
+  const metadata = preview();
+  const source = {
+    ...metadata.sources[0]!,
+    files: [{ path: "notes.txt", previousPath: null, additions: 6, deletions: 0 }],
+  };
+  state.previews.set(null, Atom.make(AsyncResult.success({ ...metadata, sources: [source] })));
+  state.project = { ...state.project, trackedFolders: [{}] };
+  state.taskFolder = Atom.make(
+    AsyncResult.success({
+      taskFolder: {
+        root: cwd,
+        repositories: [{ repositoryPath: "/project/api", name: "api", worktreePath: `${cwd}/api` }],
+      },
+    }),
+  );
+  useDiffPanelStore.getState().selectGitScope(context.threadRef, "branch", "/project/api");
+  await using screen = await render(
+    <RegistryContext.Provider value={context.registry}>
+      <div data-preview-panel-mode="inline" style={{ width: 300 }}>
+        <div data-right-panel-surface-content style={{ height: 600 }}>
+          <DiffPanel
+            mode="embedded"
+            threadRef={context.threadRef}
+            composerDraftTarget={context.threadRef}
+            workspaceMutationId={null}
+            visible
+          />
+        </div>
+      </div>
+    </RegistryContext.Provider>,
+  );
+  const scope = screen.getByRole("button", { name: "Diff scope: Changes" });
+  const actions = screen.getByRole("button", { name: "Show whitespace changes" });
+  await expect.element(screen.getByRole("button", { name: "Repository: api" })).toBeVisible();
+  await expect.element(actions).toBeVisible();
+  const controls = actions.element().getBoundingClientRect();
+  expect(controls.top).toBeGreaterThanOrEqual(scope.element().getBoundingClientRect().bottom);
+  const files = actions.element().closest("[data-surface-subheader]")!.nextElementSibling!;
+  expect(files.getBoundingClientRect().top).toBeGreaterThanOrEqual(controls.bottom);
+});
+
 // A repository the picker selects in a plain task folder has a status of its own.
 it.each([
   { checkout: "the thread folder", repository: null },
