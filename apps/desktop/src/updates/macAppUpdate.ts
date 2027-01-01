@@ -2,7 +2,6 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
-import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeStream from "node:stream";
 import * as NodeStreamPromises from "node:stream/promises";
@@ -22,8 +21,12 @@ import {
 const { execFile, spawn } = NodeChildProcess;
 const { createHash } = NodeCrypto;
 const { constants, createWriteStream } = NodeFS;
+// Electron's `node:fs` treats the bundle's `app.asar` as a folder and never unlinks it, so removing
+// an extracted update fails with ENOTEMPTY. `original-fs` is its unpatched fs; plain Node has none.
+const unpatchedFs =
+  (process.getBuiltinModule("original-fs") as typeof NodeFS | undefined) ?? NodeFS;
 const { access, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rename, rm, writeFile } =
-  NodeFSP;
+  unpatchedFs.promises;
 const { basename, dirname, join, resolve, sep } = NodePath;
 const { Readable, Transform } = NodeStream;
 const { pipeline } = NodeStreamPromises;
