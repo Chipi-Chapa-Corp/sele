@@ -275,6 +275,7 @@ export function ProviderAccount(props: {
   );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
   // The environment can't tell whether such an agent is signed in, so only this says it worked.
   const [signedOutOfAgent, setSignedOutOfAgent] = useState(false);
   const [values, setValues] = useState<{
@@ -315,6 +316,8 @@ export function ProviderAccount(props: {
   const documentationUrl = needsExternalSetup ? provider.setup?.documentationUrl : undefined;
   const disabled = pending || authError !== null || discovering || state === null;
   const url = providerAuthSignInUrl(state);
+  const linkId = `${state?.flowId ?? ""}:${url ?? ""}`;
+  const copied = copiedLink === linkId;
   const showCallback =
     url !== null &&
     (interaction?.type === "browser" ? interaction.acceptsCallback === true : !interaction);
@@ -362,10 +365,10 @@ export function ProviderAccount(props: {
       setError(m(msg("Could not open the sign-in page.")));
     }
   };
-  const openSignInPage = async (page: string) => {
+  const withSignInConsent = async (use: () => void | Promise<void>) => {
     const needsConsent = interaction?.type === "browser" && interaction.requiresConsent;
     if (needsConsent && !(await send({ type: "browser", action: "accept" }))) return;
-    await openPage(page);
+    await use();
   };
   const start = (methodId?: string) => {
     setRequestedMethod(methodId ?? null);
@@ -681,29 +684,29 @@ export function ProviderAccount(props: {
           onPress={() => void openAgentPage(agentAction)}
         />
       ) : null}
-      {url === null
-        ? null
-        : [
-            <ActionRow
-              key="open"
-              icon="globe"
-              title={m(msg("Open sign-in page"))}
-              disabled={disabled}
-              onPress={() => void openSignInPage(url)}
-            />,
-            <ActionRow
-              key="copy-link"
-              icon="doc.on.doc"
-              title={m(msg("Copy sign-in link"))}
-              disabled={disabled}
-              onPress={() => {
-                copyText(url);
-                if (interaction?.type === "browser" && interaction.requiresConsent) {
-                  void send({ type: "browser", action: "accept" });
-                }
-              }}
-            />,
-          ]}
+      {url === null ? null : (
+        <ActionRow
+          key="open"
+          icon="globe"
+          title={m(msg("Open sign-in page"))}
+          disabled={disabled}
+          onPress={() => void withSignInConsent(() => openPage(url))}
+        />
+      )}
+      {url === null ? null : (
+        <ActionRow
+          key="copy"
+          icon={copied ? "checkmark" : "doc.on.doc"}
+          title={copied ? m(msg("Copied")) : m(msg("Copy link"))}
+          disabled={disabled}
+          onPress={() =>
+            void withSignInConsent(() => {
+              copyText(url);
+              setCopiedLink(linkId);
+            })
+          }
+        />
+      )}
       {interaction?.type === "deviceCode" ? (
         <TextBlock
           key="device-code"

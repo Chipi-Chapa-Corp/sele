@@ -2215,6 +2215,7 @@ export const makeMuseAdapter = Effect.fn("makeMuseAdapter")(function* (
                         model: session.model ?? undefined,
                         reasoningEffort: effort,
                         runtimePolicy: turnInput.runtimePolicy,
+                        pullRequestLinking: turnInput.appThread.captain == null,
                       }) +
                       (() => {
                         const text = t3CodeBrowserToolInstructions(browserTools).trim();
